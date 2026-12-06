@@ -14,7 +14,6 @@
       <% } %>
       <div class="sidebar-brand-text">
         <span class="sidebar-brand-name"><%= (typeof tenant !== 'undefined' && tenant) ? tenant.name : appName %></span>
-        <span class="sidebar-brand-plan">Enterprise Workspace</span>
       </div>
     </div>
     <button class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="Close navigation">
@@ -34,7 +33,11 @@
     </div>
 
     <%
+      const isPayPerDoc = typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode;
       const canAccess = (mod) => {
+        if (isPayPerDoc) {
+          return ['invoices', 'quotations', 'clients', 'settings'].includes(mod);
+        }
         if (typeof hasModuleAccess === 'function') return hasModuleAccess(mod);
         if (typeof currentUser !== 'undefined' && currentUser) {
           if (currentUser.role === 'SUPER_ADMIN' || currentUser.role === 'TENANT_OWNER') return true;
@@ -42,6 +45,37 @@
         return false;
       };
     %>
+
+    <!-- Quick Billing Highlights (First-Class Invoices & Quotations) -->
+    <% if (canAccess('invoices') || canAccess('quotations')) { %>
+    <div class="sidebar-section">
+      <span class="sidebar-section-title">Invoices &amp; Quotations</span>
+      <% if (canAccess('invoices')) { %>
+      <a href="/invoices" class="sidebar-link<%= currentPath.startsWith('/invoices') ? ' active' : '' %>" id="nav-invoices">
+        <i class="uil uil-receipt sidebar-icon"></i>
+        <span>Invoices</span>
+      </a>
+      <% } %>
+      <% if (canAccess('quotations')) { %>
+      <a href="/quotations" class="sidebar-link<%= currentPath.startsWith('/quotations') ? ' active' : '' %>" id="nav-quotations">
+        <i class="uil uil-file-alt sidebar-icon"></i>
+        <span>Quotations</span>
+      </a>
+      <% } %>
+      <% if (canAccess('expenses')) { %>
+      <a href="/expenses" class="sidebar-link<%= currentPath.startsWith('/expenses') ? ' active' : '' %>" id="nav-expenses">
+        <i class="uil uil-money-withdraw sidebar-icon"></i>
+        <span>Expenses</span>
+      </a>
+      <% } %>
+      <% if (canAccess('accounting')) { %>
+      <a href="/accounting" class="sidebar-link<%= currentPath.startsWith('/accounting') ? ' active' : '' %>" id="nav-accounting">
+        <i class="uil uil-chart-line sidebar-icon"></i>
+        <span>Accounting &amp; Tax</span>
+      </a>
+      <% } %>
+    </div>
+    <% } %>
 
     <!-- Project Management -->
     <% if (canAccess('projects') || canAccess('calendar') || canAccess('maintenance')) { %>
@@ -62,38 +96,7 @@
       <% if (canAccess('maintenance')) { %>
       <a href="/maintenance" class="sidebar-link<%= currentPath.startsWith('/maintenance') ? ' active' : '' %>" id="nav-maintenance">
         <i class="uil uil-wrench sidebar-icon"></i>
-        <span>Maintenance & SLAs</span>
-      </a>
-      <% } %>
-    </div>
-    <% } %>
-
-    <!-- Finance & Billing -->
-    <% if (canAccess('quotations') || canAccess('invoices') || canAccess('expenses') || canAccess('accounting')) { %>
-    <div class="sidebar-section">
-      <span class="sidebar-section-title">Finance & Billing</span>
-      <% if (canAccess('quotations')) { %>
-      <a href="/quotations" class="sidebar-link<%= currentPath.startsWith('/quotations') ? ' active' : '' %>" id="nav-quotations">
-        <i class="uil uil-file-alt sidebar-icon"></i>
-        <span>Quotations</span>
-      </a>
-      <% } %>
-      <% if (canAccess('invoices')) { %>
-      <a href="/invoices" class="sidebar-link<%= currentPath.startsWith('/invoices') ? ' active' : '' %>" id="nav-invoices">
-        <i class="uil uil-receipt sidebar-icon"></i>
-        <span>Invoices</span>
-      </a>
-      <% } %>
-      <% if (canAccess('expenses')) { %>
-      <a href="/expenses" class="sidebar-link<%= currentPath.startsWith('/expenses') ? ' active' : '' %>" id="nav-expenses">
-        <i class="uil uil-money-withdraw sidebar-icon"></i>
-        <span>Expenses</span>
-      </a>
-      <% } %>
-      <% if (canAccess('accounting')) { %>
-      <a href="/accounting" class="sidebar-link<%= currentPath.startsWith('/accounting') ? ' active' : '' %>" id="nav-accounting">
-        <i class="uil uil-chart-line sidebar-icon"></i>
-        <span>Accounting & Tax</span>
+        <span>Maintenance &amp; SLAs</span>
       </a>
       <% } %>
     </div>

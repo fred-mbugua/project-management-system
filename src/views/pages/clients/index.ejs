@@ -5,8 +5,8 @@
 <div class="clients-page">
   <div class="page-header">
     <div class="page-title-group">
-      <h1 class="page-title">Clients Directory</h1>
-      <p class="page-subtitle">Customer contacts, company tax details, and billing accounts.</p>
+      <h1 class="page-title">Clients</h1>
+      <p class="page-subtitle">Customer accounts, contacts, and KRA tax details.</p>
     </div>
     <div class="page-actions">
       <a href="/clients/new" class="btn btn-primary" id="btn-add-client">
@@ -51,28 +51,7 @@
   </div>
 
   <div class="card">
-    <div class="card-header">
-      <div class="card-title-group">
-        <div class="card-title-icon">
-          <i class="uil uil-users-alt"></i>
-        </div>
-        <div>
-          <div class="flex-align-center gap-2">
-            <h2 class="card-title">All Registered Clients</h2>
-            <span class="badge badge-subtle"><%= clients ? clients.length : 0 %> Listed</span>
-          </div>
-          <p class="card-subtitle">Corporate and individual client accounts, billing profiles, and contacts</p>
-        </div>
-      </div>
-      <div class="flex-align-center gap-2">
-        <a href="/clients/new" class="btn btn-sm btn-primary">
-          <i class="uil uil-user-plus"></i>
-          <span>Add Client</span>
-        </a>
-      </div>
-    </div>
     <div class="card-body-table">
-      <div class="table-scroll-hint">Swipe horizontally to view all columns &rarr;</div>
       <% if (clients && clients.length > 0) { %>
         <div class="table-responsive">
           <table class="table">
@@ -80,7 +59,7 @@
               <tr>
                 <th>Client Name</th>
                 <th>Contact Person</th>
-                <th>Email & Phone</th>
+                <th>Email &amp; Phone</th>
                 <th>Location</th>
                 <th>KRA PIN</th>
                 <th>Projects</th>
@@ -92,40 +71,40 @@
             <tbody>
               <% clients.forEach(function(c) { %>
                 <tr>
-                  <td>
-                    <a href="/clients/<%= c.id %>/edit" class="font-medium text-primary hover-underline" title="Edit <%= c.name %>">
+                  <td data-label="Client" class="cell-primary">
+                    <a href="/clients/<%= c.id %>/edit" class="font-medium text-primary hover-underline" title="Edit client">
                       <strong><%= c.name %></strong>
                     </a>
                   </td>
-                  <td><%= c.contact_person || '—' %></td>
-                  <td>
+                  <td data-label="Contact"><%= c.contact_person || '—' %></td>
+                  <td data-label="Email &amp; Phone">
                     <div><%= c.email || '—' %></div>
                     <small class="text-xs text-muted"><%= c.phone || 'No phone' %></small>
                   </td>
-                  <td><%= c.city || 'Nairobi' %>, <%= c.country %></td>
-                  <td><code><%= c.kra_pin || '—' %></code></td>
-                  <td><span class="badge badge-subtle"><%= c.project_count %></span></td>
-                  <td><span class="badge badge-subtle"><%= c.invoice_count %></span></td>
-                  <td>
+                  <td data-label="Location"><%= c.city || 'Nairobi' %>, <%= c.country %></td>
+                  <td data-label="KRA PIN"><code><%= c.kra_pin || '—' %></code></td>
+                  <td data-label="Projects"><span class="badge badge-subtle"><%= c.project_count %></span></td>
+                  <td data-label="Invoices"><span class="badge badge-subtle"><%= c.invoice_count %></span></td>
+                  <td data-label="Status">
                     <% if (c.is_active) { %>
-                      <span class="badge badge-success"><span class="badge-dot"></span>Active</span>
+                      <span class="badge badge-success">Active</span>
                     <% } else { %>
                       <span class="badge badge-subtle">Inactive</span>
                     <% } %>
                   </td>
-                  <td class="text-right">
+                  <td data-label="Actions" class="text-right">
                     <div class="table-actions-group flex-align-center justify-end gap-1">
                       <a href="/clients/<%= c.id %>/edit" class="btn btn-xs btn-outline-primary" title="Edit client details">
                         <i class="uil uil-edit"></i>
                         <span>Edit</span>
                       </a>
-                      <form action="/clients/<%= c.id %>/toggle-status" method="POST" style="display: inline-block; margin: 0;">
+                      <form action="/clients/<%= c.id %>/toggle-status" method="POST" class="inline-form">
                         <% if (c.is_active) { %>
-                          <button type="submit" class="btn btn-xs btn-outline-danger" title="Deactivate client" onclick="return confirm('Deactivate <%= c.name %>?')">
+                          <button type="submit" class="btn btn-xs btn-outline-danger" title="Deactivate client" onclick="return confirm('Deactivate this client account?')">
                             <i class="uil uil-ban"></i>
                           </button>
                         <% } else { %>
-                          <button type="submit" class="btn btn-xs btn-outline-success" title="Activate client" onclick="return confirm('Re-activate <%= c.name %>?')">
+                          <button type="submit" class="btn btn-xs btn-outline-success" title="Activate client" onclick="return confirm('Re-activate this client account?')">
                             <i class="uil uil-check"></i>
                           </button>
                         <% } %>
@@ -147,7 +126,7 @@
             <i class="uil uil-users-alt"></i>
           </div>
           <h4 class="empty-state-title">No clients found</h4>
-          <p class="empty-state-text">Click "Add Client" above to create a new client account.</p>
+          <p class="empty-state-message">Add a client account to start tracking projects and billing.</p>
         </div>
       <% } %>
     </div>

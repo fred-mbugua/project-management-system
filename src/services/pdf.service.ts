@@ -967,23 +967,29 @@ export class PdfService {
   async generateDocumentPdfBuffer(data: DocumentPdfData): Promise<Buffer> {
     const browser = await this.getBrowser();
     if (browser) {
-      const page = await browser.newPage();
       try {
-        await page.setViewport({ width: 1200, height: 1600, deviceScaleFactor: 2 });
-        const html = await this.generateDocumentHtml(data);
-        await page.setContent(html, { waitUntil: 'load', timeout: 15000 }).catch(async () => {
-          await page.setContent(html, { waitUntil: 'load' });
+        const page = await browser.newPage();
+        try {
+          await page.setViewport({ width: 1200, height: 1600, deviceScaleFactor: 2 });
+          const html = await this.generateDocumentHtml(data);
+          await page.setContent(html, { waitUntil: 'load', timeout: 15000 }).catch(async () => {
+            await page.setContent(html, { waitUntil: 'load' });
+          });
+          await page.evaluateHandle('document.fonts.ready').catch(() => {});
+          const pdfBytes = await page.pdf({
+            format: 'A4',
+            printBackground: true,
+            preferCSSPageSize: true,
+            margin: { top: '0', right: '0', bottom: '0', left: '0' },
+          });
+          return Buffer.from(pdfBytes);
+        } finally {
+          await page.close().catch(() => {});
+        }
+      } catch (chromeErr: any) {
+        pdfLogger.warn('Headless browser PDF buffer rendering failed. Falling back to native PDFKit.', {
+          error: chromeErr?.message,
         });
-        await page.evaluateHandle('document.fonts.ready').catch(() => {});
-        const pdfBytes = await page.pdf({
-          format: 'A4',
-          printBackground: true,
-          preferCSSPageSize: true,
-          margin: { top: '0', right: '0', bottom: '0', left: '0' },
-        });
-        return Buffer.from(pdfBytes);
-      } finally {
-        await page.close().catch(() => {});
       }
     }
 

@@ -6,6 +6,21 @@
 import { query } from '../config/database';
 import appConfig from '../config/app';
 
+export function isPlaceholderCredential(value: string | null | undefined): boolean {
+  const trimmed = (value || '').trim();
+  if (!trimmed) return true;
+  const lower = trimmed.toLowerCase();
+  return lower.includes('your_') || lower.includes('placeholder') || lower.includes('change_me');
+}
+
+export function normalizePaypalEnvironment(value: string | null | undefined): 'sandbox' | 'production' {
+  return (value || '').trim().toLowerCase() === 'production' ? 'production' : 'sandbox';
+}
+
+function normalizeShortcodeType(value: string | null | undefined): 'PAYBILL' | 'TILL' {
+  return (value || '').trim().toUpperCase() === 'TILL' ? 'TILL' : 'PAYBILL';
+}
+
 export interface PlatformPaymentSettings {
   id: string;
   mpesaEnabled: boolean;
@@ -33,25 +48,69 @@ export interface PlatformPaymentSettings {
   paypalClientSecret: string;
   paypalCurrency: string;
   paypalExchangeRate: number;
+  payPerDocEnabled: boolean;
+  payPerInvoicePrice: number;
+  payPerQuotationPrice: number;
+  googleOauthEnabled: boolean;
+  googleClientId: string;
+  googleClientSecret: string;
   updatedAt: Date;
 }
 
 export class PlatformPaymentSettingsModel {
   private static mapRow(row: any): PlatformPaymentSettings {
+    const dbClientId = (row.paypal_client_id || '').trim();
+    const dbClientSecret = (row.paypal_client_secret || '').trim();
+    const hasDbPaypalCreds = !isPlaceholderCredential(dbClientId) && !isPlaceholderCredential(dbClientSecret);
+
+    const envClientId = (appConfig.paypal.clientId || '').trim();
+    const envClientSecret = (appConfig.paypal.clientSecret || '').trim();
+    const hasEnvPaypalCreds = !isPlaceholderCredential(envClientId) && !isPlaceholderCredential(envClientSecret);
+
+    // Keep PayPal credentials and environment paired from the same source so
+    // production env credentials are never sent to the DB migration default 'sandbox' endpoint.
+    const paypalClientId = hasDbPaypalCreds ? dbClientId : (hasEnvPaypalCreds ? envClientId : '');
+    const paypalClientSecret = hasDbPaypalCreds ? dbClientSecret : (hasEnvPaypalCreds ? envClientSecret : '');
+    const paypalEnvironment = hasDbPaypalCreds
+      ? normalizePaypalEnvironment(row.paypal_environment || appConfig.paypal.environment)
+      : hasEnvPaypalCreds
+      ? normalizePaypalEnvironment(appConfig.paypal.environment)
+      : normalizePaypalEnvironment(row.paypal_environment || appConfig.paypal.environment);
+
+    const parsedRate = parseFloat(row.paypal_exchange_rate);
+    const paypalExchangeRate = Number.isFinite(parsedRate) && parsedRate > 0
+      ? parsedRate
+      : (Number.isFinite(appConfig.paypal.exchangeRate) && appConfig.paypal.exchangeRate > 0 ? appConfig.paypal.exchangeRate : 130.00);
+
+    const parsedInvPrice = parseFloat(row.pay_per_invoice_price);
+    const payPerInvoicePrice = Number.isFinite(parsedInvPrice) && parsedInvPrice >= 1 ? parsedInvPrice : 10.00;
+    const parsedQuoPrice = parseFloat(row.pay_per_quotation_price);
+    const payPerQuotationPrice = Number.isFinite(parsedQuoPrice) && parsedQuoPrice >= 1 ? parsedQuoPrice : 10.00;
+
+    const dbGoogleClientId = (row.google_client_id || '').trim();
+    const dbGoogleClientSecret = (row.google_client_secret || '').trim();
+    const hasDbGoogle = !isPlaceholderCredential(dbGoogleClientId) && !isPlaceholderCredential(dbGoogleClientSecret);
+    const envGoogleClientId = (appConfig.google.clientId || '').trim();
+    const envGoogleClientSecret = (appConfig.google.clientSecret || '').trim();
+    const hasEnvGoogle = !isPlaceholderCredential(envGoogleClientId) && !isPlaceholderCredential(envGoogleClientSecret);
+    const googleClientId = hasDbGoogle ? dbGoogleClientId : (hasEnvGoogle ? envGoogleClientId : '');
+    const googleClientSecret = hasDbGoogle ? dbGoogleClientSecret : (hasEnvGoogle ? envGoogleClientSecret : '');
+    const googleOauthEnabled = row.google_oauth_enabled === true || (row.google_oauth_enabled === null && hasEnvGoogle);
+
     return {
       id: row.id || 'default',
       mpesaEnabled: row.mpesa_enabled !== false,
       mpesaEnvironment: (row.mpesa_environment || appConfig.daraja.environment || 'production') as 'sandbox' | 'production',
-      mpesaShortcode: row.mpesa_shortcode || appConfig.daraja.shortcode || '4814641',
-      mpesaShortcodeType: (row.mpesa_shortcode_type || appConfig.daraja.shortcodeType || 'PAYBILL') as 'PAYBILL' | 'TILL',
-      mpesaConsumerKey: row.mpesa_consumer_key || appConfig.daraja.consumerKey || '',
-      mpesaConsumerSecret: row.mpesa_consumer_secret || appConfig.daraja.consumerSecret || '',
-      mpesaPasskey: row.mpesa_passkey || appConfig.daraja.passkey || '',
-      mpesaCallbackUrl: row.mpesa_callback_url || appConfig.daraja.callbackUrl || '',
+      mpesaShortcode: (row.mpesa_shortcode || appConfig.daraja.shortcode || '4814641').trim(),
+      mpesaShortcodeType: normalizeShortcodeType(row.mpesa_shortcode_type || appConfig.daraja.shortcodeType),
+      mpesaConsumerKey: (row.mpesa_consumer_key || appConfig.daraja.consumerKey || '').trim(),
+      mpesaConsumerSecret: (row.mpesa_consumer_secret || appConfig.daraja.consumerSecret || '').trim(),
+      mpesaPasskey: (row.mpesa_passkey || appConfig.daraja.passkey || '').trim(),
+      mpesaCallbackUrl: (row.mpesa_callback_url || appConfig.daraja.callbackUrl || '').trim(),
       cardEnabled: row.card_enabled === true,
       cardProvider: (row.card_provider || 'STRIPE') as 'STRIPE' | 'PAYSTACK' | 'FLUTTERWAVE',
-      cardPublicKey: row.card_public_key || '',
-      cardSecretKey: row.card_secret_key || '',
+      cardPublicKey: (row.card_public_key || '').trim(),
+      cardSecretKey: (row.card_secret_key || '').trim(),
       bankEnabled: row.bank_enabled !== false,
       bankName: row.bank_name || 'NCBA Bank Kenya / Equity Bank',
       bankAccountName: row.bank_account_name || 'Free Style Code Technologies Ltd',
@@ -59,12 +118,18 @@ export class PlatformPaymentSettingsModel {
       bankInstructions: row.bank_instructions || 'Pay to NCBA Bank Kenya / Equity Bank. Account Name: Free Style Code Technologies Ltd. Account Number: 0140 8920 1820. Use your Invoice Number as reference.',
       manualPesaEnabled: row.manual_pesa_enabled !== false,
       paypalEnabled: row.paypal_enabled === true || (row.paypal_enabled === null && appConfig.paypal.enabled),
-      paypalEnvironment: (row.paypal_environment || appConfig.paypal.environment || 'sandbox') as 'sandbox' | 'production',
-      paypalBusinessEmail: row.paypal_business_email || appConfig.paypal.businessEmail || '',
-      paypalClientId: row.paypal_client_id || appConfig.paypal.clientId || '',
-      paypalClientSecret: row.paypal_client_secret || appConfig.paypal.clientSecret || '',
-      paypalCurrency: row.paypal_currency || appConfig.paypal.currency || 'USD',
-      paypalExchangeRate: parseFloat(row.paypal_exchange_rate) || appConfig.paypal.exchangeRate || 130.00,
+      paypalEnvironment,
+      paypalBusinessEmail: (row.paypal_business_email || appConfig.paypal.businessEmail || '').trim(),
+      paypalClientId,
+      paypalClientSecret,
+      paypalCurrency: (row.paypal_currency || appConfig.paypal.currency || 'USD').trim().toUpperCase(),
+      paypalExchangeRate,
+      payPerDocEnabled: row.pay_per_doc_enabled !== false,
+      payPerInvoicePrice,
+      payPerQuotationPrice,
+      googleOauthEnabled,
+      googleClientId,
+      googleClientSecret,
       updatedAt: row.updated_at ? new Date(row.updated_at) : new Date(),
     };
   }
@@ -110,6 +175,12 @@ export class PlatformPaymentSettingsModel {
       paypalClientSecret: appConfig.paypal.clientSecret,
       paypalCurrency: appConfig.paypal.currency,
       paypalExchangeRate: appConfig.paypal.exchangeRate,
+      payPerDocEnabled: true,
+      payPerInvoicePrice: 10.00,
+      payPerQuotationPrice: 10.00,
+      googleOauthEnabled: Boolean(appConfig.google.clientId && appConfig.google.clientSecret),
+      googleClientId: appConfig.google.clientId || '',
+      googleClientSecret: appConfig.google.clientSecret || '',
       updatedAt: new Date(),
     };
   }
@@ -127,14 +198,18 @@ export class PlatformPaymentSettingsModel {
         card_enabled, card_provider, card_public_key, card_secret_key,
         bank_enabled, bank_name, bank_account_name, bank_account_number, bank_instructions,
         manual_pesa_enabled, paypal_enabled, paypal_environment, paypal_business_email,
-        paypal_client_id, paypal_client_secret, paypal_currency, paypal_exchange_rate, updated_at
+        paypal_client_id, paypal_client_secret, paypal_currency, paypal_exchange_rate,
+        pay_per_doc_enabled, pay_per_invoice_price, pay_per_quotation_price,
+        google_oauth_enabled, google_client_id, google_client_secret, updated_at
       ) VALUES (
         'default', $1, $2, $3, $4,
         $5, $6, $7, $8,
         $9, $10, $11, $12,
         $13, $14, $15, $16, $17,
         $18, $19, $20, $21,
-        $22, $23, $24, $25, NOW()
+        $22, $23, $24, $25,
+        $26, $27, $28,
+        $29, $30, $31, NOW()
       )
       ON CONFLICT (id) DO UPDATE SET
         mpesa_enabled = EXCLUDED.mpesa_enabled,
@@ -162,6 +237,12 @@ export class PlatformPaymentSettingsModel {
         paypal_client_secret = EXCLUDED.paypal_client_secret,
         paypal_currency = EXCLUDED.paypal_currency,
         paypal_exchange_rate = EXCLUDED.paypal_exchange_rate,
+        pay_per_doc_enabled = EXCLUDED.pay_per_doc_enabled,
+        pay_per_invoice_price = EXCLUDED.pay_per_invoice_price,
+        pay_per_quotation_price = EXCLUDED.pay_per_quotation_price,
+        google_oauth_enabled = EXCLUDED.google_oauth_enabled,
+        google_client_id = EXCLUDED.google_client_id,
+        google_client_secret = EXCLUDED.google_client_secret,
         updated_at = NOW()
       RETURNING *
     `;
@@ -192,6 +273,12 @@ export class PlatformPaymentSettingsModel {
       data.paypalClientSecret !== undefined ? data.paypalClientSecret : current.paypalClientSecret,
       data.paypalCurrency !== undefined ? data.paypalCurrency : current.paypalCurrency,
       data.paypalExchangeRate !== undefined ? data.paypalExchangeRate : current.paypalExchangeRate,
+      data.payPerDocEnabled !== undefined ? data.payPerDocEnabled : current.payPerDocEnabled,
+      data.payPerInvoicePrice !== undefined ? data.payPerInvoicePrice : current.payPerInvoicePrice,
+      data.payPerQuotationPrice !== undefined ? data.payPerQuotationPrice : current.payPerQuotationPrice,
+      data.googleOauthEnabled !== undefined ? data.googleOauthEnabled : current.googleOauthEnabled,
+      data.googleClientId !== undefined ? data.googleClientId : current.googleClientId,
+      data.googleClientSecret !== undefined ? data.googleClientSecret : current.googleClientSecret,
     ];
 
     const res = await query(sql, values);

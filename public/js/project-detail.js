@@ -75,19 +75,28 @@
         form.setAttribute('action', actionUrl);
         if (titleInput) titleInput.value = taskTitle;
         if (descInput) descInput.value = taskDesc;
-        if (assigneeSelect) assigneeSelect.value = assigneeId;
-        if (prioritySelect) prioritySelect.value = priority;
-        if (statusSelect) statusSelect.value = status;
+        if (assigneeSelect) {
+          assigneeSelect.value = assigneeId;
+          if (window.PlatformUI) window.PlatformUI.syncSelect(assigneeSelect);
+        }
+        if (prioritySelect) {
+          prioritySelect.value = priority;
+          if (window.PlatformUI) window.PlatformUI.syncSelect(prioritySelect);
+        }
+        if (statusSelect) {
+          statusSelect.value = status;
+          if (window.PlatformUI) window.PlatformUI.syncSelect(statusSelect);
+        }
         if (estHoursInput) estHoursInput.value = estHours;
         if (actHoursInput) actHoursInput.value = actHours;
         if (subtitleEl) subtitleEl.textContent = 'Editing: ' + taskTitle;
 
         if (dueDateInput) {
-          if (dueDateInput._flatpickr) {
-            if (dueDate) {
-              dueDateInput._flatpickr.setDate(dueDate, false);
+          if (window.PlatformUI) {
+            if (dueDateInput.hasAttribute('data-dt-hidden')) {
+              window.PlatformUI.setDateTime(dueDateInput, dueDate);
             } else {
-              dueDateInput._flatpickr.clear();
+              window.PlatformUI.setDate(dueDateInput, dueDate, true);
             }
           } else {
             dueDateInput.value = dueDate;
@@ -721,7 +730,259 @@
     },
   };
 
+  // ──────────────────────────────────────────────
+  // Workspace Tabs, Billing Switcher & Task Filter
+  // ──────────────────────────────────────────────
+
+  const WorkspaceController = {
+    init: function () {
+      var pageRoot = document.querySelector('.project-detail-page');
+      var workspace = document.getElementById('projWorkspace');
+      if (!pageRoot || !workspace) return;
+
+      var projectId = pageRoot.getAttribute('data-project-id') || 'default';
+      var storageKey = 'proj_active_tab_' + projectId;
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('.proj-tab[data-proj-tab]'));
+      var validTabs = tabs.map(function (t) { return t.getAttribute('data-proj-tab'); });
+
+      function setActiveTab(tabName, persist) {
+        if (validTabs.indexOf(tabName) === -1) tabName = 'overview';
+        workspace.setAttribute('data-active-tab', tabName);
+        tabs.forEach(function (tabBtn) {
+          var isMatch = tabBtn.getAttribute('data-proj-tab') === tabName;
+          tabBtn.classList.toggle('is-active', isMatch);
+          tabBtn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+        });
+        if (persist) {
+          try {
+            window.sessionStorage.setItem(storageKey, tabName);
+          } catch (e) {}
+          if (window.history && window.history.replaceState) {
+            try {
+              var newHash = tabName === 'overview' ? '' : ('#' + tabName);
+              window.history.replaceState(null, '', window.location.pathname + window.location.search + newHash);
+            } catch (e) {}
+          }
+        }
+      }
+
+      // Restore tab from URL hash first, then sessionStorage
+      var hashTab = (window.location.hash || '').replace(/^#/, '');
+      var initialTab = 'overview';
+      if (hashTab && validTabs.indexOf(hashTab) !== -1) {
+        initialTab = hashTab;
+      } else {
+        try {
+          var saved = window.sessionStorage.getItem(storageKey);
+          if (saved && validTabs.indexOf(saved) !== -1) initialTab = saved;
+        } catch (e) {}
+      }
+      setActiveTab(initialTab, false);
+
+      tabs.forEach(function (tabBtn) {
+        tabBtn.addEventListener('click', function () {
+          setActiveTab(tabBtn.getAttribute('data-proj-tab') || 'overview', true);
+        });
+      });
+
+      // Billing sub-tab switcher (Overview mode)
+      var billingSection = workspace.querySelector('[data-section="billing"]');
+      if (billingSection) {
+        var segBtns = Array.prototype.slice.call(billingSection.querySelectorAll('[data-billing-switch]'));
+        segBtns.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var target = btn.getAttribute('data-billing-switch') || 'invoices';
+            billingSection.setAttribute('data-billing-tab', target);
+            segBtns.forEach(function (b) {
+              b.classList.toggle('is-active', b === btn);
+            });
+          });
+        });
+      }
+
+      // Live task filtering (pills + search)
+      var taskRows = Array.prototype.slice.call(document.querySelectorAll('[data-task-row]'));
+      var filterPills = Array.prototype.slice.call(document.querySelectorAll('[data-task-filter]'));
+      var taskSearch = document.getElementById('taskSearchInput');
+      var filterEmpty = document.getElementById('taskFilterEmpty');
+      var currentFilter = 'all';
+
+      function applyTaskFilter() {
+        if (taskRows.length === 0) return;
+        var q = taskSearch ? taskSearch.value.trim().toLowerCase() : '';
+        var visibleCount = 0;
+
+        taskRows.forEach(function (row) {
+          var state = row.getAttribute('data-task-state') || 'active';
+          var isOverdue = row.getAttribute('data-task-overdue') === '1';
+          var blob = row.getAttribute('data-task-search') || '';
+
+          var matchesFilter =
+            currentFilter === 'all' ||
+            (currentFilter === 'active' && state === 'active') ||
+            (currentFilter === 'completed' && state === 'completed') ||
+            (currentFilter === 'overdue' && isOverdue);
+
+          var matchesSearch = !q || blob.indexOf(q) !== -1;
+          var show = matchesFilter && matchesSearch;
+          row.classList.toggle('hidden', !show);
+          if (show) visibleCount++;
+        });
+
+        if (filterEmpty) {
+          filterEmpty.classList.toggle('hidden', visibleCount > 0);
+        }
+      }
+
+      filterPills.forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          currentFilter = pill.getAttribute('data-task-filter') || 'all';
+          filterPills.forEach(function (p) {
+            p.classList.toggle('is-active', p === pill);
+          });
+          applyTaskFilter();
+        });
+      });
+
+      if (taskSearch) {
+        taskSearch.addEventListener('input', applyTaskFilter);
+      }
+    },
+  };
+
+  // ──────────────────────────────────────────────
+  // Action Modals (Add Task, Upload, Assign, Confirm)
+  // ──────────────────────────────────────────────
+
+  const ActionModals = {
+    init: function () {
+      var modalIds = ['modalAddTask', 'modalUploadDocument', 'modalAssignMember'];
+
+      function openModal(modal) {
+        if (!modal) return;
+        modal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+        var firstInput = modal.querySelector('input:not([type="hidden"]):not([type="file"]), select, textarea');
+        if (firstInput && typeof firstInput.focus === 'function') {
+          setTimeout(function () {
+            firstInput.focus();
+          }, 50);
+        }
+      }
+
+      function closeModal(modal) {
+        if (!modal) return;
+        modal.classList.remove('active');
+        var anyActive = document.querySelector('.modal-overlay.active');
+        if (!anyActive) {
+          document.body.style.overflow = '';
+        }
+      }
+
+      document.querySelectorAll('[data-open-modal]').forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+          var targetId = trigger.getAttribute('data-open-modal');
+          if (targetId) openModal(document.getElementById(targetId));
+        });
+      });
+
+      modalIds.forEach(function (id) {
+        var modal = document.getElementById(id);
+        if (!modal) return;
+
+        modal.querySelectorAll('[data-close-modal="' + id + '"]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            closeModal(modal);
+          });
+        });
+
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal) closeModal(modal);
+        });
+      });
+
+      // Upload dropzone selected file feedback
+      var fileInput = document.getElementById('projectDocFile');
+      var fileLabel = document.getElementById('projUploadFileName');
+      if (fileInput && fileLabel) {
+        fileInput.addEventListener('change', function () {
+          var f = fileInput.files && fileInput.files[0];
+          if (f) {
+            fileLabel.textContent = f.name + ' (' + formatBytes(f.size) + ')';
+          } else {
+            fileLabel.textContent = 'Choose a file to upload';
+          }
+        });
+      }
+
+      // Role preset quick-fill chips
+      var roleInput = document.getElementById('projectRole');
+      document.querySelectorAll('[data-role-preset]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          if (roleInput) {
+            roleInput.value = chip.getAttribute('data-role-preset') || '';
+            roleInput.focus();
+          }
+        });
+      });
+
+      // Confirmation modal (replaces native window.confirm)
+      var confirmModal = document.getElementById('modalConfirmAction');
+      var confirmTitle = document.getElementById('confirmModalTitle');
+      var confirmMsg = document.getElementById('confirmModalMessage');
+      var confirmSubmitBtn = document.getElementById('confirmModalSubmitBtn');
+      var pendingFormId = null;
+
+      if (confirmModal && confirmSubmitBtn) {
+        document.querySelectorAll('[data-confirm-form]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            pendingFormId = btn.getAttribute('data-confirm-form');
+            if (confirmTitle) confirmTitle.textContent = btn.getAttribute('data-confirm-title') || 'Confirm Action';
+            if (confirmMsg) confirmMsg.textContent = btn.getAttribute('data-confirm-message') || 'Are you sure you want to proceed?';
+            confirmSubmitBtn.textContent = btn.getAttribute('data-confirm-label') || 'Confirm';
+            openModal(confirmModal);
+          });
+        });
+
+        confirmSubmitBtn.addEventListener('click', function () {
+          var targetForm = pendingFormId ? document.getElementById(pendingFormId) : null;
+          closeModal(confirmModal);
+          if (targetForm) {
+            targetForm.submit();
+          }
+        });
+
+        confirmModal.querySelectorAll('[data-close-modal="modalConfirmAction"]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            pendingFormId = null;
+            closeModal(confirmModal);
+          });
+        });
+
+        confirmModal.addEventListener('click', function (e) {
+          if (e.target === confirmModal) {
+            pendingFormId = null;
+            closeModal(confirmModal);
+          }
+        });
+      }
+
+      // Global Escape closes any active action/confirm modal
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        modalIds.concat(['modalConfirmAction']).forEach(function (id) {
+          var m = document.getElementById(id);
+          if (m && m.classList.contains('active')) {
+            closeModal(m);
+          }
+        });
+      });
+    },
+  };
+
   document.addEventListener('DOMContentLoaded', function () {
+    WorkspaceController.init();
+    ActionModals.init();
     TaskControls.init();
     DocumentPreviewer.init();
   });

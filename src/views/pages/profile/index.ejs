@@ -5,19 +5,11 @@
      ═══════════════════════════════════════════════════════════════════ -->
 
 <div class="page-container">
-  <!-- Page Header & Breadcrumb -->
-  <div class="page-header flex-between mb-6">
+  <!-- Page Header -->
+  <div class="page-header mb-6">
     <div class="page-title-group">
-      <div class="breadcrumb">
-        <a href="/dashboard" class="breadcrumb-item">
-          <i class="uil uil-estate"></i>
-          <span>Dashboard</span>
-        </a>
-        <i class="uil uil-angle-right breadcrumb-separator"></i>
-        <span class="breadcrumb-item active">My Profile</span>
-      </div>
-      <h1 class="page-title">Account Profile & Security</h1>
-      <p class="page-subtitle">Manage your personal details, contact info, and security credentials</p>
+      <h1 class="page-title">Account Profile</h1>
+      <p class="page-subtitle">Personal contact details and password settings.</p>
     </div>
   </div>
 
@@ -39,10 +31,7 @@
           <h2 class="profile-full-name"><%= user.firstName %> <%= user.lastName %></h2>
           <span class="badge badge-primary"><%= user.role.replace(/_/g, ' ') %></span>
           <% if (user.isActive) { %>
-            <span class="badge badge-success">
-              <span class="badge-dot"></span>
-              Active Account
-            </span>
+            <span class="badge badge-success">Active</span>
           <% } else { %>
             <span class="badge badge-neutral">Inactive</span>
           <% } %>
@@ -79,15 +68,7 @@
     <div class="profile-col">
       <div class="card">
         <div class="card-header">
-          <div class="card-title-group">
-            <div class="card-title-icon">
-              <i class="uil uil-user"></i>
-            </div>
-            <div>
-              <h2 class="card-title">Contact Information</h2>
-              <p class="card-subtitle">Update your personal identification and communication lines</p>
-            </div>
-          </div>
+          <h2 class="card-title">Contact Information</h2>
         </div>
 
         <form action="/profile/contact" method="POST" class="profile-form">
@@ -123,22 +104,16 @@
             </div>
 
             <div class="form-group">
-              <label for="profileEmail" class="form-label">Email Address (Login ID)</label>
-              <div class="input-with-badge">
-                <input 
-                  type="email" 
-                  id="profileEmail" 
-                  class="form-control form-input input-readonly" 
-                  value="<%= user.email %>" 
-                  readonly 
-                  disabled
-                >
-                <span class="input-inline-badge">
-                  <i class="uil uil-shield-check"></i>
-                  <span>Verified</span>
-                </span>
-              </div>
-              <small class="form-hint">Email serves as your primary secure sign-in handle. Contact your organization administrator to modify.</small>
+              <label for="profileEmail" class="form-label">Email Address</label>
+              <input
+                type="email"
+                id="profileEmail"
+                class="form-control form-input input-readonly"
+                value="<%= user.email %>"
+                readonly
+                disabled
+              >
+              <small class="form-hint">Contact your workspace administrator to update your sign-in email.</small>
             </div>
 
             <div class="form-row-2">
@@ -216,15 +191,7 @@
       <!-- Change Password Card -->
       <div class="card mb-6">
         <div class="card-header">
-          <div class="card-title-group">
-            <div class="card-title-icon">
-              <i class="uil uil-lock"></i>
-            </div>
-            <div>
-              <h2 class="card-title">Update Password</h2>
-              <p class="card-subtitle">Ensure your account remains secure with a strong password</p>
-            </div>
-          </div>
+          <h2 class="card-title">Change Password</h2>
         </div>
 
         <form action="/profile/password" method="POST" class="profile-form">
@@ -292,57 +259,17 @@
         </form>
       </div>
 
-      <!-- Account Security Summary Card -->
+      <!-- Sign Out Card -->
       <div class="card">
         <div class="card-header">
-          <div class="card-title-group">
-            <div class="card-title-icon">
-              <i class="uil uil-shield-exclamation"></i>
-            </div>
-            <div>
-              <h2 class="card-title">Session & Security</h2>
-              <p class="card-subtitle">Active access tokens and session safety guarantees</p>
-            </div>
-          </div>
+          <h2 class="card-title">Active Session</h2>
         </div>
-
         <div class="card-body">
-          <div class="security-item-row">
-            <div class="security-item-icon">
-              <i class="uil uil-shield-check"></i>
-            </div>
-            <div class="security-item-text">
-              <strong>Encrypted Authentication</strong>
-              <p class="text-xs text-muted">Sessions are protected with HTTP-only cryptographic cookies and 12-round bcrypt password hashing.</p>
-            </div>
-          </div>
-
-          <div class="security-item-row">
-            <div class="security-item-icon">
-              <i class="uil uil-history"></i>
-            </div>
-            <div class="security-item-text">
-              <strong>Account Audit Trail</strong>
-              <p class="text-xs text-muted">Every login, password change, and configuration modification is recorded to your organization's immutable audit log.</p>
-            </div>
-          </div>
-
-          <div class="security-item-row">
-            <div class="security-item-icon">
-              <i class="uil uil-sign-out-alt"></i>
-            </div>
-            <div class="security-item-text">
-              <strong>Sign Out of All Windows</strong>
-              <p class="text-xs text-muted">Finished your work? Ensure your account is signed out on shared or mobile devices.</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="card-footer" style="justify-content: flex-start;">
-          <form action="/auth/logout" method="POST" style="margin: 0; width: 100%;">
-            <button type="submit" class="btn btn-secondary w-full" id="btn-profile-signout" style="width: 100%; justify-content: center;">
+          <p class="text-sm text-secondary mb-4">Sign out of your account on this device.</p>
+          <form action="/auth/logout" method="POST">
+            <button type="submit" class="btn btn-secondary btn-block" id="btn-profile-signout">
               <i class="uil uil-signout"></i>
-              <span>Sign Out of Account</span>
+              <span>Sign Out</span>
             </button>
           </form>
         </div>

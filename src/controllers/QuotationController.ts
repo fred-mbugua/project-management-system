@@ -8,6 +8,17 @@ import { QuotationModel, QuotationStatus, AuditAction } from '../models';
 import { calculateInvoiceTotals, formatKES } from '../utils/taxCalculator';
 import { extractPaginationParams, calculatePagination } from '../utils/pagination';
 import { isAssignedProjectsOnly } from '../middleware/rbac';
+import PlatformPaymentSettingsModel from '../models/platformSettings.model';
+import {
+  isDocumentLocked,
+  shouldRequireDocPayment,
+  generateNextDocNumber,
+  resolveDocumentRecipient,
+  resolveOptionalProject,
+  initiateDocumentUnlockStk,
+  checkDocumentUnlockStatus,
+  markDocumentUnlocked,
+} from '../services/docUnlock.service';
 import ActionLogService from '../services/actionLog.service';
 import pdfService from '../services/pdf.service';
 import logger from '../utils/logger';
@@ -49,7 +60,7 @@ export class QuotationController {
       if (params.search) {
         conditions.push(`(
           q.quotation_number ILIKE $${paramIdx} OR 
-          c.name ILIKE $${paramIdx} OR 
+          COALESCE(c.name, q.recipient_name) ILIKE $${paramIdx} OR 
           q.title ILIKE $${paramIdx} OR
           p.name ILIKE $${paramIdx} OR
           q.notes ILIKE $${paramIdx}
@@ -90,7 +101,7 @@ export class QuotationController {
       const dataSql = `
         SELECT 
           q.*,
-          c.name as client_name,
+          COALESCE(c.name, q.recipient_name, 'Walk-in Client') as client_name,
           p.name as project_name,
           p.code as project_code
         FROM quotations q
@@ -153,17 +164,17 @@ export class QuotationController {
         projectsQuery,
       ]);
 
-      const countRes = tenantId
-        ? await query(`SELECT COUNT(*)::int as count FROM quotations WHERE tenant_id = $1`, [tenantId])
-        : await query(`SELECT COUNT(*)::int as count FROM quotations`);
-      const nextNum = (countRes.rows[0]?.count || 0) + 1;
-      const quotationNumber = `QUO-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
+      const quotationNumber = tenantId
+        ? await generateNextDocNumber(tenantId, 'QUOTATION', req.tenant?.quotePrefix)
+        : `QUO-${new Date().getFullYear()}-0001`;
 
       res.render('pages/quotations/new', {
         title: 'New Quotation',
         clients: clientsRes.rows,
         projects: projectsRes.rows,
         quotationNumber,
+        tenantVatRegistered: req.tenant?.vatRegistered !== false,
+        preselectedProjectId: typeof req.query.projectId === 'string' ? req.query.projectId : '',
       });
     } catch (error) {
       next(error);
@@ -189,13 +200,28 @@ export class QuotationController {
         return;
       }
 
-      const { clientId, projectId, quotationNumber, title, validUntil, notes, terms, itemDescription, itemQty, itemPrice } = req.body;
+      const { title, validUntil, notes, terms, includeVat } = req.body;
 
-      if (!clientId || !quotationNumber || !validUntil) {
-        req.flash('error', 'Client, Quotation Number, and Validity Date are required.');
+      const resolvedRecipient = await resolveDocumentRecipient(tenantId, req.body);
+      if (!resolvedRecipient.valid) {
+        req.flash('error', resolvedRecipient.error || 'Please select a client or enter recipient details.');
         res.redirect('/quotations/new');
         return;
       }
+
+      if (!validUntil) {
+        req.flash('error', 'Valid Until date is required.');
+        res.redirect('/quotations/new');
+        return;
+      }
+
+      const requiresDocPayment = shouldRequireDocPayment(req);
+      const submittedQuoNum = typeof req.body.quotationNumber === 'string' ? req.body.quotationNumber.trim() : '';
+      const quotationNumber = (requiresDocPayment || !submittedQuoNum)
+        ? await generateNextDocNumber(tenantId, 'QUOTATION', req.tenant?.quotePrefix)
+        : submittedQuoNum;
+
+      const projectId = await resolveOptionalProject(tenantId, req.body, resolvedRecipient.clientId);
 
       if (projectId && req.user && isAssignedProjectsOnly(req.user)) {
         const pCheck = await query(
@@ -211,40 +237,93 @@ export class QuotationController {
         }
       }
 
-      const qty = parseFloat(itemQty) || 1;
-      const price = parseFloat(itemPrice) || 0;
-      const totals = calculateInvoiceTotals([{
-        description: itemDescription || 'General Services',
-        quantity: qty,
-        unitPrice: price,
-        discountPercent: 0,
-        taxType: 'VAT_16' as any,
-      }]);
+      // Support multi-line items AND legacy single-item fields
+      const applyVat = includeVat === undefined
+        ? true
+        : (includeVat === 'true' || includeVat === 'on' || includeVat === '1' || includeVat === true);
+      const taxRate = applyVat ? 16 : 0;
+      const taxType = applyVat ? ('VAT_16' as any) : ('EXEMPT' as any);
 
-      await QuotationModel.create({
+      const descriptions = Array.isArray(req.body.itemDescriptions)
+        ? req.body.itemDescriptions
+        : (req.body.itemDescriptions ? [req.body.itemDescriptions] : (req.body.itemDescription ? [req.body.itemDescription] : []));
+      const quantities = Array.isArray(req.body.itemQuantities)
+        ? req.body.itemQuantities
+        : (req.body.itemQuantities ? [req.body.itemQuantities] : (req.body.itemQty ? [req.body.itemQty] : []));
+      const unitPrices = Array.isArray(req.body.itemUnitPrices)
+        ? req.body.itemUnitPrices
+        : (req.body.itemUnitPrices ? [req.body.itemUnitPrices] : (req.body.itemPrice ? [req.body.itemPrice] : []));
+
+      const rawItems = [];
+      for (let i = 0; i < descriptions.length; i++) {
+        if (descriptions[i] && String(descriptions[i]).trim()) {
+          rawItems.push({
+            description: String(descriptions[i]).trim(),
+            quantity: parseFloat(quantities[i]) || 1,
+            unitPrice: parseFloat(unitPrices[i]) || 0,
+            discountPercent: 0,
+            taxType,
+            taxRate,
+          });
+        }
+      }
+
+      if (rawItems.length === 0) {
+        req.flash('error', 'At least one quotation line item is required.');
+        res.redirect('/quotations/new');
+        return;
+      }
+
+      const totals = calculateInvoiceTotals(rawItems);
+      const taxAmount = applyVat ? totals.totalTax : 0;
+      const grandTotal = applyVat ? totals.grandTotal : totals.subtotal;
+
+      const platformSettings = requiresDocPayment ? await PlatformPaymentSettingsModel.getSettings() : null;
+      const docPaymentAmount = requiresDocPayment && platformSettings ? platformSettings.payPerQuotationPrice : null;
+
+      const created = await QuotationModel.create({
         tenantId,
-        clientId,
+        clientId: resolvedRecipient.clientId,
         projectId: projectId || null,
         quotationNumber,
         title: title || 'Service Quotation',
         status: QuotationStatus.SENT,
         validUntil: new Date(validUntil),
         subtotal: totals.subtotal,
-        taxAmount: totals.totalTax,
-        totalAmount: totals.grandTotal,
+        taxAmount,
+        totalAmount: grandTotal,
         notes: notes || null,
         terms: terms || 'Valid for 30 days from date of issue.',
-        items: [{
-          description: itemDescription || 'General Services',
-          quantity: qty,
-          unitPrice: price,
-          lineTotal: totals.grandTotal,
-          lineTax: totals.totalTax,
-        }],
+        includeVat: applyVat,
+        recipientName: resolvedRecipient.recipientName,
+        recipientEmail: resolvedRecipient.recipientEmail,
+        recipientPhone: resolvedRecipient.recipientPhone,
+        recipientAddress: resolvedRecipient.recipientAddress,
+        recipientCity: resolvedRecipient.recipientCity,
+        recipientKraPin: resolvedRecipient.recipientKraPin,
+        requiresDocPayment,
+        docPaymentStatus: requiresDocPayment ? 'PENDING' : 'NOT_REQUIRED',
+        docPaymentAmount,
+        items: rawItems.map((it, idx) => ({
+          description: it.description,
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          taxType,
+          taxRate,
+          lineTax: it.quantity * it.unitPrice * (taxRate / 100),
+          lineTotal: it.quantity * it.unitPrice * (1 + taxRate / 100),
+          sortOrder: idx + 1,
+        })),
       });
 
+      if (requiresDocPayment && docPaymentAmount) {
+        req.flash('info', `Quotation ${quotationNumber} drafted! Pay KES ${docPaymentAmount} via M-Pesa to unlock PDF download and printing.`);
+        res.redirect(`/quotations/${created.id}?unlock=1`);
+        return;
+      }
+
       req.flash('success', `Quotation ${quotationNumber} generated successfully.`);
-      res.redirect('/quotations');
+      res.redirect(`/quotations/${created.id}`);
     } catch (error) {
       quoteLogger.error('Failed to create quotation', { error: String(error) });
       next(error);
@@ -260,12 +339,12 @@ export class QuotationController {
       let sql = `
         SELECT 
           q.*,
-          c.name as client_name,
-          c.email as client_email,
-          c.phone as client_phone,
-          c.address as client_address,
-          c.city as client_city,
-          c.kra_pin as client_kra_pin,
+          COALESCE(c.name, q.recipient_name, 'Valued Client') as client_name,
+          COALESCE(c.email, q.recipient_email) as client_email,
+          COALESCE(c.phone, q.recipient_phone) as client_phone,
+          COALESCE(c.address, q.recipient_address) as client_address,
+          COALESCE(c.city, q.recipient_city) as client_city,
+          COALESCE(c.kra_pin, q.recipient_kra_pin) as client_kra_pin,
           p.name as project_name,
           p.code as project_code,
           t.name as tenant_name,
@@ -321,10 +400,23 @@ export class QuotationController {
         }
       }
 
+      const platformSettings = await PlatformPaymentSettingsModel.getSettings();
+      const docLocked = isDocumentLocked(quotation, req);
+      const docUnlockPrice = Math.max(1, Math.round(platformSettings.payPerQuotationPrice || 10));
+
       res.render('pages/quotations/show', {
         title: `Quotation ${quotation.quotation_number}`,
         quotation,
         items: itemsRes.rows,
+        isDocLocked: docLocked,
+        docUnlockPrice,
+        autoOpenUnlock: req.query.unlock === '1' && docLocked,
+        platformMpesa: {
+          environment: platformSettings.mpesaEnvironment,
+          shortcode: platformSettings.mpesaShortcode,
+          shortcodeType: platformSettings.mpesaShortcodeType,
+          manualPesaEnabled: platformSettings.manualPesaEnabled,
+        },
         formatKES,
       });
     } catch (error) {
@@ -370,29 +462,32 @@ export class QuotationController {
         [quoteId]
       );
 
-      const countRes = await query(
-        `SELECT COUNT(*)::int as count FROM invoices WHERE tenant_id = $1`,
-        [quotation.tenant_id]
-      );
-      const nextNum = (countRes.rows[0]?.count || 0) + 1;
-      const invoiceNumber = `INV-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
+      const invoiceNumber = await generateNextDocNumber(quotation.tenant_id, 'INVOICE', req.tenant?.invoicePrefix);
+      const requiresDocPayment = shouldRequireDocPayment(req);
+      const platformSettings = requiresDocPayment ? await PlatformPaymentSettingsModel.getSettings() : null;
+      const docPaymentAmount = requiresDocPayment && platformSettings ? platformSettings.payPerInvoicePrice : null;
 
       const invRes = await query(`
         INSERT INTO invoices (
           id, tenant_id, client_id, project_id, quotation_id,
           invoice_number, title, status, issue_date, due_date,
           subtotal, tax_amount, discount_amount, total_amount,
-          amount_paid, balance_due, notes, terms, updated_at
+          amount_paid, balance_due, notes, terms, include_vat,
+          recipient_name, recipient_email, recipient_phone,
+          recipient_address, recipient_city, recipient_kra_pin,
+          requires_doc_payment, doc_payment_status, doc_payment_amount, public_token, updated_at
         ) VALUES (
           gen_random_uuid()::text, $1, $2, $3, $4,
           $5, $6, 'SENT', NOW(), NOW() + INTERVAL '30 days',
           $7, $8, $9, $10,
-          0, $10, $11, $12, NOW()
+          0, $10, $11, $12, $13,
+          $14, $15, $16, $17, $18, $19,
+          $20, $21, $22, gen_random_uuid()::text, NOW()
         ) RETURNING id
       `, [
         quotation.tenant_id,
-        quotation.client_id,
-        quotation.project_id,
+        quotation.client_id || null,
+        quotation.project_id || null,
         quotation.id,
         invoiceNumber,
         quotation.title || 'Professional Services',
@@ -402,6 +497,16 @@ export class QuotationController {
         quotation.total_amount,
         quotation.notes,
         quotation.terms,
+        quotation.include_vat !== false && parseFloat(quotation.tax_amount || 0) > 0,
+        quotation.recipient_name || null,
+        quotation.recipient_email || null,
+        quotation.recipient_phone || null,
+        quotation.recipient_address || null,
+        quotation.recipient_city || null,
+        quotation.recipient_kra_pin || null,
+        requiresDocPayment,
+        requiresDocPayment ? 'PENDING' : 'NOT_REQUIRED',
+        docPaymentAmount,
       ]);
 
       const newInvoiceId = invRes.rows[0].id;
@@ -458,12 +563,12 @@ export class QuotationController {
       let sql = `
         SELECT 
           q.*,
-          c.name as client_name,
-          c.email as client_email,
-          c.phone as client_phone,
-          c.address as client_address,
-          c.city as client_city,
-          c.kra_pin as client_kra_pin,
+          COALESCE(c.name, q.recipient_name, 'Valued Client') as client_name,
+          COALESCE(c.email, q.recipient_email) as client_email,
+          COALESCE(c.phone, q.recipient_phone) as client_phone,
+          COALESCE(c.address, q.recipient_address) as client_address,
+          COALESCE(c.city, q.recipient_city) as client_city,
+          COALESCE(c.kra_pin, q.recipient_kra_pin) as client_kra_pin,
           p.name as project_name,
           p.code as project_code,
           t.name as tenant_name,
@@ -502,6 +607,13 @@ export class QuotationController {
       const quote = quoteRes.rows[0];
       if (!quote) {
         res.status(404).send('Quotation not found');
+        return;
+      }
+
+      if (isDocumentLocked(quote, req)) {
+        const settings = await PlatformPaymentSettingsModel.getSettings();
+        req.flash('warning', `Please pay KES ${settings.payPerQuotationPrice} via M-Pesa to unlock PDF download for Quotation ${quote.quotation_number}.`);
+        res.redirect(`/quotations/${quoteId}?unlock=1`);
         return;
       }
 
@@ -548,6 +660,7 @@ export class QuotationController {
         template: selectedTemplate,
         customColor,
         displayFields,
+        includeVat: quote.include_vat !== false && parseFloat(quote.tax_amount || 0) > 0,
         subtotal: quote.subtotal,
         taxAmount: quote.tax_amount,
         discountAmount: quote.discount_amount,
@@ -673,8 +786,17 @@ export class QuotationController {
         return;
       }
 
-      const { clientId, projectId, title, validUntil, terms, notes, includeVat } = req.body;
+      const { title, validUntil, terms, notes, includeVat } = req.body;
       const applyVat = includeVat === 'true' || includeVat === true || includeVat === 'on';
+      const resolvedRecipient = await resolveDocumentRecipient(quotation.tenant_id, req.body);
+      const effectiveClientId = resolvedRecipient.valid ? resolvedRecipient.clientId : quotation.client_id;
+      const effectiveRecipientName = resolvedRecipient.valid ? resolvedRecipient.recipientName : quotation.recipient_name;
+      const effectiveRecipientEmail = resolvedRecipient.valid ? resolvedRecipient.recipientEmail : quotation.recipient_email;
+      const effectiveRecipientPhone = resolvedRecipient.valid ? resolvedRecipient.recipientPhone : quotation.recipient_phone;
+      const effectiveRecipientAddress = resolvedRecipient.valid ? resolvedRecipient.recipientAddress : quotation.recipient_address;
+      const effectiveRecipientCity = resolvedRecipient.valid ? resolvedRecipient.recipientCity : quotation.recipient_city;
+      const effectiveRecipientKraPin = resolvedRecipient.valid ? resolvedRecipient.recipientKraPin : quotation.recipient_kra_pin;
+      const effectiveProjectId = await resolveOptionalProject(quotation.tenant_id, req.body, effectiveClientId);
 
       // Parse items
       const descriptions = Array.isArray(req.body.itemDescriptions)
@@ -709,16 +831,19 @@ export class QuotationController {
       const taxAmount = applyVat ? totals.totalTax : 0;
       const grandTotal = applyVat ? totals.grandTotal : totals.subtotal;
 
-      // Update quotation record
+      // Update quotation record (automated quotation_number is strictly immutable)
       await query(`
         UPDATE quotations
         SET client_id = $1, project_id = $2, title = $3, valid_until = $4,
             subtotal = $5, tax_amount = $6, total_amount = $7,
-            terms = $8, notes = $9, updated_at = NOW()
-        WHERE id = $10
+            terms = $8, notes = $9, include_vat = $10,
+            recipient_name = $11, recipient_email = $12, recipient_phone = $13,
+            recipient_address = $14, recipient_city = $15, recipient_kra_pin = $16,
+            updated_at = NOW()
+        WHERE id = $17
       `, [
-        clientId || quotation.client_id,
-        projectId || null,
+        effectiveClientId,
+        effectiveProjectId,
         title || quotation.title,
         validUntil ? new Date(validUntil) : quotation.valid_until,
         totals.subtotal,
@@ -726,6 +851,13 @@ export class QuotationController {
         grandTotal,
         terms !== undefined ? terms : quotation.terms,
         notes !== undefined ? notes : quotation.notes,
+        applyVat,
+        effectiveRecipientName,
+        effectiveRecipientEmail,
+        effectiveRecipientPhone,
+        effectiveRecipientAddress,
+        effectiveRecipientCity,
+        effectiveRecipientKraPin,
         quoteId,
       ]);
 
@@ -774,11 +906,14 @@ export class QuotationController {
           SET client_id = $1, project_id = $2, title = $3,
               subtotal = $4, tax_amount = $5, total_amount = $6,
               balance_due = $7, status = $8, include_vat = $9,
-              terms = $10, notes = $11, updated_at = NOW()
-          WHERE id = $12
+              terms = $10, notes = $11,
+              recipient_name = $12, recipient_email = $13, recipient_phone = $14,
+              recipient_address = $15, recipient_city = $16, recipient_kra_pin = $17,
+              updated_at = NOW()
+          WHERE id = $18
         `, [
-          clientId || quotation.client_id,
-          projectId || null,
+          effectiveClientId,
+          effectiveProjectId,
           title || quotation.title,
           totals.subtotal,
           taxAmount,
@@ -788,6 +923,12 @@ export class QuotationController {
           applyVat,
           terms !== undefined ? terms : quotation.terms,
           notes !== undefined ? notes : quotation.notes,
+          effectiveRecipientName,
+          effectiveRecipientEmail,
+          effectiveRecipientPhone,
+          effectiveRecipientAddress,
+          effectiveRecipientCity,
+          effectiveRecipientKraPin,
           linkedInvoice.id,
         ]);
 
@@ -892,6 +1033,128 @@ export class QuotationController {
     } catch (error) {
       quoteLogger.error('Failed to delete quotation', { error: String(error) });
       next(error);
+    }
+  };
+
+  /**
+   * Initiate Pay-Per-Document M-Pesa STK Push to unlock this quotation
+   */
+  initiateDocUnlockStk = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const quoteId = String(req.params.id);
+      const tenantId = req.tenantId;
+      if (!tenantId) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+
+      const qRes = await query(
+        `SELECT id, quotation_number, tenant_id FROM quotations WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
+        [quoteId, tenantId]
+      );
+      const quote = qRes.rows[0];
+      if (!quote) {
+        res.status(404).json({ success: false, message: 'Quotation not found' });
+        return;
+      }
+
+      const result = await initiateDocumentUnlockStk({
+        tenantId,
+        userId: req.user?.id,
+        docType: 'QUOTATION',
+        docId: quote.id,
+        docNumber: quote.quotation_number,
+        phoneNumber: String(req.body?.phoneNumber || ''),
+      });
+
+      res.status(result.success ? 200 : 400).json(result);
+    } catch (error) {
+      quoteLogger.error('Failed to initiate quotation unlock STK push', { error: String(error) });
+      res.status(500).json({ success: false, message: 'Could not start M-Pesa payment. Please try again.' });
+    }
+  };
+
+  /**
+   * Poll Pay-Per-Document unlock status for quotation
+   */
+  checkDocUnlockStatus = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const quoteId = String(req.params.id);
+      const tenantId = req.tenantId;
+      if (!tenantId) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+      const status = await checkDocumentUnlockStatus({
+        tenantId,
+        docType: 'QUOTATION',
+        docId: quoteId,
+      });
+      res.json({ success: true, ...status });
+    } catch (error) {
+      quoteLogger.error('Failed to check quotation unlock status', { error: String(error) });
+      res.status(500).json({ success: false, isPaid: false });
+    }
+  };
+
+  /**
+   * Confirm manual M-Pesa receipt code (or sandbox simulation) to unlock quotation
+   */
+  confirmDocUnlock = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const quoteId = String(req.params.id);
+      const tenantId = req.tenantId;
+      if (!tenantId) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+
+      const settings = await PlatformPaymentSettingsModel.getSettings();
+      const isSandbox = settings.mpesaEnvironment !== 'production';
+      const rawCode = String(req.body?.mpesaCode || '').trim().toUpperCase();
+
+      if (!isSandbox) {
+        if (!settings.manualPesaEnabled) {
+          res.status(403).json({ success: false, message: 'Manual M-Pesa code confirmation is disabled. Please complete the STK Push prompt on your phone.' });
+          return;
+        }
+        if (!/^[A-Z0-9]{8,20}$/.test(rawCode)) {
+          res.status(400).json({ success: false, message: 'Please enter a valid M-Pesa confirmation code (e.g. QGH47DX89K).' });
+          return;
+        }
+      }
+
+      const refCode = rawCode || `SANDBOX_${Date.now().toString(36).toUpperCase()}`;
+      const unlocked = await markDocumentUnlocked({
+        docType: 'QUOTATION',
+        docId: quoteId,
+        tenantId,
+        mpesaReceipt: refCode,
+        amount: settings.payPerQuotationPrice,
+      });
+
+      if (!unlocked) {
+        res.status(404).json({ success: false, message: 'Quotation not found' });
+        return;
+      }
+
+      await ActionLogService.record(req, {
+        action: AuditAction.PAYMENT,
+        entityType: 'QUOTATION',
+        entityId: quoteId,
+        description: `Unlocked Pay-Per-Document quotation (Ref: ${refCode}, KES ${settings.payPerQuotationPrice})`,
+        metadata: { refCode, amount: settings.payPerQuotationPrice },
+      });
+
+      res.json({
+        success: true,
+        isPaid: true,
+        receiptRef: refCode,
+        message: 'Quotation unlocked! You can now download PDF, print, or edit contents.',
+      });
+    } catch (error) {
+      quoteLogger.error('Failed to confirm quotation unlock', { error: String(error) });
+      res.status(500).json({ success: false, message: 'Could not verify payment.' });
     }
   };
 }

@@ -114,6 +114,7 @@ enum MaintenanceFrequency {
   QUARTERLY
   BIANNUAL
   ANNUAL
+  CUSTOM
 }
 
 enum MaintenanceStatus {

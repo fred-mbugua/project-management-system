@@ -40,6 +40,7 @@ export interface CreateTenantInput {
   cardSecretKey?: string | null;
   cardEnabled?: boolean;
   receiptFields?: Record<string, any> | null;
+  billingMode?: 'SUBSCRIPTION' | 'PAY_PER_DOC';
 }
 
 export class TenantModel {
@@ -106,6 +107,7 @@ export class TenantModel {
       cardEnabled: Boolean(row.card_enabled),
       receiptFields: typeof row.receipt_fields === 'string' ? JSON.parse(row.receipt_fields) : row.receipt_fields,
       subscriptionExempt: Boolean(row.subscription_exempt),
+      billingMode: (row.billing_mode === 'PAY_PER_DOC' ? 'PAY_PER_DOC' : 'SUBSCRIPTION') as 'SUBSCRIPTION' | 'PAY_PER_DOC',
       isActive: row.is_active,
       createdAt: new Date(row.created_at),
       updatedAt: new Date(row.updated_at),
@@ -151,7 +153,7 @@ export class TenantModel {
         primary_color, secondary_color, accent_color, invoice_prefix,
         quote_prefix, invoice_notes, payment_terms, bank_details,
         daraja_consumer_key, daraja_consumer_secret, daraja_passkey,
-        daraja_shortcode, daraja_shortcode_type, daraja_environment, updated_at
+        daraja_shortcode, daraja_shortcode_type, daraja_environment, billing_mode, updated_at
       ) VALUES (
         COALESCE($1, gen_random_uuid()::text),
         $2, $3, $4, $5, $6, $7, $8,
@@ -159,7 +161,7 @@ export class TenantModel {
         $13, $14, $15, $16,
         $17, $18, $19, $20,
         $21, $22, $23,
-        $24, $25, $26, NOW()
+        $24, $25, $26, $27, NOW()
       )
       RETURNING *
     `;
@@ -190,6 +192,7 @@ export class TenantModel {
       data.darajaShortcode || null,
       data.darajaShortcodeType || DarajaShortcodeType.PAYBILL,
       data.darajaEnvironment || 'sandbox',
+      data.billingMode === 'PAY_PER_DOC' ? 'PAY_PER_DOC' : 'SUBSCRIPTION',
     ];
 
     const runner = client ? client.query.bind(client) : query;

@@ -16,7 +16,11 @@ async function migrate() {
     UPDATE invoices SET public_token = gen_random_uuid()::text WHERE public_token IS NULL;
   `);
 
-  // 2. Maintenance schedules table additions
+  // 2. Maintenance frequency enum & maintenance_schedules table additions
+  await query(`
+    ALTER TYPE maintenance_frequency ADD VALUE IF NOT EXISTS 'CUSTOM';
+  `);
+
   await query(`
     ALTER TABLE maintenance_schedules 
     ADD COLUMN IF NOT EXISTS interval_months INT NOT NULL DEFAULT 1,

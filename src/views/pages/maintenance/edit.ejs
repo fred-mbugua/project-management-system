@@ -8,46 +8,35 @@
     <div class="page-title-group">
       <a href="/maintenance" class="btn btn-sm btn-secondary mb-2" id="btn-back-to-maintenance">
         <i class="uil uil-arrow-left"></i>
-        <span>Back to Maintenance Contracts</span>
+        <span>Back to Contracts</span>
       </a>
-      <h1 class="page-title">Edit Maintenance Contract</h1>
-      <p class="page-subtitle">Update retainer terms, billing cadence, client/project associations, and automated invoicing rules.</p>
-    </div>
-    <div class="page-actions">
-      <a href="/maintenance" class="btn btn-secondary">
-        <i class="uil uil-times"></i>
-        <span>Cancel</span>
-      </a>
+      <h1 class="page-title">Edit <%= schedule.title %></h1>
+      <p class="page-subtitle">Update billing cadence, retainer amount, and dates.</p>
     </div>
   </div>
 
   <!-- Summary Banner Card -->
   <div class="card max-w-wide mb-6">
     <div class="card-header">
-      <div class="card-title-group">
-        <div class="card-title-icon">
-          <i class="uil uil-edit-alt"></i>
-        </div>
-        <div>
-          <h3 class="card-title"><%= schedule.title %></h3>
-          <p class="card-subtitle">
-            Client: <strong><%= schedule.clientName || 'N/A' %></strong>
-            &bull; Invoices Generated: <strong><%= schedule.invoiceCount || 0 %></strong>
-            <% if (schedule.lastInvoiceNumber) { %>
-              &bull; Last Invoice: <strong><%= schedule.lastInvoiceNumber %></strong>
-            <% } %>
-          </p>
-        </div>
+      <div>
+        <h2 class="card-title">Contract Details</h2>
+        <p class="text-xs text-muted">
+          Client: <strong><%= schedule.clientName || 'N/A' %></strong>
+          &bull; Invoices: <strong><%= schedule.invoiceCount || 0 %></strong>
+          <% if (schedule.lastInvoiceNumber) { %>
+            &bull; Last: <strong><%= schedule.lastInvoiceNumber %></strong>
+          <% } %>
+        </p>
       </div>
       <div>
         <% if (schedule.status === 'ACTIVE') { %>
-          <span class="badge badge-success"><span class="badge-dot"></span>Active</span>
+          <span class="badge badge-success">Active</span>
         <% } else if (schedule.status === 'PAUSED') { %>
-          <span class="badge badge-warning"><span class="badge-dot"></span>Paused</span>
+          <span class="badge badge-warning">Paused</span>
         <% } else if (schedule.status === 'COMPLETED') { %>
-          <span class="badge badge-info"><span class="badge-dot"></span>Completed</span>
+          <span class="badge badge-info">Completed</span>
         <% } else { %>
-          <span class="badge badge-danger"><span class="badge-dot"></span><%= schedule.status %></span>
+          <span class="badge badge-danger"><%= schedule.status %></span>
         <% } %>
       </div>
     </div>
@@ -87,19 +76,16 @@
         </div>
 
         <!-- Cadence & Financial Schedule Box -->
-        <div style="background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: var(--border-radius-lg); padding: 18px 20px;">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-              <i class="uil uil-repeat text-primary" style="font-size: 1.25rem;"></i>
-              <strong style="font-size: 0.95rem;">Recurring Cadence, Dates &amp; Billing</strong>
-            </div>
+        <div class="surface-inset">
+          <div class="flex-between flex-wrap gap-2 mb-4">
+            <strong class="text-sm">Recurring Cadence &amp; Billing Schedule</strong>
             <button type="button" id="btnRecalculateDueDate" class="btn btn-xs btn-outline-primary" title="Recalculate Next Invoice Due Date from Start Date and Cadence">
               <i class="uil uil-sync"></i>
               <span>Recalculate Next Due Date</span>
             </button>
           </div>
 
-          <div class="form-row-3" style="margin-bottom: 14px;">
+          <div class="form-row-3 mb-4">
             <div class="form-group">
               <label for="status" class="form-label">Contract Status *</label>
               <select id="status" name="status" class="form-select" required>
@@ -129,7 +115,7 @@
             </div>
           </div>
 
-          <div class="form-row-3" style="margin-bottom: 14px;">
+          <div class="form-row-3 mb-4">
             <div class="form-group">
               <label for="chargeAmount" class="form-label">Retainer Amount (KES) *</label>
               <input type="number" id="chargeAmount" name="chargeAmount" class="form-input" step="any" min="0" required value="<%= schedule.chargeAmount %>">
@@ -141,9 +127,9 @@
             </div>
 
             <div class="form-group">
-              <label for="notifyDaysBefore" class="form-label">Payment Due Window (Days)</label>
+              <label for="notifyDaysBefore" class="form-label">Payment Window (Days)</label>
               <input type="number" id="notifyDaysBefore" name="notifyDaysBefore" class="form-input" min="0" max="365" value="<%= schedule.notifyDaysBefore %>">
-              <small class="text-xs text-muted">Days given to settle auto-generated invoices</small>
+              <small class="text-xs text-muted">Days before due date</small>
             </div>
           </div>
 
@@ -155,18 +141,18 @@
             %>
             <div class="form-group">
               <label for="startDate" class="form-label">Billing Start Date *</label>
-              <input type="date" id="startDate" name="startDate" class="form-input flatpickr-date" required value="<%= startDateStr %>">
+              <input type="date" id="startDate" name="startDate" class="form-input" required value="<%= startDateStr %>">
             </div>
 
             <div class="form-group">
               <label for="nextDueDate" class="form-label">Next Invoice Due Date *</label>
-              <input type="date" id="nextDueDate" name="nextDueDate" class="form-input flatpickr-date" required value="<%= nextDueStr %>">
+              <input type="date" id="nextDueDate" name="nextDueDate" class="form-input" required value="<%= nextDueStr %>">
             </div>
 
             <div class="form-group">
               <label for="endDate" class="form-label">Contract End Date (Optional)</label>
-              <input type="date" id="endDate" name="endDate" class="form-input flatpickr-date" value="<%= endDateStr %>">
-              <small class="text-xs text-muted">Leave blank for ongoing contract</small>
+              <input type="date" id="endDate" name="endDate" class="form-input" value="<%= endDateStr %>">
+              <small class="text-xs text-muted">Leave blank for ongoing</small>
             </div>
           </div>
 
@@ -194,14 +180,14 @@
         </div>
 
         <!-- Automation Toggles -->
-        <div class="form-stack" style="gap: 10px;">
-          <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer;">
-            <input type="checkbox" name="autoInvoice" <%= schedule.autoInvoice ? 'checked' : '' %> style="width: 17px; height: 17px; accent-color: var(--primary);">
-            <span>Enable automated recurring invoice generation when due date arrives</span>
+        <div class="form-stack">
+          <label class="form-check">
+            <input type="checkbox" name="autoInvoice" class="form-check-input" <%= schedule.autoInvoice ? 'checked' : '' %>>
+            <span class="form-check-label">Automatically generate recurring invoices when due</span>
           </label>
-          <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer;">
-            <input type="checkbox" name="autoSendEmail" <%= schedule.autoSendEmail ? 'checked' : '' %> style="width: 17px; height: 17px; accent-color: var(--primary);">
-            <span>Automatically email generated invoice with PDF &amp; online payment link to client</span>
+          <label class="form-check">
+            <input type="checkbox" name="autoSendEmail" class="form-check-input" <%= schedule.autoSendEmail ? 'checked' : '' %>>
+            <span class="form-check-label">Email generated invoice PDF and payment link to client</span>
           </label>
         </div>
 
@@ -217,4 +203,4 @@
   </div>
 </div>
 
-<script src="/js/maintenance-edit.js?v=1.0"></script>
+<script src="/js/maintenance-edit.js?v=2.0"></script>

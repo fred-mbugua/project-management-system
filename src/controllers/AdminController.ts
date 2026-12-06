@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import axios from 'axios';
 import bcrypt from 'bcryptjs';
 import { query, withTransaction } from '../config/database';
 import {
@@ -14,7 +15,7 @@ import {
 import { extractPaginationParams, calculatePagination } from '../utils/pagination';
 import { formatKES } from '../utils/taxCalculator';
 import subscriptionBillingService from '../services/subscriptionBilling.service';
-import PlatformPaymentSettingsModel from '../models/platformSettings.model';
+import PlatformPaymentSettingsModel, { isPlaceholderCredential } from '../models/platformSettings.model';
 import logger from '../utils/logger';
 
 const adminLogger = logger.child('AdminController');
@@ -642,6 +643,23 @@ export class AdminController {
         manualPesaEnabled,
       } = body;
 
+      const isPaypalEnabled = body.paypalEnabled === 'on' || body.paypalEnabled === '1' || body.paypalEnabled === 'true' || body.paypalEnabled === true;
+      const paypalEnv: 'sandbox' | 'production' = body.paypalEnvironment === 'production' ? 'production' : 'sandbox';
+      const cleanPaypalClientId = body.paypalClientId ? body.paypalClientId.trim() : '';
+      const cleanPaypalClientSecret = body.paypalClientSecret ? body.paypalClientSecret.trim() : '';
+
+      const payPerDocEnabled = body.payPerDocEnabled === 'on' || body.payPerDocEnabled === '1' || body.payPerDocEnabled === 'true' || body.payPerDocEnabled === true;
+      const parsedInvoicePrice = parseFloat(body.payPerInvoicePrice);
+      const parsedQuotationPrice = parseFloat(body.payPerQuotationPrice);
+      const payPerInvoicePrice = Number.isFinite(parsedInvoicePrice) && parsedInvoicePrice >= 1 ? Math.round(parsedInvoicePrice * 100) / 100 : 10.00;
+      const payPerQuotationPrice = Number.isFinite(parsedQuotationPrice) && parsedQuotationPrice >= 1 ? Math.round(parsedQuotationPrice * 100) / 100 : 10.00;
+
+      const googleOauthEnabled = body.googleOauthEnabled === 'on' || body.googleOauthEnabled === '1' || body.googleOauthEnabled === 'true' || body.googleOauthEnabled === true;
+      const cleanGoogleClientId = body.googleClientId ? body.googleClientId.trim() : '';
+      const cleanGoogleClientSecret = body.googleClientSecret ? body.googleClientSecret.trim() : '';
+
+      const existingSettings = await PlatformPaymentSettingsModel.getSettings();
+
       await PlatformPaymentSettingsModel.updateSettings({
         mpesaEnabled: mpesaEnabled === 'on' || mpesaEnabled === '1' || mpesaEnabled === 'true' || mpesaEnabled === true,
         mpesaEnvironment: mpesaEnvironment || 'production',
@@ -660,14 +678,50 @@ export class AdminController {
         bankAccountNumber: bankAccountNumber ? bankAccountNumber.trim() : '',
         bankInstructions: bankInstructions ? bankInstructions.trim() : '',
         manualPesaEnabled: manualPesaEnabled === 'on' || manualPesaEnabled === '1' || manualPesaEnabled === 'true' || manualPesaEnabled === true,
-        paypalEnabled: body.paypalEnabled === 'on' || body.paypalEnabled === '1' || body.paypalEnabled === 'true' || body.paypalEnabled === true,
-        paypalEnvironment: body.paypalEnvironment === 'production' ? 'production' : 'sandbox',
+        paypalEnabled: isPaypalEnabled,
+        paypalEnvironment: paypalEnv,
         paypalBusinessEmail: body.paypalBusinessEmail ? body.paypalBusinessEmail.trim() : '',
-        paypalClientId: body.paypalClientId ? body.paypalClientId.trim() : '',
-        paypalClientSecret: body.paypalClientSecret ? body.paypalClientSecret.trim() : '',
-        paypalCurrency: body.paypalCurrency ? body.paypalCurrency.trim() : 'USD',
+        paypalClientId: cleanPaypalClientId,
+        paypalClientSecret: cleanPaypalClientSecret,
+        paypalCurrency: body.paypalCurrency ? body.paypalCurrency.trim().toUpperCase() : 'USD',
         paypalExchangeRate: parseFloat(body.paypalExchangeRate) || 130.00,
+        payPerDocEnabled,
+        payPerInvoicePrice,
+        payPerQuotationPrice,
+        googleOauthEnabled,
+        googleClientId: cleanGoogleClientId || existingSettings.googleClientId,
+        googleClientSecret: cleanGoogleClientSecret || existingSettings.googleClientSecret,
       });
+
+      // Verify PayPal OAuth credentials match the selected Sandbox/Production environment
+      if (isPaypalEnabled && !isPlaceholderCredential(cleanPaypalClientId) && !isPlaceholderCredential(cleanPaypalClientSecret)) {
+        try {
+          const baseUrl = paypalEnv === 'production'
+            ? 'https://api-m.paypal.com'
+            : 'https://api-m.sandbox.paypal.com';
+          const auth = Buffer.from(`${cleanPaypalClientId}:${cleanPaypalClientSecret}`).toString('base64');
+          await axios.post(`${baseUrl}/v1/oauth2/token`, 'grant_type=client_credentials', {
+            headers: {
+              Authorization: `Basic ${auth}`,
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            timeout: 8000,
+          });
+        } catch (ppErr: any) {
+          if (ppErr?.response?.status === 401 || ppErr?.response?.data?.error === 'invalid_client') {
+            adminLogger.warn('Saved PayPal credentials failed OAuth verification for selected environment', {
+              environment: paypalEnv,
+              clientIdPrefix: cleanPaypalClientId.slice(0, 8),
+            });
+            req.flash(
+              'warning',
+              `Settings saved, but PayPal rejected the Client ID/Secret for the "${paypalEnv}" environment (invalid_client). Please confirm your credentials match ${paypalEnv === 'production' ? 'Live' : 'Sandbox'} mode.`
+            );
+            res.redirect('/admin/payment-settings');
+            return;
+          }
+        }
+      }
 
       req.flash('success', 'Platform payment gateways and subscription payment methods updated successfully.');
       res.redirect('/admin/payment-settings');

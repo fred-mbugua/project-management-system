@@ -5,15 +5,18 @@
  * ══════════════════════════════════════════════════════════════════════
  */
 
-const CACHE_NAME = 'pm-erp-v1';
-const STATIC_CACHE = 'pm-erp-static-v1';
-const DYNAMIC_CACHE = 'pm-erp-dynamic-v1';
+const CACHE_NAME = 'pm-erp-v7';
+const STATIC_CACHE = 'pm-erp-static-v7';
+const DYNAMIC_CACHE = 'pm-erp-dynamic-v7';
 
 // Static assets to pre-cache on install
 const PRECACHE_ASSETS = [
   '/css/app.css',
   '/css/components.css',
   '/css/dashboard.css',
+  '/css/pickers-and-selects.css',
+  '/vendor/flowbite-datepicker/datepicker-full.min.js',
+  '/js/ui-components.js',
   '/js/app.js',
   '/favicon.svg',
   '/icons/icon-192x192.png',

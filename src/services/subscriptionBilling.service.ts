@@ -41,6 +41,7 @@ export interface RemindersCheckResult {
 
 export class SubscriptionBillingService {
   private timer: NodeJS.Timeout | null = null;
+  private isRunning: boolean = false;
 
   /**
    * Scan active subscriptions expiring within the next 3 days.
@@ -388,12 +389,16 @@ Upon settlement, your workspace will be immediately reactivated automatically.
               paymentUrl,
             });
 
-            await emailService.sendEmail({
+            const sent = await emailService.sendEmail({
               to: recipientEmail,
               subject: `Action Required: Subscription Expired for ${tenantName} - Invoice ${invoiceNumber}`,
               html: emailHtml,
             });
-            billingLogger.info(`📧 Dispatched renewal invoice email to ${recipientEmail} for tenant ${tenantName}`);
+            if (sent) {
+              billingLogger.info(`📧 Dispatched renewal invoice email to ${recipientEmail} for tenant ${tenantName}`);
+            } else {
+              billingLogger.warn(`Renewal invoice email delivery failed for ${recipientEmail} (tenant ${tenantName})`);
+            }
           }
         } catch (itemErr: any) {
           billingLogger.error(`Error processing expired subscription for tenant ${row.tenant_id}`, { error: itemErr.message });
@@ -414,16 +419,26 @@ Upon settlement, your workspace will be immediately reactivated automatically.
    * 2. Expiration checks and deactivation
    */
   async runAllSubscriptionJobs(): Promise<void> {
-    try {
-      await this.checkAndSendExpiringReminders();
-    } catch (err: any) {
-      billingLogger.error('Error during reminder scan:', { error: err.message });
+    if (this.isRunning) {
+      billingLogger.warn('Skipping scheduled subscription scan: previous scan still in progress.');
+      return;
     }
 
+    this.isRunning = true;
     try {
-      await this.checkAndEnforceExpiredSubscriptions();
-    } catch (err: any) {
-      billingLogger.error('Error during expiration scan:', { error: err.message });
+      try {
+        await this.checkAndSendExpiringReminders();
+      } catch {
+        // Error already logged inside checkAndSendExpiringReminders
+      }
+
+      try {
+        await this.checkAndEnforceExpiredSubscriptions();
+      } catch {
+        // Error already logged inside checkAndEnforceExpiredSubscriptions
+      }
+    } finally {
+      this.isRunning = false;
     }
   }
 
@@ -462,6 +477,15 @@ Upon settlement, your workspace will be immediately reactivated automatically.
     }
   }
 
+  private escapeHtml(str: unknown): string {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   /**
    * Generate clean HTML email for expired subscription invoice & payment instructions
    */
@@ -475,6 +499,15 @@ Upon settlement, your workspace will be immediately reactivated automatically.
     paymentInstructions: string;
     paymentUrl: string;
   }): string {
+    const safeTenant = this.escapeHtml(params.tenantName);
+    const safeRecipient = this.escapeHtml(params.recipientName);
+    const safePlan = this.escapeHtml(params.planName);
+    const safeInvoice = this.escapeHtml(params.invoiceNumber);
+    const safeAmount = this.escapeHtml(params.amountFormatted);
+    const safeDueDate = this.escapeHtml(params.dueDateFormatted);
+    const safeInstructions = this.escapeHtml(params.paymentInstructions);
+    const safePaymentUrl = this.escapeHtml(params.paymentUrl);
+
     return `<!DOCTYPE html>
 <html>
 <head>
@@ -505,13 +538,13 @@ Upon settlement, your workspace will be immediately reactivated automatically.
   <div class="email-container">
     <div class="email-header">
       <h1>Subscription Expired &bull; Account Notice</h1>
-      <p>${params.tenantName} &bull; Invoice ${params.invoiceNumber}</p>
+      <p>${safeTenant} &bull; Invoice ${safeInvoice}</p>
     </div>
     <div class="email-body">
-      <div class="greeting">Hello ${params.recipientName},</div>
+      <div class="greeting">Hello ${safeRecipient},</div>
       
       <div class="warning-box">
-        <strong>Important Account Notice:</strong> Your subscription for the <strong>${params.planName}</strong> plan has expired. 
+        <strong>Important Account Notice:</strong> Your subscription for the <strong>${safePlan}</strong> plan has expired. 
         Your organization workspace has been temporarily suspended pending renewal settlement.
       </div>
 
@@ -522,33 +555,33 @@ Upon settlement, your workspace will be immediately reactivated automatically.
       <div class="info-box">
         <div class="info-row">
           <span class="info-label">Invoice Reference:</span>
-          <span class="info-value">${params.invoiceNumber}</span>
+          <span class="info-value">${safeInvoice}</span>
         </div>
         <div class="info-row">
           <span class="info-label">Subscription Tier:</span>
-          <span class="info-value">${params.planName}</span>
+          <span class="info-value">${safePlan}</span>
         </div>
         <div class="info-row">
           <span class="info-label">Payment Due Date:</span>
-          <span class="info-value">${params.dueDateFormatted}</span>
+          <span class="info-value">${safeDueDate}</span>
         </div>
         <div class="info-row" style="border-top: 1px solid #cbd5e1; padding-top: 10px; margin-top: 10px;">
           <span class="info-label" style="font-size: 16px; font-weight: 700;">Total Renewal Due:</span>
-          <span class="info-value" style="font-size: 20px; color: #dc2626;">${params.amountFormatted}</span>
+          <span class="info-value" style="font-size: 20px; color: #dc2626;">${safeAmount}</span>
         </div>
       </div>
 
       <div class="btn-container">
-        <a href="${params.paymentUrl}" class="pay-btn" target="_blank">Pay Online & Reactivate Workspace Now &rarr;</a>
+        <a href="${safePaymentUrl}" class="pay-btn" target="_blank">Pay Online & Reactivate Workspace Now &rarr;</a>
       </div>
 
       <div class="instructions-box">
         <div class="instructions-title">Official Payment Settlement Instructions</div>
-        <div class="instructions-content">${params.paymentInstructions}</div>
+        <div class="instructions-content">${safeInstructions}</div>
       </div>
 
       <p style="font-size: 13px; color: #64748b; line-height: 1.5; text-align: center;">
-        Payment link: <a href="${params.paymentUrl}" style="color: #dc2626;">${params.paymentUrl}</a>
+        Payment link: <a href="${safePaymentUrl}" style="color: #dc2626;">${safePaymentUrl}</a>
       </p>
     </div>
     <div class="email-footer">

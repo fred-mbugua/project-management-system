@@ -5,6 +5,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { TenantModel } from '../models/tenant.model';
+import PlatformPaymentSettingsModel from '../models/platformSettings.model';
 import { query } from '../config/database';
 import logger from '../utils/logger';
 
@@ -40,6 +41,15 @@ export async function resolveTenant(req: Request, res: Response, next: NextFunct
         req.tenant = undefined;
         res.locals.tenant = null;
       }
+      const platformSettings = await PlatformPaymentSettingsModel.getSettings();
+      res.locals.isPayPerDocMode = false;
+      res.locals.payPerDocEnabled = platformSettings.payPerDocEnabled;
+      res.locals.payPerInvoicePrice = platformSettings.payPerInvoicePrice;
+      res.locals.payPerQuotationPrice = platformSettings.payPerQuotationPrice;
+      (req as any).isPayPerDocMode = false;
+      (req as any).payPerDocEnabled = platformSettings.payPerDocEnabled;
+      (req as any).payPerInvoicePrice = platformSettings.payPerInvoicePrice;
+      (req as any).payPerQuotationPrice = platformSettings.payPerQuotationPrice;
       next();
       return;
     }
@@ -77,15 +87,19 @@ export async function resolveTenant(req: Request, res: Response, next: NextFunct
     );
 
     const subscription = subRes.rows[0] || null;
+    const platformSettings = await PlatformPaymentSettingsModel.getSettings();
     const isExempt = Boolean(tenant.subscriptionExempt);
+    const isPayPerDocMode = !isExempt && tenant.billingMode === 'PAY_PER_DOC';
     const isCancelled = Boolean(
       !isExempt &&
+      !isPayPerDocMode &&
       subscription && (
         subscription.status === 'CANCELLED' || subscription.status === 'CANCELED'
       )
     );
     const isSubscriptionExpired = Boolean(
       !isExempt &&
+      !isPayPerDocMode &&
       !isCancelled &&
       subscription && (
         subscription.status === 'EXPIRED' ||
@@ -102,8 +116,40 @@ export async function resolveTenant(req: Request, res: Response, next: NextFunct
     res.locals.isSubscriptionExpired = isSubscriptionExpired;
     res.locals.isSubscriptionCancelled = isCancelled;
     res.locals.subscriptionExempt = isExempt;
+    res.locals.isPayPerDocMode = isPayPerDocMode;
+    res.locals.payPerDocEnabled = platformSettings.payPerDocEnabled;
+    res.locals.payPerInvoicePrice = platformSettings.payPerInvoicePrice;
+    res.locals.payPerQuotationPrice = platformSettings.payPerQuotationPrice;
     (req as any).isSubscriptionCancelled = isCancelled;
     (req as any).subscriptionExempt = isExempt;
+    (req as any).isPayPerDocMode = isPayPerDocMode;
+    (req as any).payPerDocEnabled = platformSettings.payPerDocEnabled;
+    (req as any).payPerInvoicePrice = platformSettings.payPerInvoicePrice;
+    (req as any).payPerQuotationPrice = platformSettings.payPerQuotationPrice;
+
+    // If tenant is in Pay-Per-Document mode (Invoices & Quotations only),
+    // guide them to upgrade when visiting full-ERP modules
+    if (isPayPerDocMode) {
+      const originalPath = req.originalUrl.split('?')[0];
+      const allowedPayPerDocPrefixes = [
+        '/dashboard',
+        '/invoices',
+        '/quotations',
+        '/clients',
+        '/settings',
+        '/profile',
+        '/subscription',
+        '/auth',
+      ];
+      const isAllowed = allowedPayPerDocPrefixes.some((p) => originalPath === p || originalPath.startsWith(p + '/'));
+      if (!isAllowed) {
+        req.flash('info', 'Your workspace is on Pay-Per-Document mode (Invoices & Quotations). Upgrade to a subscription plan to unlock Projects, Maintenance, Accounting, and Team.');
+        res.redirect('/subscription');
+        return;
+      }
+      next();
+      return;
+    }
 
     // If subscription is expired or tenant is marked inactive
     if (!isExempt && (isSubscriptionExpired || !tenant.isActive)) {

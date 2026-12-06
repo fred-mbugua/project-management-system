@@ -5,45 +5,95 @@
 <div class="admin-payment-settings-page">
   <div class="page-header mb-6">
     <div class="page-title-group">
-      <div class="flex-align-center gap-3">
-        <h1 class="page-title">Platform Payment Gateways</h1>
-        <span class="badge badge-primary">Super Admin Only</span>
-      </div>
-      <p class="page-subtitle">Enable and configure the payment methods available to tenants for paying their SaaS subscription renewals.</p>
+      <h1 class="page-title">Platform Payment Gateways</h1>
+      <p class="page-subtitle">Configure M-Pesa, card, and PayPal gateways for tenant subscription renewals.</p>
     </div>
   </div>
 
   <form action="/admin/payment-settings" method="POST" class="form-stack">
-    <!-- 1. Safaricom M-Pesa Configuration -->
+    <!-- Pay-Per-Document Dynamic Pricing (Invoices & Quotations On-The-Fly) -->
     <div class="card mb-6">
-      <div class="card-header flex-between">
-        <div class="card-title">
-          <i class="uil uil-mobile-android" style="color: #008751; font-size: 1.4rem;"></i>
-          <span>1. Safaricom M-Pesa (Daraja API & STK Push)</span>
+      <div class="card-header flex-between flex-wrap gap-2">
+        <div>
+          <h2 class="card-title">Pay-Per-Document Pricing (Invoices &amp; Quotations)</h2>
+          <p class="text-xs text-muted m-0">Charge pay-as-you-go users per individual invoice or quotation before PDF download &amp; sharing.</p>
         </div>
-        <label class="toggle-switch flex-align-center gap-2" style="cursor: pointer;">
-          <input type="checkbox" name="mpesaEnabled" <%= settings.mpesaEnabled ? 'checked' : '' %>>
-          <span style="font-weight: 700; font-size: 0.88rem;">Enable M-Pesa</span>
+        <label class="form-check">
+          <input type="checkbox" name="payPerDocEnabled" class="form-check-input" <%= settings.payPerDocEnabled !== false ? 'checked' : '' %>>
+          <span class="form-check-label font-semibold">Enable Pay-Per-Document</span>
         </label>
       </div>
 
-      <div class="card-body">
-        <p class="text-xs text-muted mb-4">
-          Allows tenants to renew subscriptions via instantaneous Safaricom M-Pesa STK push prompts sent directly to their phones.
-        </p>
+      <div class="card-body form-stack">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="payPerInvoicePrice">Price per Invoice (KES) *</label>
+            <input type="number" step="1" min="1" id="payPerInvoicePrice" name="payPerInvoicePrice" class="form-input" value="<%= settings.payPerInvoicePrice || 10 %>" required>
+            <small class="text-xs text-muted">Amount charged via M-Pesa to unlock downloading/sharing a single invoice (e.g. 10).</small>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="payPerQuotationPrice">Price per Quotation (KES) *</label>
+            <input type="number" step="1" min="1" id="payPerQuotationPrice" name="payPerQuotationPrice" class="form-input" value="<%= settings.payPerQuotationPrice || 10 %>" required>
+            <small class="text-xs text-muted">Amount charged via M-Pesa to unlock downloading/sharing a single quotation (e.g. 10).</small>
+          </div>
+        </div>
+      </div>
+    </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;" class="mb-4">
+    <!-- Google Sign-In / Sign-Up (OAuth 2.0) -->
+    <div class="card mb-6">
+      <div class="card-header flex-between flex-wrap gap-2">
+        <div>
+          <h2 class="card-title">Google Sign-In &amp; Sign-Up (OAuth 2.0)</h2>
+          <p class="text-xs text-muted m-0">Allow new and existing users to sign up or sign in with one click using Google.</p>
+        </div>
+        <label class="form-check">
+          <input type="checkbox" name="googleOauthEnabled" class="form-check-input" <%= settings.googleOauthEnabled ? 'checked' : '' %>>
+          <span class="form-check-label font-semibold">Enable Google OAuth</span>
+        </label>
+      </div>
+
+      <div class="card-body form-stack">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="googleClientId">Google OAuth Client ID</label>
+            <input type="text" id="googleClientId" name="googleClientId" class="form-input" value="<%= settings.googleClientId || '' %>" placeholder="1234567890-xxxx.apps.googleusercontent.com">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="googleClientSecret">Google OAuth Client Secret</label>
+            <input type="password" id="googleClientSecret" name="googleClientSecret" class="form-input" value="" placeholder="<%= settings.googleClientSecret ? '•••••••• (saved — leave blank to keep)' : 'GOCSPX-...' %>">
+          </div>
+        </div>
+        <div class="text-xs text-muted">
+          Authorized Redirect URI for Google Cloud Console:
+          <code class="copyable-code"><%= appUrl.replace(/\/$/, '') %>/auth/google/callback</code>
+        </div>
+      </div>
+    </div>
+
+    <!-- Safaricom M-Pesa Configuration -->
+    <div class="card mb-6">
+      <div class="card-header flex-between flex-wrap gap-2">
+        <h2 class="card-title">Safaricom M-Pesa (Daraja)</h2>
+        <label class="form-check">
+          <input type="checkbox" name="mpesaEnabled" class="form-check-input" <%= settings.mpesaEnabled ? 'checked' : '' %>>
+          <span class="form-check-label font-semibold">Enable M-Pesa</span>
+        </label>
+      </div>
+
+      <div class="card-body form-stack">
+        <div class="form-row-3">
           <div class="form-group">
             <label class="form-label" for="mpesaEnvironment">Environment</label>
-            <select name="mpesaEnvironment" id="mpesaEnvironment" class="form-input">
-              <option value="production" <%= settings.mpesaEnvironment === 'production' ? 'selected' : '' %>>Production (Live Safaricom)</option>
-              <option value="sandbox" <%= settings.mpesaEnvironment === 'sandbox' ? 'selected' : '' %>>Sandbox (Testing / Demo)</option>
+            <select name="mpesaEnvironment" id="mpesaEnvironment" class="form-select">
+              <option value="production" <%= settings.mpesaEnvironment === 'production' ? 'selected' : '' %>>Production (Live)</option>
+              <option value="sandbox" <%= settings.mpesaEnvironment === 'sandbox' ? 'selected' : '' %>>Sandbox (Testing)</option>
             </select>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="mpesaShortcodeType">Shortcode Type</label>
-            <select name="mpesaShortcodeType" id="mpesaShortcodeType" class="form-input">
+            <select name="mpesaShortcodeType" id="mpesaShortcodeType" class="form-select">
               <option value="PAYBILL" <%= settings.mpesaShortcodeType === 'PAYBILL' ? 'selected' : '' %>>Paybill</option>
               <option value="TILL" <%= settings.mpesaShortcodeType === 'TILL' ? 'selected' : '' %>>Buy Goods / Till</option>
             </select>
@@ -55,64 +105,56 @@
           </div>
         </div>
 
-        <div class="form-group mb-4">
-          <label class="form-label" for="mpesaPasskey">Daraja Passkey (Online LNM)</label>
+        <div class="form-group">
+          <label class="form-label" for="mpesaPasskey">Daraja Passkey (Lipa na M-Pesa)</label>
           <input type="password" id="mpesaPasskey" name="mpesaPasskey" class="form-input" value="<%= settings.mpesaPasskey %>" placeholder="Enter Daraja Passkey">
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+        <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="mpesaConsumerKey">Daraja Consumer Key</label>
+            <label class="form-label" for="mpesaConsumerKey">Consumer Key</label>
             <input type="text" id="mpesaConsumerKey" name="mpesaConsumerKey" class="form-input" value="<%= settings.mpesaConsumerKey %>" placeholder="Consumer Key">
           </div>
           <div class="form-group">
-            <label class="form-label" for="mpesaConsumerSecret">Daraja Consumer Secret</label>
+            <label class="form-label" for="mpesaConsumerSecret">Consumer Secret</label>
             <input type="password" id="mpesaConsumerSecret" name="mpesaConsumerSecret" class="form-input" value="<%= settings.mpesaConsumerSecret %>" placeholder="Consumer Secret">
           </div>
         </div>
 
-        <!-- Manual Paybill Toggle -->
-        <div style="margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border-color);" class="flex-between">
+        <div class="pt-4 flex-between flex-wrap gap-2" style="border-top: 1px solid var(--border-color);">
           <div>
-            <div style="font-weight: 600; font-size: 0.9rem;">Allow Manual M-Pesa Code Verification</div>
-            <div class="text-xs text-muted">Tenants can pay to your shortcode manually and paste their 10-character M-Pesa receipt code.</div>
+            <strong class="text-sm">Manual M-Pesa Code Verification</strong>
+            <div class="text-xs text-muted">Allow tenants to pay manually and submit their 10-character M-Pesa receipt code.</div>
           </div>
-          <label class="toggle-switch flex-align-center gap-2" style="cursor: pointer;">
-            <input type="checkbox" name="manualPesaEnabled" <%= settings.manualPesaEnabled ? 'checked' : '' %>>
-            <span style="font-weight: 600; font-size: 0.85rem;">Enabled</span>
+          <label class="form-check">
+            <input type="checkbox" name="manualPesaEnabled" class="form-check-input" <%= settings.manualPesaEnabled ? 'checked' : '' %>>
+            <span class="form-check-label font-semibold">Enabled</span>
           </label>
         </div>
       </div>
     </div>
 
-    <!-- 2. Credit & Debit Card Checkout (Stripe) -->
+    <!-- Credit & Debit Card Checkout -->
     <div class="card mb-6">
-      <div class="card-header flex-between">
-        <div class="card-title">
-          <i class="uil uil-credit-card text-primary" style="font-size: 1.4rem;"></i>
-          <span>2. Credit & Debit Cards (Stripe / International)</span>
-        </div>
-        <label class="toggle-switch flex-align-center gap-2" style="cursor: pointer;">
-          <input type="checkbox" name="cardEnabled" <%= settings.cardEnabled ? 'checked' : '' %>>
-          <span style="font-weight: 700; font-size: 0.88rem;">Enable Card Checkout</span>
+      <div class="card-header flex-between flex-wrap gap-2">
+        <h2 class="card-title">Card Checkout</h2>
+        <label class="form-check">
+          <input type="checkbox" name="cardEnabled" class="form-check-input" <%= settings.cardEnabled ? 'checked' : '' %>>
+          <span class="form-check-label font-semibold">Enable Card Checkout</span>
         </label>
       </div>
 
-      <div class="card-body">
-        <p class="text-xs text-muted mb-4">
-          Accept Visa, Mastercard, and American Express from international and corporate clients for workspace subscription fees.
-        </p>
-
-        <div class="form-group mb-4">
+      <div class="card-body form-stack">
+        <div class="form-group">
           <label class="form-label" for="cardProvider">Gateway Provider</label>
-          <select name="cardProvider" id="cardProvider" class="form-input">
-            <option value="STRIPE" <%= settings.cardProvider === 'STRIPE' ? 'selected' : '' %>>Stripe Payments</option>
+          <select name="cardProvider" id="cardProvider" class="form-select">
+            <option value="STRIPE" <%= settings.cardProvider === 'STRIPE' ? 'selected' : '' %>>Stripe</option>
             <option value="PAYSTACK" <%= settings.cardProvider === 'PAYSTACK' ? 'selected' : '' %>>Paystack</option>
             <option value="FLUTTERWAVE" <%= settings.cardProvider === 'FLUTTERWAVE' ? 'selected' : '' %>>Flutterwave</option>
           </select>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+        <div class="form-row">
           <div class="form-group">
             <label class="form-label" for="cardPublicKey">Public / Publishable Key</label>
             <input type="text" id="cardPublicKey" name="cardPublicKey" class="form-input" value="<%= settings.cardPublicKey %>" placeholder="pk_test_... or pk_live_...">
@@ -125,79 +167,70 @@
       </div>
     </div>
 
-    <!-- 3. PayPal Payment Gateway (Business Account) -->
+    <!-- PayPal Payment Gateway -->
     <div class="card mb-6">
-      <div class="card-header flex-between">
-        <div class="card-title">
-          <i class="uil uil-paypal" style="color: #003087; font-size: 1.4rem;"></i>
-          <span>3. PayPal Payment Gateway (Business Account)</span>
-        </div>
-        <label class="toggle-switch flex-align-center gap-2" style="cursor: pointer;">
-          <input type="checkbox" name="paypalEnabled" <%= settings.paypalEnabled ? 'checked' : '' %>>
-          <span style="font-weight: 700; font-size: 0.88rem;">Enable PayPal</span>
+      <div class="card-header flex-between flex-wrap gap-2">
+        <h2 class="card-title">PayPal Business</h2>
+        <label class="form-check">
+          <input type="checkbox" name="paypalEnabled" class="form-check-input" <%= settings.paypalEnabled ? 'checked' : '' %>>
+          <span class="form-check-label font-semibold">Enable PayPal</span>
         </label>
       </div>
 
-      <div class="card-body">
-        <p class="text-xs text-muted mb-4">
-          Accept payments worldwide via PayPal Business Account, PayPal balances, and linked debit/credit cards. Automatically activates tenant workspaces upon payment.
-        </p>
-
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;" class="mb-4">
+      <div class="card-body form-stack">
+        <div class="form-row">
           <div class="form-group">
             <label class="form-label" for="paypalEnvironment">Environment</label>
-            <select name="paypalEnvironment" id="paypalEnvironment" class="form-input">
-              <option value="sandbox" <%= settings.paypalEnvironment === 'sandbox' ? 'selected' : '' %>>Sandbox (Testing / Demo)</option>
-              <option value="production" <%= settings.paypalEnvironment === 'production' ? 'selected' : '' %>>Production (Live PayPal)</option>
+            <select name="paypalEnvironment" id="paypalEnvironment" class="form-select">
+              <option value="sandbox" <%= settings.paypalEnvironment === 'sandbox' ? 'selected' : '' %>>Sandbox (Testing)</option>
+              <option value="production" <%= settings.paypalEnvironment === 'production' ? 'selected' : '' %>>Production (Live)</option>
             </select>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="paypalBusinessEmail">PayPal Business Email *</label>
-            <input type="email" id="paypalBusinessEmail" name="paypalBusinessEmail" class="form-input" value="<%= settings.paypalBusinessEmail || '' %>" placeholder="e.g. payments@freestylecodetechnologies.com">
+            <input type="email" id="paypalBusinessEmail" name="paypalBusinessEmail" class="form-input" value="<%= settings.paypalBusinessEmail || '' %>" placeholder="payments@example.com">
           </div>
+        </div>
 
+        <div class="form-row">
           <div class="form-group">
             <label class="form-label" for="paypalCurrency">Settlement Currency</label>
-            <select name="paypalCurrency" id="paypalCurrency" class="form-input">
-              <option value="USD" <%= settings.paypalCurrency === 'USD' ? 'selected' : '' %>>USD - US Dollar ($)</option>
-              <option value="EUR" <%= settings.paypalCurrency === 'EUR' ? 'selected' : '' %>>EUR - Euro (€)</option>
-              <option value="GBP" <%= settings.paypalCurrency === 'GBP' ? 'selected' : '' %>>GBP - British Pound (£)</option>
+            <select name="paypalCurrency" id="paypalCurrency" class="form-select">
+              <option value="USD" <%= settings.paypalCurrency === 'USD' ? 'selected' : '' %>>USD ($)</option>
+              <option value="EUR" <%= settings.paypalCurrency === 'EUR' ? 'selected' : '' %>>EUR (€)</option>
+              <option value="GBP" <%= settings.paypalCurrency === 'GBP' ? 'selected' : '' %>>GBP (£)</option>
             </select>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="paypalExchangeRate">Exchange Rate (KES per 1 USD)</label>
             <input type="number" step="0.01" min="1" id="paypalExchangeRate" name="paypalExchangeRate" class="form-input" value="<%= settings.paypalExchangeRate || 130.00 %>">
-            <span class="text-xs text-muted">Used to convert KES invoice totals to USD for PayPal checkout.</span>
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+        <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="paypalClientId">PayPal REST Client ID</label>
-            <input type="text" id="paypalClientId" name="paypalClientId" class="form-input" value="<%= settings.paypalClientId || '' %>" placeholder="Enter PayPal REST App Client ID">
+            <label class="form-label" for="paypalClientId">REST Client ID</label>
+            <input type="text" id="paypalClientId" name="paypalClientId" class="form-input" value="<%= settings.paypalClientId || '' %>" placeholder="PayPal REST App Client ID">
           </div>
           <div class="form-group">
-            <label class="form-label" for="paypalClientSecret">PayPal REST Client Secret</label>
-            <input type="password" id="paypalClientSecret" name="paypalClientSecret" class="form-input" value="<%= settings.paypalClientSecret || '' %>" placeholder="Enter PayPal REST Secret Key">
+            <label class="form-label" for="paypalClientSecret">REST Client Secret</label>
+            <input type="password" id="paypalClientSecret" name="paypalClientSecret" class="form-input" value="<%= settings.paypalClientSecret || '' %>" placeholder="PayPal REST Secret">
           </div>
-        </div>
-
-        <div style="margin-top: 14px; padding: 12px 14px; background: var(--bg-tertiary); border-radius: 8px; font-size: 0.82rem; color: var(--text-muted); line-height: 1.5;">
-          <i class="uil uil-info-circle text-primary"></i> 
-          <strong>Pro-tip:</strong> When Client ID and Secret are configured from developer.paypal.com, PayPal Smart Buttons will automatically render seamlessly on the checkout page for 1-click payment authorization.
         </div>
       </div>
     </div>
 
     <!-- Submit Button -->
-    <div class="flex-between">
+    <div class="form-actions-between">
       <a href="/admin/plans" class="btn btn-secondary">
-        <i class="uil uil-arrow-left"></i> Back to Plans
+        <i class="uil uil-arrow-left"></i>
+        <span>Back to Plans</span>
       </a>
-      <button type="submit" class="btn btn-primary" style="padding: 12px 28px; font-weight: 700;">
-        <i class="uil uil-save"></i> Save Platform Gateway Settings
+      <button type="submit" class="btn btn-primary">
+        <i class="uil uil-check"></i>
+        <span>Save Gateway Settings</span>
       </button>
     </div>
   </form>

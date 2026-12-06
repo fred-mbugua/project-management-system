@@ -84,9 +84,10 @@
 
   --text-primary: #0F172A;
   --text-secondary: #334155;
-  --text-tertiary: #64748B;
+  --text-tertiary: #475569;
+  --text-muted: #526074;
   --text-inverse: #FFFFFF;
-  --text-link: #e8650a;
+  --text-link: #c85206;
   --text-sidebar: #CBD5E1;
   --text-sidebar-active: #FFFFFF;
   --text-sidebar-section: #94A3B8;
@@ -160,6 +161,9 @@
 
   /* Compatibility & Semantic Aliases */
   --primary: var(--primary-600);
+  --primary-hover: var(--primary-700);
+  --danger: var(--error);
+  --danger-500: var(--error);
   --surface: var(--bg-elevated);
   --bg-surface: var(--bg-elevated);
   --border-subtle: var(--border-color);
@@ -171,6 +175,8 @@
   --radius-full: var(--border-radius-full);
   --brand-primary: var(--primary-600);
   --primary-subtle: var(--primary-50);
+  --space-1-5: 0.375rem;
+  --space-2-5: 0.625rem;
 }
 
 /* ──────────────────────────────────────────────
@@ -194,6 +200,7 @@
   --text-primary: #F8FAFC;
   --text-secondary: #CBD5E1;
   --text-tertiary: #94A3B8;
+  --text-muted: #94A3B8;
   --text-link: #FB923C;
 
   --border-color: #334155;
@@ -269,6 +276,8 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 600;
   line-height: var(--line-height-tight);
   color: var(--text-primary);
+  text-wrap: balance;
+  overflow-wrap: break-word;
 }
 
 h1 { font-size: var(--text-3xl); }
@@ -383,7 +392,7 @@ p {
 
 .auth-feature-icon {
   font-size: 1.15rem;
-  color: #818cf8 !important;
+  color: var(--primary-400) !important;
   display: inline-flex;
   align-items: center;
 }
@@ -502,29 +511,38 @@ p {
   margin-bottom: var(--space-2);
 }
 
+@media (max-width: 768px) {
+  .onboarding-plans-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .onboarding-plan-card {
   position: relative;
   background: var(--bg-primary);
-  border: 2px solid var(--border-color);
+  border: 1px solid var(--border-color);
   border-radius: var(--border-radius-lg);
   padding: var(--space-4);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
   display: flex;
   flex-direction: column;
   outline: none;
 }
 
 .onboarding-plan-card:hover {
-  border-color: #e8650a;
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
+  border-color: var(--border-color-strong);
+  background: var(--bg-secondary);
 }
 
 .onboarding-plan-card.selected {
-  border-color: #e8650a;
-  background: rgba(232, 101, 10, 0.04);
-  box-shadow: 0 0 0 2px rgba(232, 101, 10, 0.25);
+  border-color: var(--border-color-strong);
+  background: var(--primary-subtle);
+}
+
+.onboarding-plan-card:focus-visible {
+  outline: 2px solid var(--primary-500);
+  outline-offset: 2px;
 }
 
 .onboarding-plan-badge {
@@ -858,8 +876,6 @@ select.form-select,
   background: var(--primary-700);
   border-color: var(--primary-800);
   color: #ffffff;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 6px -1px rgba(232, 101, 10, 0.2);
 }
 
 .btn-secondary {
@@ -886,8 +902,6 @@ select.form-select,
   background: var(--emerald-700) !important;
   border-color: var(--emerald-800) !important;
   color: #ffffff !important;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 6px -1px rgba(5, 150, 105, 0.3);
 }
 
 .btn-success:hover span,
@@ -908,8 +922,6 @@ select.form-select,
   background: var(--rose-700) !important;
   border-color: var(--rose-800) !important;
   color: #ffffff !important;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 6px -1px rgba(225, 29, 72, 0.3);
 }
 
 .btn-danger:hover span,
@@ -991,11 +1003,10 @@ select.form-select,
   padding: var(--space-3) var(--space-4);
   border-radius: var(--border-radius-md);
   border: 1px solid;
-  backdrop-filter: blur(12px);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-md);
   pointer-events: all;
-  animation: alertSlideIn 0.35s var(--transition-spring);
-  transition: all var(--transition-base);
+  animation: alertSlideIn 0.25s ease-out;
+  transition: opacity var(--transition-base), transform var(--transition-base);
 }
 
 @keyframes alertSlideIn {
@@ -1546,8 +1557,7 @@ select.form-select,
   background: var(--bg-elevated);
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius-lg);
-  box-shadow: 0 -4px 32px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.04);
-  backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-lg);
 }
 
 [data-theme="dark"] .pwa-install-content {

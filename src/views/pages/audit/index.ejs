@@ -6,8 +6,8 @@
 <div class="audit-page">
   <div class="page-header">
     <div class="page-title-group">
-      <h1 class="page-title">Action & Audit Logs</h1>
-      <p class="page-subtitle">Track operational changes, user activities, document modifications, and security events</p>
+      <h1 class="page-title">Audit Logs</h1>
+      <p class="page-subtitle">User actions, record updates, and security events.</p>
     </div>
   </div>
 
@@ -67,10 +67,6 @@
   <!-- Logs Table -->
   <div class="card">
     <div class="card-body-table">
-      <div class="table-scroll-hint">
-        <i class="uil uil-arrows-h"></i>
-        <span>Swipe horizontally to view all</span>
-      </div>
       <div class="table-responsive">
         <table class="data-table">
         <thead>
@@ -87,13 +83,13 @@
           <% if (typeof logs !== 'undefined' && logs.length > 0) { %>
             <% logs.forEach(function(log) { %>
               <tr>
-                <td class="text-xs text-muted font-mono whitespace-nowrap">
+                <td data-label="Timestamp" class="text-xs text-muted font-mono whitespace-nowrap">
                   <%= new Date(log.createdAt).toLocaleString('en-KE', { 
                     year: 'numeric', month: 'short', day: 'numeric', 
                     hour: '2-digit', minute: '2-digit', second: '2-digit' 
                   }) %>
                 </td>
-                <td>
+                <td data-label="User" class="cell-primary">
                   <div class="flex-align-center gap-2">
                     <span class="avatar-initials avatar-xs">
                       <%= (log.userName || 'System').split(' ').map(function(n) { return n[0]; }).join('').substring(0, 2).toUpperCase() %>
@@ -104,39 +100,39 @@
                     </div>
                   </div>
                 </td>
-                <td>
+                <td data-label="Action">
                   <% if (log.action === 'CREATE') { %>
-                    <span class="badge badge-success"><i class="uil uil-plus-circle"></i> CREATE</span>
+                    <span class="badge badge-success">Create</span>
                   <% } else if (log.action === 'UPDATE') { %>
-                    <span class="badge badge-primary"><i class="uil uil-edit-alt"></i> UPDATE</span>
+                    <span class="badge badge-primary">Update</span>
                   <% } else if (log.action === 'DELETE') { %>
-                    <span class="badge badge-danger"><i class="uil uil-trash-alt"></i> DELETE</span>
+                    <span class="badge badge-danger">Delete</span>
                   <% } else if (log.action === 'LOGIN') { %>
-                    <span class="badge badge-info"><i class="uil uil-signin"></i> LOGIN</span>
+                    <span class="badge badge-info">Login</span>
                   <% } else if (log.action === 'LOGOUT') { %>
-                    <span class="badge badge-secondary"><i class="uil uil-signout"></i> LOGOUT</span>
+                    <span class="badge badge-secondary">Logout</span>
                   <% } else if (log.action === 'SETTINGS_CHANGE') { %>
-                    <span class="badge badge-warning"><i class="uil uil-setting"></i> SETTINGS</span>
+                    <span class="badge badge-warning">Settings</span>
                   <% } else { %>
                     <span class="badge badge-subtle"><%= log.action %></span>
                   <% } %>
                 </td>
-                <td>
+                <td data-label="Module">
                   <span class="font-mono text-xs text-primary font-semibold"><%= log.entityType %></span>
                   <% if (log.entityId) { %>
                     <span class="text-xs text-muted block font-mono">ID: <%= log.entityId.substring(0, 8) %>...</span>
                   <% } %>
                 </td>
-                <td>
+                <td data-label="Description">
                   <span class="text-sm font-medium"><%= log.description %></span>
                   <% if (log.metadata && Object.keys(log.metadata).length > 0) { %>
                     <details class="text-xs text-muted mt-1 cursor-pointer">
-                      <summary class="text-primary hover:underline">View Metadata</summary>
+                      <summary class="text-primary hover:underline">Metadata</summary>
                       <pre class="bg-tertiary p-2 rounded mt-1 font-mono text-2xs overflow-auto max-h-32"><%= JSON.stringify(log.metadata, null, 2) %></pre>
                     </details>
                   <% } %>
                 </td>
-                <td class="text-xs text-muted font-mono whitespace-nowrap">
+                <td data-label="Origin" class="text-xs text-muted font-mono whitespace-nowrap">
                   <%= log.ipAddress || 'Internal' %>
                 </td>
               </tr>
@@ -149,7 +145,7 @@
                     <i class="uil uil-history"></i>
                   </div>
                   <h3 class="empty-state-title">No Audit Logs Found</h3>
-                  <p class="empty-state-description">User and system actions will appear here automatically.</p>
+                  <p class="empty-state-message">User and system actions will appear here automatically.</p>
                 </div>
               </td>
             </tr>

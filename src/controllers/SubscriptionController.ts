@@ -8,18 +8,126 @@ import axios from 'axios';
 import { query, withTransaction } from '../config/database';
 import { TenantModel } from '../models/tenant.model';
 import { SubscriptionModel } from '../models/subscription.model';
-import PlatformPaymentSettingsModel from '../models/platformSettings.model';
+import PlatformPaymentSettingsModel, {
+  PlatformPaymentSettings,
+  isPlaceholderCredential,
+  normalizePaypalEnvironment,
+} from '../models/platformSettings.model';
 import emailService from '../services/email.service';
 import ActionLogService from '../services/actionLog.service';
 import { AuditAction } from '../models/types';
 import appConfig from '../config/app';
 import logger from '../utils/logger';
 import { formatKES } from '../utils/taxCalculator';
+import { formatMpesaAccountReference, formatMpesaTransactionDesc } from '../utils/mpesa';
 import storageService from '../services/storage.service';
 
 const subLogger = logger.child('SubscriptionController');
 
+const PAYPAL_ORDER_ID_REGEX = /^[A-Za-z0-9_-]{5,64}$/;
+
+class PayPalClientAuthError extends Error {
+  public readonly environment: 'sandbox' | 'production';
+  constructor(environment: 'sandbox' | 'production', message: string) {
+    super(message);
+    this.name = 'PayPalClientAuthError';
+    this.environment = environment;
+  }
+}
+
+interface CachedPaypalToken {
+  accessToken: string;
+  expiresAt: number;
+}
+
 export class SubscriptionController {
+  private paypalTokenCache = new Map<string, CachedPaypalToken>();
+
+  private getPaypalBaseUrl(environment: 'sandbox' | 'production'): string {
+    return environment === 'production'
+      ? 'https://api-m.paypal.com'
+      : 'https://api-m.sandbox.paypal.com';
+  }
+
+  private getConfiguredPaypalCredentials(settings: PlatformPaymentSettings): {
+    environment: 'sandbox' | 'production';
+    baseUrl: string;
+    clientId: string;
+    clientSecret: string;
+  } | null {
+    const clientId = (settings.paypalClientId || '').trim();
+    const clientSecret = (settings.paypalClientSecret || '').trim();
+    if (isPlaceholderCredential(clientId) || isPlaceholderCredential(clientSecret)) {
+      return null;
+    }
+    const environment = normalizePaypalEnvironment(settings.paypalEnvironment);
+    return {
+      environment,
+      baseUrl: this.getPaypalBaseUrl(environment),
+      clientId,
+      clientSecret,
+    };
+  }
+
+  private async getPaypalAccessToken(creds: {
+    environment: 'sandbox' | 'production';
+    baseUrl: string;
+    clientId: string;
+    clientSecret: string;
+  }): Promise<string> {
+    const cacheKey = `${creds.environment}:${creds.clientId}`;
+    const cached = this.paypalTokenCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now() + 60_000) {
+      return cached.accessToken;
+    }
+
+    const auth = Buffer.from(`${creds.clientId}:${creds.clientSecret}`).toString('base64');
+    try {
+      const tokenRes = await axios.post(
+        `${creds.baseUrl}/v1/oauth2/token`,
+        'grant_type=client_credentials',
+        {
+          headers: {
+            Authorization: `Basic ${auth}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          timeout: 15000,
+        }
+      );
+
+      const accessToken: string = tokenRes.data?.access_token;
+      if (!accessToken) {
+        throw new Error('PayPal OAuth2 response did not include an access_token');
+      }
+
+      const expiresInSec = Number(tokenRes.data?.expires_in) || 3000;
+      this.paypalTokenCache.set(cacheKey, {
+        accessToken,
+        expiresAt: Date.now() + expiresInSec * 1000,
+      });
+
+      return accessToken;
+    } catch (err: any) {
+      this.paypalTokenCache.delete(cacheKey);
+      const oauthError = err?.response?.data?.error;
+      if (err?.response?.status === 401 || oauthError === 'invalid_client') {
+        subLogger.error(
+          'PayPal client authentication failed (invalid_client). Verify Client ID, Client Secret, and Sandbox/Production environment match in Platform Payment Settings.',
+          {
+            environment: creds.environment,
+            baseUrl: creds.baseUrl,
+            clientIdPrefix: creds.clientId.slice(0, 8),
+            error: oauthError || 'invalid_client',
+          }
+        );
+        throw new PayPalClientAuthError(
+          creds.environment,
+          'PayPal checkout is temporarily unavailable due to a payment gateway configuration issue. Please use M-Pesa or contact support.'
+        );
+      }
+      throw err;
+    }
+  }
   /**
    * Main Subscription & Billing Management Page for Tenant
    */
@@ -433,6 +541,9 @@ export class SubscriptionController {
 
           const callbackUrl = `${appConfig.appUrl}/subscription/mpesa-callback`;
 
+          const accountReference = formatMpesaAccountReference(invoice.invoice_number);
+          const transactionDesc = formatMpesaTransactionDesc(invoice.invoice_number);
+
           const stkRes = await axios.post(
             stkUrl,
             {
@@ -445,8 +556,8 @@ export class SubscriptionController {
               PartyB: mpesaShortcode,
               PhoneNumber: cleanPhone,
               CallBackURL: callbackUrl,
-              AccountReference: invoice.invoice_number,
-              TransactionDesc: `Subscription ${invoice.invoice_number}`,
+              AccountReference: accountReference,
+              TransactionDesc: transactionDesc,
             },
             {
               headers: {
@@ -534,40 +645,25 @@ export class SubscriptionController {
       }
 
       const totalKES = parseFloat(invoice.total_amount);
-      const exchangeRate = settings.paypalExchangeRate || 130.00;
-      const currency = settings.paypalCurrency || 'USD';
-      const amountValue = (totalKES / exchangeRate).toFixed(2);
+      if (!Number.isFinite(totalKES) || totalKES <= 0) {
+        res.status(400).json({ success: false, message: 'Invalid invoice total amount for PayPal checkout.' });
+        return;
+      }
 
-      const hasApiCredentials = Boolean(
-        settings.paypalClientId &&
-        settings.paypalClientSecret &&
-        !settings.paypalClientId.includes('your_')
-      );
+      const exchangeRate = Number.isFinite(settings.paypalExchangeRate) && settings.paypalExchangeRate > 0
+        ? settings.paypalExchangeRate
+        : 130.00;
+      const currency = (settings.paypalCurrency || 'USD').trim().toUpperCase();
+      const amountValue = Math.max(0.01, totalKES / exchangeRate).toFixed(2);
 
-      if (hasApiCredentials) {
-        const baseUrl = settings.paypalEnvironment === 'production'
-          ? 'https://api-m.paypal.com'
-          : 'https://api-m.sandbox.paypal.com';
+      const paypalCreds = this.getConfiguredPaypalCredentials(settings);
 
-        // 1. Get OAuth2 Token
-        const auth = Buffer.from(`${settings.paypalClientId}:${settings.paypalClientSecret}`).toString('base64');
-        const tokenRes = await axios.post(
-          `${baseUrl}/v1/oauth2/token`,
-          'grant_type=client_credentials',
-          {
-            headers: {
-              Authorization: `Basic ${auth}`,
-              'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            timeout: 10000,
-          }
-        );
-
-        const accessToken = tokenRes.data.access_token;
+      if (paypalCreds) {
+        const accessToken = await this.getPaypalAccessToken(paypalCreds);
 
         // 2. Create Order
         const orderRes = await axios.post(
-          `${baseUrl}/v2/checkout/orders`,
+          `${paypalCreds.baseUrl}/v2/checkout/orders`,
           {
             intent: 'CAPTURE',
             purchase_units: [
@@ -604,7 +700,7 @@ export class SubscriptionController {
           orderId: orderRes.data.id,
           currency,
           amountValue,
-          isLive: settings.paypalEnvironment === 'production',
+          isLive: paypalCreds.environment === 'production',
         });
         return;
       }
@@ -619,10 +715,21 @@ export class SubscriptionController {
         isSimulated: true,
       });
     } catch (error: any) {
-      subLogger.error('Failed to create PayPal order', { error: error.response?.data || error.message });
-      res.status(500).json({
+      if (error instanceof PayPalClientAuthError) {
+        res.status(503).json({
+          success: false,
+          code: 'PAYPAL_AUTH_ERROR',
+          message: error.message,
+        });
+        return;
+      }
+      subLogger.error('Failed to create PayPal order', {
+        status: error.response?.status,
+        error: error.response?.data || error.message,
+      });
+      res.status(502).json({
         success: false,
-        message: error.response?.data?.message || 'Failed to initialize PayPal order.',
+        message: 'Failed to initialize PayPal order. Please try again or use M-Pesa.',
       });
     }
   };
@@ -639,42 +746,28 @@ export class SubscriptionController {
       }
 
       const { invoiceId, orderId } = req.body;
-      if (!invoiceId || !orderId) {
+      if (!invoiceId || !orderId || typeof orderId !== 'string') {
         res.status(400).json({ success: false, message: 'Invoice ID and PayPal Order ID are required' });
         return;
       }
 
+      const cleanOrderId = orderId.trim();
+      if (!PAYPAL_ORDER_ID_REGEX.test(cleanOrderId)) {
+        res.status(400).json({ success: false, message: 'Invalid PayPal Order ID format' });
+        return;
+      }
+
       const settings = await PlatformPaymentSettingsModel.getSettings();
-      let transactionCaptureId = orderId;
+      let transactionCaptureId = cleanOrderId;
 
-      const hasApiCredentials = Boolean(
-        settings.paypalClientId &&
-        settings.paypalClientSecret &&
-        !settings.paypalClientId.includes('your_') &&
-        !orderId.startsWith('PAYPAL_SIM_')
-      );
+      const paypalCreds = !cleanOrderId.startsWith('PAYPAL_SIM_')
+        ? this.getConfiguredPaypalCredentials(settings)
+        : null;
 
-      if (hasApiCredentials) {
-        const baseUrl = settings.paypalEnvironment === 'production'
-          ? 'https://api-m.paypal.com'
-          : 'https://api-m.sandbox.paypal.com';
-
-        const auth = Buffer.from(`${settings.paypalClientId}:${settings.paypalClientSecret}`).toString('base64');
-        const tokenRes = await axios.post(
-          `${baseUrl}/v1/oauth2/token`,
-          'grant_type=client_credentials',
-          {
-            headers: {
-              Authorization: `Basic ${auth}`,
-              'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            timeout: 10000,
-          }
-        );
-
-        const accessToken = tokenRes.data.access_token;
+      if (paypalCreds) {
+        const accessToken = await this.getPaypalAccessToken(paypalCreds);
         const captureRes = await axios.post(
-          `${baseUrl}/v2/checkout/orders/${orderId}/capture`,
+          `${paypalCreds.baseUrl}/v2/checkout/orders/${encodeURIComponent(cleanOrderId)}/capture`,
           {},
           {
             headers: {
@@ -709,10 +802,21 @@ export class SubscriptionController {
 
       await this.verifyPayment(req, res);
     } catch (error: any) {
-      subLogger.error('Failed to capture PayPal payment', { error: error.response?.data || error.message });
-      res.status(500).json({
+      if (error instanceof PayPalClientAuthError) {
+        res.status(503).json({
+          success: false,
+          code: 'PAYPAL_AUTH_ERROR',
+          message: error.message,
+        });
+        return;
+      }
+      subLogger.error('Failed to capture PayPal payment', {
+        status: error.response?.status,
+        error: error.response?.data || error.message,
+      });
+      res.status(502).json({
         success: false,
-        message: error.response?.data?.message || 'Failed to capture PayPal payment.',
+        message: 'Failed to capture PayPal payment. Please contact support if funds were deducted.',
       });
     }
   };
@@ -869,9 +973,9 @@ export class SubscriptionController {
           );
         }
 
-        // 4. Reactivate tenant organization immediately
+        // 4. Reactivate tenant organization immediately & restore full subscription mode
         await client.query(
-          `UPDATE tenants SET is_active = TRUE, updated_at = NOW() WHERE id = $1`,
+          `UPDATE tenants SET is_active = TRUE, billing_mode = 'SUBSCRIPTION', updated_at = NOW() WHERE id = $1`,
           [tenantId]
         );
 
@@ -996,6 +1100,44 @@ export class SubscriptionController {
       res.redirect(`/subscription/pay?planId=${planId}`);
     } catch (error) {
       subLogger.error('Failed to change subscription plan', { error: String(error) });
+      next(error);
+    }
+  };
+
+  /**
+   * Switch workspace to Pay-Per-Document mode (Invoices & Quotations only)
+   */
+  switchToPayPerDoc = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const tenantId = req.tenantId;
+      if (!tenantId) {
+        res.redirect('/auth/login');
+        return;
+      }
+
+      const settings = await PlatformPaymentSettingsModel.getSettings();
+      if (!settings.payPerDocEnabled) {
+        req.flash('error', 'Pay-Per-Document mode is currently disabled by the platform administrator.');
+        res.redirect('/subscription');
+        return;
+      }
+
+      await query(
+        `UPDATE tenants SET billing_mode = 'PAY_PER_DOC', is_active = TRUE, updated_at = NOW() WHERE id = $1`,
+        [tenantId]
+      );
+
+      await ActionLogService.record(req, {
+        action: AuditAction.UPDATE,
+        entityType: 'SUBSCRIPTION',
+        entityId: tenantId,
+        description: 'Switched workspace to Pay-Per-Document mode (Invoices & Quotations only)',
+      });
+
+      req.flash('success', `Workspace switched to Pay-Per-Document mode. Pay KES ${settings.payPerInvoicePrice} per invoice or KES ${settings.payPerQuotationPrice} per quotation when ready to download.`);
+      res.redirect('/invoices/new');
+    } catch (error) {
+      subLogger.error('Failed to switch to Pay-Per-Document mode', { error: String(error) });
       next(error);
     }
   };

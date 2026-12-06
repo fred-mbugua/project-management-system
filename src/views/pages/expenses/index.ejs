@@ -47,8 +47,7 @@
   <!-- Log Expense Form Card -->
   <div class="card mb-6">
     <div class="card-header">
-      <h3 class="card-title">Log a New Expense</h3>
-      <p class="text-xs text-muted">Record supplier invoices, site disbursements, and petty cash</p>
+      <h2 class="card-title">Record Expense</h2>
     </div>
     <div class="card-body">
       <form action="/expenses/new" method="POST">
@@ -155,27 +154,9 @@
   <!-- Expenses Table -->
   <div class="card">
     <div class="card-header">
-      <div class="card-title-group">
-        <div class="card-title-icon">
-          <i class="uil uil-money-withdrawal"></i>
-        </div>
-        <div>
-          <div class="flex-align-center gap-2">
-            <h2 class="card-title">Expense Transactions</h2>
-            <span class="badge badge-subtle"><%= expenses ? expenses.length : 0 %> Listed</span>
-          </div>
-          <p class="card-subtitle">Complete historical disbursement journal and cost allocations</p>
-        </div>
-      </div>
-      <div class="flex-align-center gap-2">
-        <button class="btn btn-sm btn-primary" id="btn-open-expense-modal">
-          <i class="uil uil-plus"></i>
-          <span>Log Expense</span>
-        </button>
-      </div>
+      <h2 class="card-title">Expense Transactions</h2>
     </div>
     <div class="card-body-table">
-      <div class="table-scroll-hint">Swipe horizontally to view all columns &rarr;</div>
       <% if (expenses && expenses.length > 0) { %>
         <div class="table-responsive">
           <table class="table">
@@ -194,14 +175,14 @@
             <tbody>
               <% expenses.forEach(function(exp) { %>
                 <tr>
-                  <td><%= new Date(exp.expense_date).toLocaleDateString() %></td>
-                  <td><strong><%= exp.description %></strong></td>
-                  <td><span class="badge badge-subtle"><%= exp.category %></span></td>
-                  <td><%= exp.vendor || '—' %></td>
-                  <td><%= exp.project_code || 'General' %></td>
-                  <td class="font-bold"><%= formatKES(parseFloat(exp.amount)) %></td>
-                  <td class="text-muted"><%= formatKES(parseFloat(exp.vat_amount || 0)) %></td>
-                  <td>
+                  <td data-label="Date"><%= new Date(exp.expense_date).toLocaleDateString() %></td>
+                  <td data-label="Description" class="cell-primary"><strong><%= exp.description %></strong></td>
+                  <td data-label="Category"><span class="badge badge-subtle"><%= exp.category.replace(/_/g, ' ') %></span></td>
+                  <td data-label="Vendor"><%= exp.vendor || '—' %></td>
+                  <td data-label="Project"><%= exp.project_code || 'General' %></td>
+                  <td data-label="Gross" class="font-bold"><%= formatKES(parseFloat(exp.amount)) %></td>
+                  <td data-label="VAT" class="text-muted"><%= formatKES(parseFloat(exp.vat_amount || 0)) %></td>
+                  <td data-label="Type">
                     <% if (exp.billable) { %>
                       <span class="badge badge-info">Billable</span>
                     <% } else { %>
@@ -223,7 +204,7 @@
             <i class="uil uil-bill"></i>
           </div>
           <h4 class="empty-state-title">No expenses found</h4>
-          <p class="empty-state-text">Use the form above to record your first operational or project disbursement.</p>
+          <p class="empty-state-message">Record a supplier payment or project expense using the form above.</p>
         </div>
       <% } %>
     </div>

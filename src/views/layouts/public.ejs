@@ -49,7 +49,7 @@
   <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.0.8/css/line.css">
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="/css/landing.css?v=1.0">
+  <link rel="stylesheet" href="/css/landing.css?v=3.0">
 
   <!-- Schema.org JSON-LD Structured Data for Google Rich Snippets -->
   <script type="application/ld+json">
@@ -126,9 +126,9 @@
 
       <nav aria-label="Main Navigation">
         <ul class="nav-links">
-          <li><a href="/free-invoice-generator" class="nav-link <%= typeof activePage !== 'undefined' && activePage === 'invoices' ? 'active' : '' %>">Free Invoices</a></li>
-          <li><a href="/free-quotation-generator" class="nav-link <%= typeof activePage !== 'undefined' && activePage === 'quotations' ? 'active' : '' %>">Quotation Maker</a></li>
-          <li><a href="/free-project-management" class="nav-link <%= typeof activePage !== 'undefined' && activePage === 'projects' ? 'active' : '' %>">Project Management</a></li>
+          <li><a href="/free-invoice-generator" class="nav-link <%= typeof activePage !== 'undefined' && activePage === 'invoices' ? 'active' : '' %>">Invoices</a></li>
+          <li><a href="/free-quotation-generator" class="nav-link <%= typeof activePage !== 'undefined' && activePage === 'quotations' ? 'active' : '' %>">Quotations</a></li>
+          <li><a href="/free-project-management" class="nav-link <%= typeof activePage !== 'undefined' && activePage === 'projects' ? 'active' : '' %>">Projects</a></li>
           <li><a href="/pricing" class="nav-link <%= typeof activePage !== 'undefined' && activePage === 'pricing' ? 'active' : '' %>">Pricing</a></li>
           <li><a href="/#faq" class="nav-link">FAQ</a></li>
         </ul>
@@ -137,11 +137,33 @@
       <div class="header-actions">
         <% if (locals.isAuthenticated) { %>
           <a href="/dashboard" class="btn-nav-cta">
-            <i class="uil uil-estate"></i> Open Dashboard
+            <i class="uil uil-apps"></i> Open Dashboard
           </a>
         <% } else { %>
           <a href="/auth/login" class="btn-nav-login">Sign In</a>
-          <a href="/auth/register" class="btn-nav-cta">Start Free</a>
+          <a href="/auth/register" class="btn-nav-cta">Create Account</a>
+        <% } %>
+      </div>
+
+      <button type="button" class="mobile-nav-toggle" id="mobileNavToggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobileNavDrawer">
+        <i class="uil uil-bars"></i>
+      </button>
+    </div>
+
+    <div class="mobile-nav-drawer" id="mobileNavDrawer">
+      <ul class="mobile-nav-list">
+        <li><a href="/free-invoice-generator" class="<%= typeof activePage !== 'undefined' && activePage === 'invoices' ? 'active' : '' %>">Invoices</a></li>
+        <li><a href="/free-quotation-generator" class="<%= typeof activePage !== 'undefined' && activePage === 'quotations' ? 'active' : '' %>">Quotations</a></li>
+        <li><a href="/free-project-management" class="<%= typeof activePage !== 'undefined' && activePage === 'projects' ? 'active' : '' %>">Projects</a></li>
+        <li><a href="/pricing" class="<%= typeof activePage !== 'undefined' && activePage === 'pricing' ? 'active' : '' %>">Pricing</a></li>
+        <li><a href="/#faq">FAQ</a></li>
+      </ul>
+      <div class="mobile-nav-actions">
+        <% if (locals.isAuthenticated) { %>
+          <a href="/dashboard" class="btn-nav-cta">Open Dashboard</a>
+        <% } else { %>
+          <a href="/auth/login" class="btn-nav-login">Sign In</a>
+          <a href="/auth/register" class="btn-nav-cta">Create Account</a>
         <% } %>
       </div>
     </div>
@@ -166,22 +188,17 @@
           </div>
         </a>
         <p>
-          The all-in-one business platform to create invoices, prepare quotations, manage projects, and receive M-Pesa and card payments.
+          Invoicing, quotations, project tracking, and M-Pesa collections for teams and contractors.
         </p>
-        <div style="display: flex; gap: 10px; font-size: 0.8rem; color: var(--text-muted);">
-          <span><i class="uil uil-shield-check" style="color: var(--success);"></i> 256-Bit SSL Secure</span>
-          <span>&bull;</span>
-          <span><i class="uil uil-check-circle" style="color: var(--primary);"></i> M-Pesa Integrated</span>
-        </div>
       </div>
 
       <div>
-        <h3 class="footer-col-title">Free Tools</h3>
+        <h3 class="footer-col-title">Modules</h3>
         <ul class="footer-links">
-          <li><a href="/free-invoice-generator" class="footer-link">Free Invoices Generator</a></li>
-          <li><a href="/free-quotation-generator" class="footer-link">Free Quotations Maker</a></li>
-          <li><a href="/free-project-management" class="footer-link">Free Project Management</a></li>
-          <li><a href="/pricing" class="footer-link">Plans &amp; Monetization</a></li>
+          <li><a href="/free-invoice-generator" class="footer-link">Invoicing</a></li>
+          <li><a href="/free-quotation-generator" class="footer-link">Quotations</a></li>
+          <li><a href="/free-project-management" class="footer-link">Project Tracking</a></li>
+          <li><a href="/pricing" class="footer-link">Pricing</a></li>
         </ul>
       </div>
 
@@ -216,16 +233,27 @@
     </div>
   </footer>
 
-  <!-- FAQ Accordion Script -->
+  <!-- Mobile Navigation & FAQ Accordion Script -->
   <script>
     document.addEventListener('DOMContentLoaded', () => {
+      const mobileToggle = document.getElementById('mobileNavToggle');
+      const mobileDrawer = document.getElementById('mobileNavDrawer');
+      if (mobileToggle && mobileDrawer) {
+        mobileToggle.addEventListener('click', () => {
+          const isOpen = mobileDrawer.classList.toggle('is-open');
+          mobileToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+          const icon = mobileToggle.querySelector('i');
+          if (icon) icon.className = isOpen ? 'uil uil-times' : 'uil uil-bars';
+        });
+      }
+
       document.querySelectorAll('.faq-question').forEach(btn => {
         btn.addEventListener('click', () => {
           const item = btn.closest('.faq-item');
           const answer = item.querySelector('.faq-answer');
           const icon = btn.querySelector('i');
           const isOpen = answer.style.display !== 'none';
-          
+
           if (isOpen) {
             answer.style.display = 'none';
             if (icon) icon.className = 'uil uil-angle-down';

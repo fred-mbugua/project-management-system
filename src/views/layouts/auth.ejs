@@ -32,9 +32,10 @@
   <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.0.8/css/line.css">
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="/css/app.css?v=2.4">
-  <link rel="stylesheet" href="/css/components.css?v=2.4">
-  <link rel="stylesheet" href="/css/dashboard.css?v=2.4">
+  <link rel="stylesheet" href="/css/app.css?v=3.4">
+  <link rel="stylesheet" href="/css/components.css?v=3.4">
+  <link rel="stylesheet" href="/css/dashboard.css?v=3.4">
+  <link rel="stylesheet" href="/css/pickers-and-selects.css?v=3.4">
 
   <%- style %>
 </head>
@@ -47,24 +48,24 @@
           <img src="/icons/icon-96x96.png" alt="<%= appName %>" class="auth-logo-img" style="width: 44px; height: 44px; border-radius: 10px; object-fit: contain;">
           <span class="auth-brand-name"><%= appName %></span>
         </div>
-        <h1 class="auth-brand-headline">Manage Projects.<br>Track Finances.<br>Grow Faster.</h1>
-        <p class="auth-brand-subtext">Enterprise-grade project management, invoicing, and financial tracking with M-Pesa integration — built for African businesses.</p>
+        <h1 class="auth-brand-headline">Projects, invoicing, and M-Pesa billing in one workspace.</h1>
+        <p class="auth-brand-subtext">Track client deliverables, issue KRA-compliant tax invoices and quotations, and record M-Pesa and bank settlements.</p>
         <div class="auth-brand-features">
           <div class="auth-feature">
             <span class="auth-feature-icon"><i class="uil uil-folder-check"></i></span>
-            <span>Project Tracking</span>
+            <span>Projects &amp; Tasks</span>
           </div>
           <div class="auth-feature">
-            <span class="auth-feature-icon"><i class="uil uil-invoice"></i></span>
-            <span>Professional Invoicing</span>
+            <span class="auth-feature-icon"><i class="uil uil-receipt"></i></span>
+            <span>VAT &amp; PDF Invoicing</span>
           </div>
           <div class="auth-feature">
             <span class="auth-feature-icon"><i class="uil uil-credit-card"></i></span>
-            <span>M-Pesa Payments</span>
+            <span>M-Pesa STK &amp; Paybill</span>
           </div>
           <div class="auth-feature">
-            <span class="auth-feature-icon"><i class="uil uil-analytics"></i></span>
-            <span>Financial Reports</span>
+            <span class="auth-feature-icon"><i class="uil uil-chart-line"></i></span>
+            <span>Accounting &amp; VAT</span>
           </div>
         </div>
       </div>
@@ -91,9 +92,10 @@
   <%- include('../partials/pwa-install') %>
 
   <!-- Scripts -->
-  <script src="/js/app.js?v=2.2"></script>
+  <script src="/js/ui-components.js?v=3.1"></script>
+  <script src="/js/app.js?v=3.1"></script>
   <!-- PWA Lifecycle, Service Worker & Install Prompt -->
-  <script src="/js/pwa.js?v=2.2"></script>
+  <script src="/js/pwa.js?v=3.0"></script>
   <%- script %>
 </body>
 </html>

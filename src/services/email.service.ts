@@ -3,9 +3,50 @@
 // ══════════════════════════════════════════════════════════════════════
 
 import nodemailer, { Transporter } from 'nodemailer';
+import '../config/app'; // Ensure dotenv environment variables are loaded before transporter init
 import logger from '../utils/logger';
 
 const emailLogger = logger.child('EmailService');
+
+const TRANSIENT_SMTP_CODES = new Set([
+  'ETIMEDOUT',
+  'ESOCKET',
+  'ECONNECTION',
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'EPIPE',
+  'EAI_AGAIN',
+  'EDNS',
+]);
+
+function parsePositiveInt(raw: string | undefined, fallback: number): number {
+  const parsed = parseInt(String(raw ?? ''), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function sanitizeHeaderValue(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').trim();
+}
+
+function extractEmailAddress(raw: string): string {
+  const cleaned = sanitizeHeaderValue(raw);
+  const angleMatch = cleaned.match(/<([^<>]+)>/);
+  return (angleMatch ? angleMatch[1] : cleaned).trim();
+}
+
+export function isTransientEmailError(error: any): boolean {
+  if (!error) return false;
+  const code = String(error.code || '').toUpperCase();
+  if (TRANSIENT_SMTP_CODES.has(code)) return true;
+
+  const responseCode = Number(error.responseCode);
+  if (Number.isFinite(responseCode) && responseCode >= 400 && responseCode < 500) {
+    return true;
+  }
+
+  const msg = String(error.message || '');
+  return /timeout|timed out|socket close|connection closed|temporarily|try again/i.test(msg);
+}
 
 export interface EmailAttachment {
   filename: string;
@@ -27,81 +68,134 @@ export interface SendEmailOptions {
 export class EmailService {
   private transporter: Transporter | null = null;
   private isConfigured: boolean = false;
+  private readonly maxRetries: number;
+  private readonly retryBaseDelayMs: number;
 
-  constructor() {
+  constructor(options?: { maxRetries?: number; retryBaseDelayMs?: number }) {
+    this.maxRetries = options?.maxRetries ?? parsePositiveInt(process.env.SMTP_MAX_RETRIES, 2);
+    this.retryBaseDelayMs = options?.retryBaseDelayMs ?? parsePositiveInt(process.env.SMTP_RETRY_DELAY_MS, 1000);
     this.initTransporter();
   }
 
   private initTransporter(): void {
-    const host = process.env.SMTP_HOST;
-    const port = parseInt(process.env.SMTP_PORT || '587', 10);
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
+    const host = (process.env.SMTP_HOST || '').trim();
+    const port = parsePositiveInt(process.env.SMTP_PORT, 587);
+    const secure = process.env.SMTP_SECURE === 'true' || port === 465;
+    const user = (process.env.SMTP_USER || '').trim();
+    const pass = (process.env.SMTP_PASS || '').trim();
 
-    const isDummy = !user || user.includes('your_email') || !pass || pass.includes('your_email');
+    const isDummy = !user || user.includes('your_email') || !pass || pass.includes('your_email') || pass.includes('your_app_password');
 
     if (host && user && pass && !isDummy) {
+      const connectionTimeout = parsePositiveInt(process.env.SMTP_CONNECTION_TIMEOUT, 15000);
+      const greetingTimeout = parsePositiveInt(process.env.SMTP_GREETING_TIMEOUT, 15000);
+      const socketTimeout = parsePositiveInt(process.env.SMTP_SOCKET_TIMEOUT, 30000);
+      const dnsTimeout = parsePositiveInt(process.env.SMTP_DNS_TIMEOUT, 10000);
+
       this.transporter = nodemailer.createTransport({
         host,
         port,
-        secure: port === 465,
+        secure,
+        requireTLS: !secure && port === 587,
         auth: { user, pass },
-        connectionTimeout: 5000,
-        greetingTimeout: 5000,
-        socketTimeout: 5000,
+        connectionTimeout,
+        greetingTimeout,
+        socketTimeout,
+        dnsTimeout,
+        tls: {
+          minVersion: 'TLSv1.2',
+          rejectUnauthorized: true,
+        },
       });
       this.isConfigured = true;
-      emailLogger.info('SMTP transporter configured successfully', { host, port, user });
+      emailLogger.info('SMTP transporter configured successfully', { host, port, secure, user });
     } else {
       this.isConfigured = false;
       emailLogger.info('SMTP not configured in .env. Outbound emails will be logged for development review.');
     }
   }
 
+  private formatFromAddress(fromName?: string): { from: string; address: string } {
+    const rawFrom = process.env.SMTP_FROM || process.env.SMTP_USER || 'billing@freestylecodetechnologies.com';
+    const address = extractEmailAddress(rawFrom);
+    const defaultFromName = sanitizeHeaderValue(process.env.APP_NAME || 'Free Style Code Technologies');
+    const displayName = sanitizeHeaderValue(fromName || defaultFromName).replace(/"/g, '');
+    return {
+      from: displayName ? `"${displayName}" <${address}>` : address,
+      address,
+    };
+  }
+
   /**
-   * Send an email with optional attachments
+   * Send an email with optional attachments and automatic retries on transient SMTP timeouts/network errors
    */
   async sendEmail(options: SendEmailOptions): Promise<boolean> {
-    const defaultFromName = process.env.APP_NAME || 'Free Style Code Technologies';
-    const defaultFromEmail = process.env.SMTP_FROM || 'billing@freestylecodetechnologies.com';
-    const from = `"${options.fromName || defaultFromName}" <${defaultFromEmail}>`;
+    const { from, address: defaultFromAddress } = this.formatFromAddress(options.fromName);
+    const replyTo = options.replyTo ? extractEmailAddress(options.replyTo) : defaultFromAddress;
+    const to = sanitizeHeaderValue(options.to);
+    const subject = sanitizeHeaderValue(options.subject);
 
     if (!this.isConfigured || !this.transporter) {
       emailLogger.info('📨 [EMAIL SIMULATED / DEV MODE]', {
-        to: options.to,
+        to,
         from,
-        subject: options.subject,
+        subject,
         attachmentsCount: options.attachments?.length || 0,
         attachmentNames: options.attachments?.map((a) => a.filename) || [],
       });
       return true;
     }
 
-    try {
-      const info = await this.transporter.sendMail({
-        from,
-        to: options.to,
-        replyTo: options.replyTo || defaultFromEmail,
-        subject: options.subject,
-        text: options.text || '',
-        html: options.html,
-        attachments: options.attachments,
-      });
+    const totalAttempts = this.maxRetries + 1;
 
-      emailLogger.info('Email dispatched successfully', {
-        messageId: info.messageId,
-        to: options.to,
-        subject: options.subject,
-      });
-      return true;
-    } catch (error: any) {
-      emailLogger.error('Failed to send email', {
-        to: options.to,
-        subject: options.subject,
-        error: error.message,
-      });
-      return false;
+    for (let attempt = 1; attempt <= totalAttempts; attempt++) {
+      try {
+        const info = await this.transporter.sendMail({
+          from,
+          to,
+          replyTo,
+          subject,
+          text: options.text || '',
+          html: options.html,
+          attachments: options.attachments,
+        });
+
+        emailLogger.info('Email dispatched successfully', {
+          messageId: info.messageId,
+          to,
+          subject,
+          attempt,
+        });
+        return true;
+      } catch (error: any) {
+        const canRetry = attempt < totalAttempts && isTransientEmailError(error);
+        if (canRetry) {
+          const delayMs = this.retryBaseDelayMs * Math.pow(2, attempt - 1);
+          emailLogger.warn('Transient SMTP failure, retrying email send', {
+            to,
+            subject,
+            attempt,
+            maxAttempts: totalAttempts,
+            nextRetryMs: delayMs,
+            code: error?.code,
+            error: error?.message || String(error),
+          });
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+          continue;
+        }
+
+        emailLogger.error('Failed to send email', {
+          to,
+          subject,
+          attempts: attempt,
+          code: error?.code,
+          error: error?.message || String(error),
+        });
+        return false;
+      }
     }
+
+    return false;
   }
 
   /**
@@ -167,12 +261,12 @@ export class EmailService {
       </div>
 
       <div class="btn-container">
-        <a href="${params.paymentUrl}" class="pay-btn" target="_blank">Pay Invoice Online (M-Pesa / Card) &rarr;</a>
+        <a href="${this.escape(params.paymentUrl)}" class="pay-btn" target="_blank">Pay Invoice Online (M-Pesa / Card) &rarr;</a>
       </div>
 
       <p style="font-size: 13px; color: #64748b; text-align: center;">
         Or copy and paste this link in your browser:<br>
-        <a href="${params.paymentUrl}" style="color: #4f46e5; word-break: break-all;">${params.paymentUrl}</a>
+        <a href="${this.escape(params.paymentUrl)}" style="color: #4f46e5; word-break: break-all;">${this.escape(params.paymentUrl)}</a>
       </p>
     </div>
     <div class="email-footer">
@@ -356,18 +450,18 @@ export class EmailService {
       </p>
 
       <div class="btn-container">
-        <a href="${params.paymentUrl}" class="pay-btn" target="_blank">Renew Subscription Online (M-Pesa / Card) &rarr;</a>
+        <a href="${this.escape(params.paymentUrl)}" class="pay-btn" target="_blank">Renew Subscription Online (M-Pesa / Card) &rarr;</a>
       </div>
 
-      <% if (params.paymentInstructions) { %>
+      ${params.paymentInstructions ? `
         <div class="instructions-box">
           <strong>Quick Settlement Instructions:</strong><br>
           <pre style="white-space: pre-wrap; font-family: inherit; margin: 8px 0 0 0;">${this.escape(params.paymentInstructions)}</pre>
         </div>
-      <% } %>
+      ` : ''}
 
       <p style="font-size: 13px; color: #64748b; line-height: 1.5; text-align: center;">
-        Payment link: <a href="${params.paymentUrl}" style="color: #4f46e5;">${params.paymentUrl}</a>
+        Payment link: <a href="${this.escape(params.paymentUrl)}" style="color: #4f46e5;">${this.escape(params.paymentUrl)}</a>
       </p>
     </div>
     <div class="email-footer">
@@ -462,7 +556,7 @@ export class EmailService {
       </p>
 
       <div class="btn-container">
-        <a href="${params.portalUrl}" class="dashboard-btn" target="_blank">Access Your Workspace Dashboard &rarr;</a>
+        <a href="${this.escape(params.portalUrl)}" class="dashboard-btn" target="_blank">Access Your Workspace Dashboard &rarr;</a>
       </div>
     </div>
     <div class="email-footer">

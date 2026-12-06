@@ -10,8 +10,8 @@
         <i class="uil uil-arrow-left"></i>
         <span>Back to Team</span>
       </a>
-      <h1 class="page-title">Edit Team Member: <%= targetUser.firstName %> <%= targetUser.lastName %></h1>
-      <p class="page-subtitle">Configure operational role, project scoping, and grant or revoke module access.</p>
+      <h1 class="page-title">Edit <%= targetUser.firstName %> <%= targetUser.lastName %></h1>
+      <p class="page-subtitle">Update role, project scope, and module permissions.</p>
     </div>
   </div>
 
@@ -19,20 +19,12 @@
     <!-- Member Details Card -->
     <div class="card mb-6">
       <div class="card-header">
-        <div class="card-title-group">
-          <div class="card-title-icon">
-            <i class="uil uil-user-circle"></i>
-          </div>
-          <div>
-            <h3 class="card-title">Member Profile & Compensation</h3>
-            <p class="card-subtitle">Personal details, role template, and payout configuration</p>
-          </div>
-        </div>
+        <h2 class="card-title">Member Details</h2>
         <div>
           <% if (targetUser.isActive) { %>
-            <span class="badge badge-success"><span class="badge-dot"></span>Active Account</span>
+            <span class="badge badge-success">Active</span>
           <% } else { %>
-            <span class="badge badge-subtle">Inactive Account</span>
+            <span class="badge badge-subtle">Inactive</span>
           <% } %>
         </div>
       </div>
@@ -97,15 +89,7 @@
     <!-- Project Visibility Scope Card -->
     <div class="card mb-6">
       <div class="card-header">
-        <div class="card-title-group">
-          <div class="card-title-icon">
-            <i class="uil uil-folder-lock"></i>
-          </div>
-          <div>
-            <h3 class="card-title">Project Visibility & Access Scope</h3>
-            <p class="card-subtitle">Choose whether this user sees all projects in the organization or strictly assigned projects</p>
-          </div>
-        </div>
+        <h2 class="card-title">Project Scope</h2>
       </div>
       <div class="card-body">
         <div class="scope-selector-grid">
@@ -141,64 +125,46 @@
     <!-- Module Permissions Matrix Card -->
     <div class="card mb-6">
       <div class="card-header">
-        <div class="card-title-group">
-          <div class="card-title-icon">
-            <i class="uil uil-sliders-v-alt"></i>
-          </div>
-          <div>
-            <h3 class="card-title">Granular Module Permissions</h3>
-            <p class="card-subtitle">Authorize exactly which functional areas this team member can access</p>
-          </div>
-        </div>
-        <div class="flex-align-center gap-2">
-          <button type="button" class="btn btn-xs btn-outline-secondary" id="btn-reset-preset">
-            <i class="uil uil-sync"></i> Re-apply Selected Role Preset
-          </button>
-        </div>
+        <h2 class="card-title">Module Permissions</h2>
+        <button type="button" class="btn btn-xs btn-outline-secondary" id="btn-reset-preset">
+          <i class="uil uil-sync"></i>
+          <span>Re-apply Preset</span>
+        </button>
       </div>
       <div class="card-body-table">
         <div class="table-responsive">
           <table class="table permissions-matrix-table">
             <thead>
               <tr>
-                <th style="min-width: 240px;">Module / Area</th>
-                <th class="text-center" style="width: 140px;">
-                  <span class="badge badge-subtle">No Access</span>
-                </th>
-                <th class="text-center" style="width: 140px;">
-                  <span class="badge badge-info">View Only</span>
-                </th>
-                <th class="text-center" style="width: 140px;">
-                  <span class="badge badge-primary">Full Manage</span>
-                </th>
+                <th>Module</th>
+                <th class="text-center">No Access</th>
+                <th class="text-center">View Only</th>
+                <th class="text-center">Full Manage</th>
               </tr>
             </thead>
             <tbody>
               <% modules.forEach(function(m) { %>
                 <% const currentLevel = (permissions && permissions[m.key]) ? permissions[m.key] : 'none'; %>
                 <tr class="permission-row" data-module="<%= m.key %>">
-                  <td>
+                  <td data-label="Module" class="cell-primary">
                     <div class="permission-meta">
                       <strong class="module-title"><%= m.label %></strong>
                       <span class="module-desc text-xs text-muted"><%= m.description %></span>
                     </div>
                   </td>
-                  <td class="text-center">
+                  <td data-label="No Access" class="text-center">
                     <label class="perm-option-label" for="perm-<%= m.key %>-none">
                       <input type="radio" name="permissions[<%= m.key %>]" id="perm-<%= m.key %>-none" value="none" <%= currentLevel === 'none' ? 'checked' : '' %> class="perm-radio perm-none">
-                      <span class="perm-radio-custom"></span>
                     </label>
                   </td>
-                  <td class="text-center">
+                  <td data-label="View Only" class="text-center">
                     <label class="perm-option-label" for="perm-<%= m.key %>-view">
                       <input type="radio" name="permissions[<%= m.key %>]" id="perm-<%= m.key %>-view" value="view" <%= currentLevel === 'view' ? 'checked' : '' %> class="perm-radio perm-view">
-                      <span class="perm-radio-custom"></span>
                     </label>
                   </td>
-                  <td class="text-center">
+                  <td data-label="Full Manage" class="text-center">
                     <label class="perm-option-label" for="perm-<%= m.key %>-manage">
                       <input type="radio" name="permissions[<%= m.key %>]" id="perm-<%= m.key %>-manage" value="manage" <%= currentLevel === 'manage' ? 'checked' : '' %> class="perm-radio perm-manage">
-                      <span class="perm-radio-custom"></span>
                     </label>
                   </td>
                 </tr>
@@ -219,113 +185,6 @@
     </div>
   </form>
 </div>
-
-<style>
-.max-w-4xl {
-  max-width: 920px;
-}
-.scope-selector-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: var(--space-4);
-}
-.scope-card {
-  position: relative;
-  display: flex;
-  cursor: pointer;
-  border: 2px solid var(--border-color);
-  border-radius: var(--border-radius-lg);
-  padding: var(--space-4);
-  background: var(--bg-primary);
-  transition: all var(--transition-base);
-}
-.scope-card:hover {
-  border-color: var(--primary-400);
-  background: var(--bg-secondary);
-}
-.scope-radio {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-.scope-card:has(.scope-radio:checked) {
-  border-color: var(--primary-500);
-  background: rgba(232, 101, 10, 0.05);
-  box-shadow: 0 0 0 1px var(--primary-500);
-}
-[data-theme="dark"] .scope-card:has(.scope-radio:checked) {
-  background: rgba(232, 101, 10, 0.12);
-}
-.scope-card-content {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-}
-.scope-icon-wrap {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--border-radius-md);
-  background: var(--bg-tertiary);
-  color: var(--primary-500);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.25rem;
-  flex-shrink: 0;
-}
-.scope-card:has(.scope-radio:checked) .scope-icon-wrap {
-  background: var(--primary-500);
-  color: #fff;
-}
-.scope-title {
-  font-weight: 600;
-  font-size: var(--text-base);
-  color: var(--text-primary);
-  margin-bottom: var(--space-1);
-}
-.scope-desc {
-  font-size: var(--text-xs);
-  color: var(--text-tertiary);
-  line-height: 1.4;
-}
-.permissions-matrix-table td {
-  vertical-align: middle;
-}
-.permission-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.module-title {
-  font-size: var(--text-sm);
-  color: var(--text-primary);
-}
-.perm-option-label {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 6px;
-  margin: 0;
-}
-.perm-radio {
-  cursor: pointer;
-  width: 18px;
-  height: 18px;
-  accent-color: var(--primary-500);
-}
-.permission-row:hover {
-  background: var(--bg-secondary);
-}
-.custom-checkbox-label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  cursor: pointer;
-  font-size: var(--text-sm);
-  color: var(--text-primary);
-}
-</style>
 
 <script type="application/json" id="role-presets-data"><%- JSON.stringify(defaultRolePermissions || {}) %></script>
 <script>

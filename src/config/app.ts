@@ -5,6 +5,20 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
+/**
+ * Normalize env values by stripping accidental surrounding quotes or trailing commas.
+ */
+function cleanEnvString(raw: string | undefined, fallback: string = ''): string {
+  if (!raw) return fallback;
+  const cleaned = raw.trim().replace(/,+$/, '').trim().replace(/^['"]|['"]$/g, '').trim();
+  return cleaned || fallback;
+}
+
+function parsePositiveFloat(raw: string | undefined, fallback: number): number {
+  const parsed = parseFloat(cleanEnvString(raw));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
 export const appConfig = {
   // Application
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -41,13 +55,15 @@ export const appConfig = {
 
   // PayPal (Platform-Level)
   paypal: {
-    enabled: process.env.PAYPAL_ENABLED === 'true',
-    environment: (process.env.PAYPAL_ENVIRONMENT || 'sandbox') as 'sandbox' | 'production',
-    businessEmail: process.env.PAYPAL_BUSINESS_EMAIL || '',
-    clientId: process.env.PAYPAL_CLIENT_ID || '',
-    clientSecret: process.env.PAYPAL_CLIENT_SECRET || '',
-    currency: process.env.PAYPAL_CURRENCY || 'USD',
-    exchangeRate: parseFloat(process.env.PAYPAL_EXCHANGE_RATE || '130.00'),
+    enabled: cleanEnvString(process.env.PAYPAL_ENABLED).toLowerCase() === 'true',
+    environment: (cleanEnvString(process.env.PAYPAL_ENVIRONMENT, 'sandbox').toLowerCase() === 'production'
+      ? 'production'
+      : 'sandbox') as 'sandbox' | 'production',
+    businessEmail: cleanEnvString(process.env.PAYPAL_BUSINESS_EMAIL),
+    clientId: cleanEnvString(process.env.PAYPAL_CLIENT_ID),
+    clientSecret: cleanEnvString(process.env.PAYPAL_CLIENT_SECRET),
+    currency: cleanEnvString(process.env.PAYPAL_CURRENCY, 'USD').toUpperCase(),
+    exchangeRate: parsePositiveFloat(process.env.PAYPAL_EXCHANGE_RATE, 130.00),
   },
 
   // Email (SMTP)
@@ -85,6 +101,13 @@ export const appConfig = {
     secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || '',
     bucketName: process.env.R2_BUCKET_NAME || 'pm-erp-storage',
     publicUrl: process.env.R2_PUBLIC_URL || '',
+  },
+
+  // Google OAuth 2.0
+  google: {
+    clientId: cleanEnvString(process.env.GOOGLE_CLIENT_ID),
+    clientSecret: cleanEnvString(process.env.GOOGLE_CLIENT_SECRET),
+    callbackUrl: cleanEnvString(process.env.GOOGLE_CALLBACK_URL),
   },
 
   // Encryption (for tenant Daraja credentials)

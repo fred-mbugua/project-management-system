@@ -2,502 +2,366 @@
      Workspace Subscription Renewal Payment Portal
      ═══════════════════════════════════════════════════════════════════ -->
 
-<div class="subscription-pay-page" style="max-width: 860px; margin: 0 auto; padding: 20px 16px;">
-  <!-- Header Banner -->
-  <div class="card mb-6" style="background: var(--bg-elevated); border: 1px solid var(--border-color); border-radius: var(--border-radius-lg); padding: 24px 28px; box-shadow: var(--shadow-sm);">
-    <div class="flex-between" style="flex-wrap: wrap; gap: 16px;">
-      <div>
-        <span class="badge badge-primary" style="margin-bottom: 8px;">
-          <i class="uil uil-shield-check"></i> Official SaaS Platform Renewal
-        </span>
-        <h1 style="color: var(--text-primary); font-size: 1.65rem; font-weight: 700; margin: 0 0 6px 0;">
-          Workspace Subscription Settlement
-        </h1>
-        <p style="color: var(--text-secondary); font-size: 0.92rem; margin: 0;">
-          Organization: <strong><%= tenant.name %></strong> &bull; Invoice Ref: <strong><%= invoice.invoice_number %></strong>
-        </p>
-      </div>
+<div class="subscription-pay-page" style="max-width: 860px; margin: 0 auto;">
+  <!-- Header Summary -->
+  <div class="card mb-6">
+    <div class="card-body">
+      <div class="flex-between flex-wrap gap-4">
+        <div>
+          <h1 class="page-title mb-1">Subscription Renewal</h1>
+          <p class="page-subtitle m-0">
+            <strong><%= tenant.name %></strong> &bull; Invoice <code><%= invoice.invoice_number %></code>
+          </p>
+        </div>
 
-      <div style="text-align: right; background: var(--bg-tertiary); border: 1px solid var(--border-color); padding: 12px 20px; border-radius: var(--border-radius-md);">
-        <div style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-tertiary); font-weight: 600;">Total Payable</div>
-        <div style="font-size: 1.75rem; font-weight: 800; color: #e8650a;">
-          <%= formatKES(invoice.total_amount) %>
+        <div class="surface-inset" style="min-width: 190px; text-align: right;">
+          <div class="text-xs text-muted font-semibold" style="text-transform: uppercase;">Total Payable</div>
+          <div class="text-primary font-bold" style="font-size: 1.5rem;">
+            <%= formatKES(invoice.total_amount) %>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Main Payment Grid -->
-  <div class="payment-grid" style="display: grid; grid-template-columns: 1fr; gap: 24px;">
-    <!-- Invoice Details Card -->
-    <div class="card">
-      <div class="card-header flex-between">
-        <h3 class="card-title">
-          <i class="uil uil-file-bookmark-alt text-primary"></i>
-          <span>Renewal Invoice Overview</span>
-        </h3>
-        <span class="badge <%= invoice.status === 'PAID' ? 'badge-success' : 'badge-danger' %>">
-          <%= invoice.status %>
-        </span>
-      </div>
-      <div class="card-body">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; font-size: 0.88rem;">
-          <div>
-            <span class="text-muted" style="display: block; font-size: 0.78rem;">Subscription Package:</span>
-            <strong style="font-size: 1rem;"><%= invoice.plan_name || 'Standard Plan' %></strong>
-          </div>
-          <div>
-            <span class="text-muted" style="display: block; font-size: 0.78rem;">Invoice Number:</span>
-            <strong style="font-family: monospace;"><%= invoice.invoice_number %></strong>
-          </div>
-          <div>
-            <span class="text-muted" style="display: block; font-size: 0.78rem;">Due Date:</span>
-            <strong><%= new Date(invoice.due_date).toLocaleDateString('en-KE', { dateStyle: 'medium' }) %></strong>
-          </div>
-          <div>
-            <span class="text-muted" style="display: block; font-size: 0.78rem;">Renewal Duration:</span>
-            <strong><%= invoice.interval_months || 1 %> Month(s)</strong>
-          </div>
+  <!-- Invoice Overview Card -->
+  <div class="card mb-6">
+    <div class="card-header flex-between">
+      <h2 class="card-title">Invoice Overview</h2>
+      <span class="badge <%= invoice.status === 'PAID' ? 'badge-success' : 'badge-danger' %>">
+        <%= invoice.status %>
+      </span>
+    </div>
+    <div class="card-body">
+      <div class="form-row-4">
+        <div>
+          <span class="text-xs text-muted block">Plan</span>
+          <strong><%= invoice.plan_name || 'Standard Plan' %></strong>
+        </div>
+        <div>
+          <span class="text-xs text-muted block">Invoice #</span>
+          <code><%= invoice.invoice_number %></code>
+        </div>
+        <div>
+          <span class="text-xs text-muted block">Due Date</span>
+          <strong><%= new Date(invoice.due_date).toLocaleDateString('en-KE', { dateStyle: 'medium' }) %></strong>
+        </div>
+        <div>
+          <span class="text-xs text-muted block">Duration</span>
+          <strong><%= invoice.interval_months || 1 %> Month(s)</strong>
         </div>
       </div>
     </div>
+  </div>
 
-    <% if (invoice.status === 'PAID') { %>
-      <!-- Already Paid State -->
-      <div class="card" style="text-align: center; padding: 48px 24px;">
-        <i class="uil uil-check-circle text-success" style="font-size: 4rem; display: block; margin-bottom: 16px;"></i>
-        <h2 style="font-size: 1.5rem; font-weight: 800; color: var(--text-primary); margin-bottom: 8px;">
-          Subscription Already Settled!
-        </h2>
-        <p class="text-muted" style="max-width: 480px; margin: 0 auto 24px auto;">
-          This invoice has been successfully paid and your organization workspace is active.
+  <% if (invoice.status === 'PAID') { %>
+    <!-- Already Paid State -->
+    <div class="card">
+      <div class="card-body text-center py-12">
+        <div class="empty-state-icon mb-3"><i class="uil uil-check-circle text-success"></i></div>
+        <h2 class="mb-2">Subscription Settled</h2>
+        <p class="text-secondary mb-6">
+          This renewal invoice is paid and your organization workspace is active.
         </p>
-        <a href="/dashboard" class="btn btn-primary" style="padding: 12px 32px; font-weight: 700;">
-          <i class="uil uil-arrow-right"></i> Return to Workspace Dashboard
+        <a href="/dashboard" class="btn btn-primary">
+          <i class="uil uil-arrow-right"></i>
+          <span>Return to Dashboard</span>
         </a>
       </div>
-    <% } else { %>
-      <!-- Payment Methods Selection (Filtered by Super Admin Settings) -->
-      <div class="card">
-        <div class="card-header flex-between">
-          <div class="card-title">
-            <i class="uil uil-credit-card text-primary"></i>
-            <span>Select Payment Method</span>
-          </div>
-          <span class="text-xs text-muted">Secured Platform Checkout</span>
+    </div>
+  <% } else { %>
+    <!-- Payment Methods -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Payment Method</h2>
+      </div>
+
+      <div class="card-body">
+        <% const initialTab = paymentSettings.mpesaEnabled ? 'mpesa-stk' : (paymentSettings.manualPesaEnabled ? 'mpesa-paybill' : (paymentSettings.cardEnabled ? 'card-pay' : 'paypal-pay')); %>
+        <!-- Method Selection Tabs -->
+        <div class="payment-tabs">
+          <% if (paymentSettings.mpesaEnabled) { %>
+            <button type="button" class="tab-btn <%= initialTab === 'mpesa-stk' ? 'active' : '' %>" id="tab-btn-mpesa-stk" onclick="switchPaymentTab('mpesa-stk')">
+              <i class="uil uil-mobile-android tab-icon-mpesa"></i>
+              <span>M-Pesa Express</span>
+            </button>
+          <% } %>
+
+          <% if (paymentSettings.manualPesaEnabled) { %>
+            <button type="button" class="tab-btn <%= initialTab === 'mpesa-paybill' ? 'active' : '' %>" id="tab-btn-mpesa-paybill" onclick="switchPaymentTab('mpesa-paybill')">
+              <i class="uil uil-bill tab-icon-mpesa"></i>
+              <span>M-Pesa Paybill / Till</span>
+            </button>
+          <% } %>
+
+          <% if (paymentSettings.cardEnabled) { %>
+            <button type="button" class="tab-btn <%= initialTab === 'card-pay' ? 'active' : '' %>" id="tab-btn-card-pay" onclick="switchPaymentTab('card-pay')">
+              <i class="uil uil-credit-card tab-icon-card"></i>
+              <span>Card Checkout</span>
+            </button>
+          <% } %>
+
+          <% if (paymentSettings.paypalEnabled) { %>
+            <button type="button" class="tab-btn <%= initialTab === 'paypal-pay' ? 'active' : '' %>" id="tab-btn-paypal-pay" onclick="switchPaymentTab('paypal-pay')">
+              <i class="uil uil-paypal tab-icon-paypal"></i>
+              <span>PayPal</span>
+            </button>
+          <% } %>
         </div>
 
-        <div class="card-body">
-          <% const initialTab = paymentSettings.mpesaEnabled ? 'mpesa-stk' : (paymentSettings.manualPesaEnabled ? 'mpesa-paybill' : (paymentSettings.cardEnabled ? 'card-pay' : 'paypal-pay')); %>
-          <!-- Method Selection Tabs -->
-          <div class="payment-tabs">
-            <% if (paymentSettings.mpesaEnabled) { %>
-              <button type="button" class="tab-btn <%= initialTab === 'mpesa-stk' ? 'active' : '' %>" id="tab-btn-mpesa-stk" onclick="switchPaymentTab('mpesa-stk')">
-                <i class="uil uil-mobile-android tab-icon-mpesa"></i>
-                <span>M-Pesa Express (STK Push)</span>
-              </button>
-            <% } %>
-
-            <% if (paymentSettings.manualPesaEnabled) { %>
-              <button type="button" class="tab-btn <%= initialTab === 'mpesa-paybill' ? 'active' : '' %>" id="tab-btn-mpesa-paybill" onclick="switchPaymentTab('mpesa-paybill')">
-                <i class="uil uil-bill tab-icon-mpesa"></i>
-                <span>M-Pesa Paybill / Till</span>
-              </button>
-            <% } %>
-
-            <% if (paymentSettings.cardEnabled) { %>
-              <button type="button" class="tab-btn <%= initialTab === 'card-pay' ? 'active' : '' %>" id="tab-btn-card-pay" onclick="switchPaymentTab('card-pay')">
-                <i class="uil uil-credit-card tab-icon-card"></i>
-                <span>Card Checkout</span>
-              </button>
-            <% } %>
-
-            <% if (paymentSettings.paypalEnabled) { %>
-              <button type="button" class="tab-btn <%= initialTab === 'paypal-pay' ? 'active' : '' %>" id="tab-btn-paypal-pay" onclick="switchPaymentTab('paypal-pay')">
-                <i class="uil uil-paypal tab-icon-paypal"></i>
-                <span>PayPal Business</span>
-              </button>
-            <% } %>
-          </div>
-
-          <!-- TAB 1: M-Pesa STK Push -->
-          <% if (paymentSettings.mpesaEnabled) { %>
-            <div id="tab-content-mpesa-stk" class="tab-content-panel" style="display: <%= initialTab === 'mpesa-stk' ? 'block' : 'none' %>;">
-              <div style="background: #f0fdf4; border: 1.5px solid #86efac; border-radius: var(--radius-md); padding: 16px; margin-bottom: 20px;">
-                <div class="flex-align-center gap-2" style="font-weight: 700; color: #166534; font-size: 0.95rem;">
-                  <i class="uil uil-bolt-alt" style="font-size: 1.25rem;"></i>
-                  <span>Instant Automatic Activation</span>
-                </div>
-                <p style="margin: 4px 0 0 0; font-size: 0.84rem; color: #14532d; line-height: 1.5;">
-                  Enter your Safaricom phone number. A PIN prompt will instantly pop up on your phone. Once you enter your PIN, your workspace is activated automatically in seconds.
+        <!-- TAB 1: M-Pesa STK Push -->
+        <% if (paymentSettings.mpesaEnabled) { %>
+          <div id="tab-content-mpesa-stk" class="tab-content-panel" style="display: <%= initialTab === 'mpesa-stk' ? 'block' : 'none' %>;">
+            <div class="notice-banner notice-banner-success mb-4">
+              <i class="uil uil-mobile-android notice-banner-icon"></i>
+              <div class="notice-banner-content">
+                <strong class="notice-banner-title">Automatic Activation</strong>
+                <p class="notice-banner-text">
+                  Enter your Safaricom phone number to receive an M-Pesa PIN prompt. Your workspace activates automatically once confirmed.
                 </p>
               </div>
+            </div>
 
-              <form id="stkPushForm" onsubmit="handleMpesaStkPush(event)">
-                <div class="form-group mb-4">
-                  <label class="form-label" for="mpesaPhoneInput">Safaricom Phone Number *</label>
-                  <div style="position: relative;">
-                    <i class="uil uil-phone" style="position: absolute; left: 14px; top: 12px; color: var(--text-muted); font-size: 1.15rem;"></i>
-                    <input 
-                      type="tel" 
-                      id="mpesaPhoneInput" 
-                      class="form-input" 
-                      placeholder="e.g. 0712 345 678 or 254712345678" 
-                      value="<%= ownerPhone || '' %>" 
-                      required
-                      style="padding-left: 42px; font-size: 1rem; font-weight: 600;"
-                    >
-                  </div>
-                  <span class="text-xs text-muted" style="margin-top: 4px; display: block;">The Safaricom line that will authorize the subscription renewal payment.</span>
-                </div>
+            <form id="stkPushForm" onsubmit="handleMpesaStkPush(event)" class="form-stack">
+              <div class="form-group">
+                <label class="form-label" for="mpesaPhoneInput">Safaricom Phone Number *</label>
+                <input
+                  type="tel"
+                  id="mpesaPhoneInput"
+                  class="form-input"
+                  placeholder="e.g. 0712 345 678 or 254712345678"
+                  value="<%= ownerPhone || '' %>"
+                  required
+                >
+              </div>
 
-                <div class="form-group mb-4">
-                  <label class="form-label">Amount Payable (KES)</label>
-                  <input 
-                    type="text" 
-                    class="form-input" 
-                    value="<%= formatKES(invoice.total_amount) %>" 
-                    readonly 
-                    style="background: var(--bg-tertiary, #f8fafc); font-weight: 800; font-size: 1.1rem; color: #008751;"
-                  >
-                </div>
+              <div class="form-group">
+                <label class="form-label" for="stkPayableAmount">Amount Payable (KES)</label>
+                <input
+                  type="text"
+                  id="stkPayableAmount"
+                  class="form-input"
+                  value="<%= formatKES(invoice.total_amount) %>"
+                  readonly
+                >
+              </div>
 
-                <button type="submit" id="stkSubmitBtn" class="btn btn-block" style="background: #008751; color: white; padding: 14px; font-size: 1rem; font-weight: 700; border: none; border-radius: var(--radius-md); cursor: pointer; box-shadow: 0 4px 14px rgba(0, 135, 81, 0.25);">
-                  <i class="uil uil-arrow-circle-right"></i>
-                  <span>Send M-Pesa PIN Prompt &rarr;</span>
+              <button type="submit" id="stkSubmitBtn" class="btn btn-success btn-block">
+                <i class="uil uil-arrow-circle-right"></i>
+                <span>Send M-Pesa PIN Prompt</span>
+              </button>
+            </form>
+
+            <% if (paymentSettings.mpesaEnvironment === 'sandbox') { %>
+              <div class="mt-6 pt-4 text-center" style="border-top: 1px dashed var(--border-color);">
+                <span class="badge badge-warning mb-2">Sandbox Mode</span>
+                <p class="text-xs text-muted mb-2">Simulate payment confirmation for sandbox testing:</p>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="simulateInstantConfirm('MPESA_STK')">
+                  <i class="uil uil-check-circle text-success"></i>
+                  <span>Simulate M-Pesa Success</span>
                 </button>
-              </form>
+              </div>
+            <% } %>
+          </div>
+        <% } %>
 
-              <!-- Sandbox Testing Fast-Track -->
-              <% if (paymentSettings.mpesaEnvironment === 'sandbox') { %>
-                <div style="margin-top: 24px; padding-top: 16px; border-top: 1px dashed var(--border-color); text-align: center;">
-                  <span class="badge badge-warning mb-2"><i class="uil uil-flask"></i> Sandbox Mode</span>
-                  <p class="text-xs text-muted mb-2">Simulate instant successful payment confirmation for testing without a real handset prompt:</p>
-                  <button type="button" class="btn btn-sm btn-secondary" onclick="simulateInstantConfirm('MPESA_STK')">
-                    <i class="uil uil-check-circle text-success"></i> Simulate Instant M-Pesa Success
+        <!-- TAB 2: M-Pesa Paybill / Till -->
+        <% if (paymentSettings.manualPesaEnabled) { %>
+          <div id="tab-content-mpesa-paybill" class="tab-content-panel" style="display: <%= initialTab === 'mpesa-paybill' ? 'block' : 'none' %>;">
+            <div class="surface-inset mb-6">
+              <h3 class="text-sm font-bold mb-3">M-Pesa Payment Instructions</h3>
+              <ol class="form-stack text-sm" style="gap: 8px; padding-left: 18px; margin: 0;">
+                <li>Open M-Pesa on your phone and select <strong>Lipa na M-Pesa</strong> &rarr; <strong><%= paymentSettings.mpesaShortcodeType === 'TILL' ? 'Buy Goods' : 'Paybill' %></strong>.</li>
+                <li>
+                  Enter <%= paymentSettings.mpesaShortcodeType === 'TILL' ? 'Till Number' : 'Business No.' %>:
+                  <button type="button" class="copyable-code" data-copy-text="<%= paymentSettings.mpesaShortcode %>" title="Copy shortcode">
+                    <%= paymentSettings.mpesaShortcode %> <i class="uil uil-copy"></i>
                   </button>
+                </li>
+                <% if (paymentSettings.mpesaShortcodeType !== 'TILL') { %>
+                  <li>
+                    Enter Account No:
+                    <button type="button" class="copyable-code" data-copy-text="<%= invoice.invoice_number %>" title="Copy invoice number">
+                      <%= invoice.invoice_number %> <i class="uil uil-copy"></i>
+                    </button>
+                  </li>
+                <% } %>
+                <li>Enter Amount: <strong><%= formatKES(invoice.total_amount) %></strong> and confirm with your PIN.</li>
+              </ol>
+            </div>
+
+            <form id="paybillVerifyForm" onsubmit="handlePaybillVerification(event)" class="form-stack">
+              <div class="form-group">
+                <label class="form-label" for="mpesaCodeInput">M-Pesa Confirmation Code *</label>
+                <input
+                  type="text"
+                  id="mpesaCodeInput"
+                  class="form-input font-mono"
+                  placeholder="e.g. QGH47DX89K"
+                  required
+                  maxlength="15"
+                  style="text-transform: uppercase;"
+                >
+                <small class="text-xs text-muted">10-character code from your Safaricom SMS confirmation.</small>
+              </div>
+
+              <button type="submit" id="paybillSubmitBtn" class="btn btn-primary btn-block">
+                <i class="uil uil-check"></i>
+                <span>Verify Code &amp; Activate Workspace</span>
+              </button>
+            </form>
+          </div>
+        <% } %>
+
+        <!-- TAB 3: Card Checkout -->
+        <% if (paymentSettings.cardEnabled) { %>
+          <div id="tab-content-card-pay" class="tab-content-panel" style="display: <%= initialTab === 'card-pay' ? 'block' : 'none' %>;">
+            <div class="surface-inset mb-4 form-stack">
+              <div class="flex-between">
+                <span class="text-sm text-secondary">Visa / Mastercard</span>
+                <i class="uil uil-credit-card text-primary"></i>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="cardNumberInput">Card Number</label>
+                <input type="text" id="cardNumberInput" class="form-input font-mono" placeholder="4242 4242 4242 4242">
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="cardExpiryInput">MM / YY</label>
+                  <input type="text" id="cardExpiryInput" class="form-input" placeholder="12/28">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="cardCvcInput">CVC</label>
+                  <input type="password" id="cardCvcInput" class="form-input" placeholder="123" maxlength="4">
+                </div>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-primary btn-block" onclick="simulateInstantConfirm('CARD')">
+              <i class="uil uil-lock"></i>
+              <span>Pay <%= formatKES(invoice.total_amount) %> by Card</span>
+            </button>
+          </div>
+        <% } %>
+
+        <!-- TAB 4: PayPal -->
+        <% if (paymentSettings.paypalEnabled) { %>
+          <div id="tab-content-paypal-pay" class="tab-content-panel" style="display: <%= initialTab === 'paypal-pay' ? 'block' : 'none' %>;">
+            <div class="surface-inset form-stack">
+              <div class="flex-between flex-wrap gap-3">
+                <div>
+                  <h3 class="text-base font-bold m-0">PayPal Checkout</h3>
+                  <span class="text-xs text-muted">
+                    Rate: 1 <%= paymentSettings.paypalCurrency || 'USD' %> = <%= paymentSettings.paypalExchangeRate || 130 %> KES
+                    <% if (paymentSettings.paypalBusinessEmail) { %>
+                      &bull; <%= paymentSettings.paypalBusinessEmail %>
+                    <% } %>
+                  </span>
+                </div>
+                <% const estUsd = ((invoice.total_amount || 0) / (paymentSettings.paypalExchangeRate || 130)).toFixed(2); %>
+                <span class="badge badge-info" style="font-size: 0.9rem;">
+                  $<%= estUsd %> <%= paymentSettings.paypalCurrency || 'USD' %>
+                </span>
+              </div>
+
+              <% const hasValidPaypalClientId = Boolean(paymentSettings.paypalClientId && !paymentSettings.paypalClientId.includes('your_')); %>
+              <% if (hasValidPaypalClientId) { %>
+                <div class="paypal-smart-card-wrapper">
+                  <div class="paypal-card-header">
+                    <span class="text-sm font-bold">PayPal &amp; Card</span>
+                    <span class="text-sm font-bold">$<%= estUsd %> <%= paymentSettings.paypalCurrency || 'USD' %></span>
+                  </div>
+                  <div id="paypal-button-container" style="max-width: 440px; margin: 0 auto; min-height: 90px;"></div>
+                </div>
+              <% } %>
+
+              <div class="pt-4" style="border-top: 1px dashed var(--border-color);">
+                <form id="paypalVerifyForm" onsubmit="handlePaypalManualSubmit(event)" class="form-stack">
+                  <div class="form-group">
+                    <label class="form-label" for="paypalRefInput">PayPal Transaction / Order ID *</label>
+                    <input
+                      type="text"
+                      id="paypalRefInput"
+                      class="form-input font-mono"
+                      placeholder="e.g. 9XX98241L8240182K"
+                      required
+                      style="text-transform: uppercase;"
+                    >
+                    <small class="text-xs text-muted">Already paid via PayPal? Enter the confirmation reference to activate immediately.</small>
+                  </div>
+                  <button type="submit" id="paypalVerifyBtn" class="btn btn-primary btn-block">
+                    <i class="uil uil-check"></i>
+                    <span>Verify PayPal Reference</span>
+                  </button>
+                </form>
+              </div>
+
+              <% if (paymentSettings.paypalEnvironment === 'sandbox') { %>
+                <div class="pt-4 text-center" style="border-top: 1px dashed var(--border-color);">
+                  <span class="badge badge-warning mb-2">Sandbox Mode</span>
+                  <div>
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="simulateInstantConfirm('PAYPAL')">
+                      <i class="uil uil-check-circle text-success"></i>
+                      <span>Simulate PayPal Success</span>
+                    </button>
+                  </div>
                 </div>
               <% } %>
             </div>
-          <% } %>
-
-          <!-- TAB 2: M-Pesa Paybill / Till (Manual C2B) -->
-          <% if (paymentSettings.manualPesaEnabled) { %>
-            <div id="tab-content-mpesa-paybill" class="tab-content-panel" style="display: <%= initialTab === 'mpesa-paybill' ? 'block' : 'none' %>;">
-              <div style="background: var(--bg-tertiary, #f8fafc); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 20px; margin-bottom: 24px;">
-                <h4 style="margin: 0 0 14px 0; font-size: 0.95rem; font-weight: 700;">Manual Lipa na M-Pesa Instructions:</h4>
-                <div style="display: flex; flex-direction: column; gap: 10px; font-size: 0.88rem;">
-                  <div>1. Go to your Safaricom SIM Toolkit or M-Pesa App.</div>
-                  <div>2. Select <strong>Lipa na M-Pesa</strong> &rarr; <strong><%= paymentSettings.mpesaShortcodeType === 'TILL' ? 'Buy Goods and Services' : 'Paybill' %></strong>.</div>
-                  <div>
-                    3. Enter <%= paymentSettings.mpesaShortcodeType === 'TILL' ? 'Till Number' : 'Business No.' %>: 
-                    <strong style="font-family: monospace; font-size: 1rem; color: #008751; background: #ffffff; padding: 2px 8px; border-radius: 4px; border: 1px solid #cbd5e1; cursor: pointer;" onclick="copyToClipboard('<%= paymentSettings.mpesaShortcode %>')" title="Click to copy">
-                      <%= paymentSettings.mpesaShortcode %> <i class="uil uil-copy"></i>
-                    </strong>
-                  </div>
-                  <% if (paymentSettings.mpesaShortcodeType !== 'TILL') { %>
-                    <div>
-                      4. Enter Account No: 
-                      <strong style="font-family: monospace; font-size: 1rem; color: #008751; background: #ffffff; padding: 2px 8px; border-radius: 4px; border: 1px solid #cbd5e1; cursor: pointer;" onclick="copyToClipboard('<%= invoice.invoice_number %>')" title="Click to copy">
-                        <%= invoice.invoice_number %> <i class="uil uil-copy"></i>
-                      </strong>
-                    </div>
-                  <% } %>
-                  <div>5. Enter Exact Amount: <strong><%= formatKES(invoice.total_amount) %></strong></div>
-                  <div>6. Enter your PIN and complete transaction.</div>
-                </div>
-              </div>
-
-              <form id="paybillVerifyForm" onsubmit="handlePaybillVerification(event)">
-                <div class="form-group mb-4">
-                  <label class="form-label" for="mpesaCodeInput">M-Pesa Confirmation Code * (e.g. QGH47DX89K)</label>
-                  <div style="position: relative;">
-                    <i class="uil uil-receipt" style="position: absolute; left: 14px; top: 12px; color: var(--text-muted); font-size: 1.15rem;"></i>
-                    <input 
-                      type="text" 
-                      id="mpesaCodeInput" 
-                      class="form-input" 
-                      placeholder="e.g. QGH47DX89K" 
-                      required 
-                      style="padding-left: 42px; text-transform: uppercase; font-family: monospace; font-size: 1.05rem; font-weight: 700; letter-spacing: 1px;"
-                      maxlength="15"
-                    >
-                  </div>
-                  <span class="text-xs text-muted" style="margin-top: 4px; display: block;">Enter the 10-character code from the Safaricom SMS receipt.</span>
-                </div>
-
-                <button type="submit" id="paybillSubmitBtn" class="btn btn-block btn-primary" style="padding: 14px; font-weight: 700; font-size: 1rem;">
-                  <i class="uil uil-shield-check"></i>
-                  <span>Verify M-Pesa Code & Activate Workspace</span>
-                </button>
-              </form>
-            </div>
-          <% } %>
-
-          <!-- TAB 3: Card Checkout -->
-          <% if (paymentSettings.cardEnabled) { %>
-            <div id="tab-content-card-pay" class="tab-content-panel" style="display: <%= initialTab === 'card-pay' ? 'block' : 'none' %>;">
-              <div style="background: var(--bg-tertiary, #f8fafc); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 20px; margin-bottom: 20px;">
-                <div class="flex-between mb-4">
-                  <span style="font-size: 0.85rem; color: var(--text-secondary);">International Visa / Mastercard</span>
-                  <i class="uil uil-credit-card text-primary" style="font-size: 1.5rem;"></i>
-                </div>
-
-                <div class="form-group mb-3">
-                  <label class="form-label">Card Number</label>
-                  <input type="text" id="cardNumberInput" class="form-input" placeholder="4242 &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; 4242" style="font-family: monospace;">
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                  <div class="form-group">
-                    <label class="form-label">MM / YY</label>
-                    <input type="text" id="cardExpiryInput" class="form-input" placeholder="12/28">
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label">CVC</label>
-                    <input type="password" id="cardCvcInput" class="form-input" placeholder="123" maxlength="4">
-                  </div>
-                </div>
-              </div>
-
-              <button type="button" class="btn btn-block btn-primary" onclick="simulateInstantConfirm('CARD')" style="padding: 14px; font-weight: 700; font-size: 1rem;">
-                <i class="uil uil-lock"></i>
-                <span>Pay <%= formatKES(invoice.total_amount) %> by Card & Activate</span>
-              </button>
-            </div>
-          <% } %>
-
-          <!-- TAB: PayPal Business Account -->
-          <% if (paymentSettings.paypalEnabled) { %>
-            <div id="tab-content-paypal-pay" class="tab-content-panel" style="display: <%= initialTab === 'paypal-pay' ? 'block' : 'none' %>;">
-              <div style="background: var(--bg-tertiary, #f8fafc); border: 1.5px solid var(--border-color); border-radius: var(--radius-md); padding: 22px; margin-bottom: 20px;">
-                <div class="flex-between mb-3" style="align-items: center; flex-wrap: wrap; gap: 12px;">
-                  <div class="flex-align-center gap-2">
-                    <i class="uil uil-paypal" style="color: #003087; font-size: 2rem;"></i>
-                    <div>
-                      <h4 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--text-primary);">PayPal Express Checkout</h4>
-                      <span class="text-xs text-muted">Worldwide Payments &bull; Instant Workspace Activation</span>
-                    </div>
-                  </div>
-                  <% const estUsd = ((invoice.total_amount || 0) / (paymentSettings.paypalExchangeRate || 130)).toFixed(2); %>
-                  <div style="text-align: right; background: rgba(0, 48, 135, 0.08); padding: 8px 16px; border-radius: 8px;">
-                    <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Equivalent Total</div>
-                    <strong style="font-size: 1.25rem; color: #003087;">$<%= estUsd %> <%= paymentSettings.paypalCurrency || 'USD' %></strong>
-                  </div>
-                </div>
-
-                <p style="margin: 0 0 16px 0; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5;">
-                  Pay securely using your PayPal balance, linked bank account, or debit/credit card. Invoices in KES are converted at 1 USD = <strong><%= paymentSettings.paypalExchangeRate || 130 %> KES</strong>.
-                  <% if (paymentSettings.paypalBusinessEmail) { %>
-                    &bull; PayPal Merchant: <strong><%= paymentSettings.paypalBusinessEmail %></strong>
-                  <% } %>
-                </p>
-
-                <% if (paymentSettings.paypalClientId) { %>
-                  <!-- PayPal Smart Buttons & Card Island -->
-                  <div class="paypal-smart-card-wrapper">
-                    <div class="paypal-card-header">
-                      <div class="flex-align-center gap-2">
-                        <i class="uil uil-shield-check" style="color: #0070ba; font-size: 1.35rem;"></i>
-                        <div>
-                          <div style="font-weight: 700; font-size: 0.88rem; color: #0f172a; text-transform: uppercase; letter-spacing: 0.5px;">PayPal & Card Platform Checkout</div>
-                          <div style="font-size: 0.74rem; color: #64748b;">Instant Workspace Activation &bull; 256-Bit SSL Encrypted</div>
-                        </div>
-                      </div>
-                      <span style="font-size: 0.8rem; font-weight: 700; color: #0070ba; background: #eff6ff; padding: 4px 10px; border-radius: 6px; border: 1px solid #bfdbfe;">
-                        $<%= estUsd %> <%= paymentSettings.paypalCurrency || 'USD' %>
-                      </span>
-                    </div>
-
-                    <!-- PayPal and Debit/Credit Card Smart Buttons render here -->
-                    <div id="paypal-button-container" style="max-width: 440px; margin: 0 auto; min-height: 100px;"></div>
-                  </div>
-                <% } %>
-
-                <!-- Direct / Manual PayPal Verification Form -->
-                <div style="border-top: 1px dashed var(--border-color); padding-top: 16px; margin-top: 16px;">
-                  <div style="font-size: 0.88rem; font-weight: 700; margin-bottom: 8px; color: var(--text-primary);">
-                    Already completed payment via PayPal or sent to Business Account?
-                  </div>
-                  <form id="paypalVerifyForm" onsubmit="handlePaypalManualSubmit(event)">
-                    <div class="form-group mb-3">
-                      <label class="form-label" for="paypalRefInput">PayPal Transaction ID / Order ID *</label>
-                      <input 
-                        type="text" 
-                        id="paypalRefInput" 
-                        class="form-input" 
-                        placeholder="e.g. 9XX98241L8240182K or PayPal Order ID" 
-                        required 
-                        style="font-family: monospace; text-transform: uppercase; font-size: 1rem; font-weight: 600;"
-                      >
-                      <span class="text-xs text-muted" style="margin-top: 4px; display: block;">Enter the transaction number from your PayPal payment confirmation receipt or email.</span>
-                    </div>
-                    <button type="submit" id="paypalVerifyBtn" class="btn btn-block" style="background: #0070ba; color: white; padding: 14px; font-weight: 700; font-size: 1rem; border: none; border-radius: var(--radius-md); cursor: pointer;">
-                      <i class="uil uil-check-circle"></i>
-                      <span>Verify PayPal Transaction & Activate Workspace</span>
-                    </button>
-                  </form>
-                </div>
-
-                <!-- Sandbox Mode Fast Track -->
-                <% if (paymentSettings.paypalEnvironment === 'sandbox') { %>
-                  <div style="margin-top: 20px; padding-top: 16px; border-top: 1px dashed var(--border-color); text-align: center;">
-                    <span class="badge badge-warning mb-2"><i class="uil uil-flask"></i> PayPal Sandbox Mode</span>
-                    <p class="text-xs text-muted mb-2">Simulate instant successful PayPal transaction verification for testing without connecting real PayPal funds:</p>
-                    <button type="button" class="btn btn-sm btn-secondary" onclick="simulateInstantConfirm('PAYPAL')">
-                      <i class="uil uil-check-circle text-success"></i> Simulate Instant PayPal Success
-                    </button>
-                  </div>
-                <% } %>
-              </div>
-            </div>
-          <% } %>
-
-        </div>
+          </div>
+        <% } %>
       </div>
-    <% } %>
-  </div>
+    </div>
+  <% } %>
 </div>
 
-<!-- STK Push Waiting Modal Overlay -->
-<div id="stkWaitingModal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75); z-index: 9999; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
-  <div style="background: var(--bg-secondary, #ffffff); border-radius: 16px; padding: 36px 28px; max-width: 440px; width: 90%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);">
-    <!-- Pulse Animation -->
-    <div style="width: 72px; height: 72px; border-radius: 50%; background: #dcfce7; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px auto; color: #16a34a; font-size: 2.2rem; animation: pulse 2s infinite;">
-      <i class="uil uil-mobile-android-alt"></i>
-    </div>
+<!-- STK Push Waiting Modal -->
+<div id="stkWaitingModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="stkWaitTitle">
+  <div class="modal" style="max-width: 440px;">
+    <div class="modal-body text-center" style="padding: 32px 24px;">
+      <div class="stk-wait-icon">
+        <i class="uil uil-mobile-android-alt"></i>
+      </div>
 
-    <h3 style="font-size: 1.35rem; font-weight: 800; color: var(--text-primary); margin: 0 0 8px 0;">
-      Check Your Phone
-    </h3>
-    <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; margin: 0 0 20px 0;">
-      An M-Pesa payment prompt of <strong><%= formatKES(invoice.total_amount) %></strong> has been sent to <strong id="modalPhoneDisplay">your phone</strong>. Please enter your PIN to confirm.
-    </p>
+      <h3 class="modal-title mb-2" id="stkWaitTitle">Check Your Phone</h3>
+      <p class="text-sm text-secondary mb-4">
+        An M-Pesa prompt for <strong><%= formatKES(invoice.total_amount) %></strong> was sent to <strong id="modalPhoneDisplay">your phone</strong>. Enter your PIN to confirm.
+      </p>
 
-    <!-- Polling Countdown -->
-    <div style="background: var(--bg-tertiary, #f8fafc); padding: 12px; border-radius: 8px; margin-bottom: 24px; font-size: 0.85rem; color: var(--text-muted);">
-      <i class="uil uil-spinner-alt" style="animation: spin 1s linear infinite; display: inline-block;"></i>
-      <span id="stkTimerLabel">Waiting for payment confirmation (45s)...</span>
-    </div>
+      <div class="surface-inset mb-6 text-sm text-muted flex-align-center justify-center gap-2">
+        <i class="uil uil-spinner-alt spinner"></i>
+        <span id="stkTimerLabel">Waiting for confirmation (45s)...</span>
+      </div>
 
-    <div style="display: flex; gap: 10px; justify-content: center;">
-      <button type="button" class="btn btn-sm btn-secondary" onclick="closeStkModal()">
-        Cancel
-      </button>
-      <button type="button" class="btn btn-sm btn-primary" onclick="simulateInstantConfirm('MPESA_STK')">
-        <i class="uil uil-check-circle"></i> I have approved payment
-      </button>
+      <div class="flex-align-center justify-center gap-2">
+        <button type="button" class="btn btn-sm btn-secondary" onclick="closeStkModal()">Cancel</button>
+        <button type="button" class="btn btn-sm btn-primary" onclick="simulateInstantConfirm('MPESA_STK')">
+          <i class="uil uil-check"></i>
+          <span>I Have Approved Payment</span>
+        </button>
+      </div>
     </div>
   </div>
 </div>
-
-<style>
-  @keyframes spin { 100% { transform: rotate(360deg); } }
-  @keyframes pulse { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.4); } 70% { transform: scale(1); box-shadow: 0 0 0 14px rgba(22, 163, 74, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); } }
-
-  /* Payment Selection Tabs */
-  .payment-tabs {
-    display: flex;
-    gap: 10px;
-    border-bottom: 2px solid var(--border-color);
-    padding-bottom: 14px;
-    margin-bottom: 24px;
-    flex-wrap: wrap;
-  }
-  .tab-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 18px;
-    border-radius: var(--border-radius-md, 10px);
-    border: 1.5px solid var(--border-color);
-    background: var(--bg-secondary) !important;
-    color: var(--text-primary) !important;
-    font-size: 0.9rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-    user-select: none;
-    line-height: 1.2;
-    text-decoration: none;
-    box-shadow: var(--shadow-xs);
-  }
-  .tab-btn span {
-    color: inherit !important;
-  }
-  .tab-btn .tab-icon-mpesa { color: #16a34a; font-size: 1.15rem; }
-  .tab-btn .tab-icon-paypal { color: #0070ba; font-size: 1.15rem; }
-  .tab-btn .tab-icon-card { color: #6366f1; font-size: 1.15rem; }
-
-  .tab-btn:hover {
-    background: var(--bg-tertiary) !important;
-    color: var(--text-primary) !important;
-    border-color: var(--primary-400);
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-sm);
-  }
-  .tab-btn.active {
-    background: #4F46E5 !important;
-    color: #ffffff !important;
-    border-color: #4338CA !important;
-    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
-  }
-  .tab-btn.active i,
-  .tab-btn.active span,
-  .tab-btn.active .tab-icon-mpesa,
-  .tab-btn.active .tab-icon-paypal,
-  .tab-btn.active .tab-icon-card {
-    color: #ffffff !important;
-  }
-
-  /* PayPal & Credit Card High-Contrast Island Container */
-  .paypal-smart-card-wrapper {
-    background: #ffffff !important;
-    color: #0f172a !important;
-    color-scheme: light !important;
-    border: 1.5px solid #e2e8f0;
-    border-radius: 14px;
-    padding: 22px 20px;
-    margin: 18px auto 22px auto;
-    max-width: 480px;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
-  }
-  .paypal-card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 18px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid #f1f5f9;
-  }
-  #paypal-button-container {
-    background: #ffffff !important;
-    border-radius: 8px;
-  }
-  #paypal-button-container iframe {
-    background-color: #ffffff !important;
-    border-radius: 8px;
-  }
-
-  @media (max-width: 640px) {
-    .subscription-pay-page { padding: 12px 10px !important; }
-    .payment-tabs { display: flex; flex-direction: column; width: 100%; gap: 8px !important; }
-    .payment-tabs .tab-btn { width: 100%; justify-content: flex-start; }
-    .paypal-smart-card-wrapper { padding: 16px 14px; }
-  }
-</style>
 
 <script>
-  const INVOICE_ID = "<%= invoice.id %>";
-  let pollInterval = null;
-  let pollCountdown = 45;
+  var INVOICE_ID = "<%= invoice.id %>";
+  var pollInterval = null;
+  var pollCountdown = 45;
+  var paypalRendered = false;
 
-  let paypalRendered = false;
+  function notify(msg, type) {
+    if (window.PlatformUI) {
+      window.PlatformUI.toast(msg, type || 'info');
+    }
+  }
 
   function initPaypalButtonsIfVisible() {
     if (paypalRendered) return;
-    const container = document.getElementById('paypal-button-container');
-    const panel = document.getElementById('tab-content-paypal-pay');
+    var container = document.getElementById('paypal-button-container');
+    var panel = document.getElementById('tab-content-paypal-pay');
     if (!container || !panel) return;
     if (panel.style.display === 'none') return;
     if (!window.paypal) {
@@ -506,63 +370,55 @@
     }
 
     paypalRendered = true;
-    container.innerHTML = '';
+    container.replaceChildren();
 
     try {
       paypal.Buttons({
-        style: {
-          layout: 'vertical',
-          color: 'gold',
-          shape: 'rect',
-          label: 'paypal'
-        },
-        createOrder: async function() {
-          const res = await fetch('/subscription/paypal/create-order', {
+        style: { layout: 'vertical', color: 'gold', shape: 'rect', label: 'paypal' },
+        createOrder: async function () {
+          var res = await fetch('/subscription/paypal/create-order', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ invoiceId: INVOICE_ID })
+            body: JSON.stringify({ invoiceId: INVOICE_ID }),
           });
-          const data = await res.json();
+          var data = await res.json();
           if (!res.ok || !data.success) {
-            alert(data.message || 'Failed to initialize PayPal payment.');
+            notify(data.message || 'Failed to initialize PayPal checkout.', 'error');
             throw new Error(data.message || 'Failed to initialize PayPal order');
           }
           return data.orderId;
         },
-        onApprove: async function(data) {
-          const res = await fetch('/subscription/paypal/capture-order', {
+        onApprove: async function (data) {
+          var res = await fetch('/subscription/paypal/capture-order', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ invoiceId: INVOICE_ID, orderId: data.orderID })
+            body: JSON.stringify({ invoiceId: INVOICE_ID, orderId: data.orderID }),
           });
-          const result = await res.json();
+          var result = await res.json();
           if (res.ok && result.success) {
             window.location.href = result.redirectUrl || '/dashboard';
           } else {
-            alert(result.message || 'Failed to capture PayPal payment.');
+            notify(result.message || 'Failed to capture PayPal payment.', 'error');
           }
         },
-        onCancel: function(data) {
-          console.log('PayPal checkout window closed/cancelled:', data);
+        onCancel: function () {},
+        onError: function () {
+          notify('PayPal checkout encountered an error.', 'error');
         },
-        onError: function(err) {
-          console.error('PayPal checkout error:', err);
-        }
       }).render('#paypal-button-container');
     } catch (renderErr) {
-      console.error('Failed to render PayPal Buttons:', renderErr);
       paypalRendered = false;
     }
   }
 
   function switchPaymentTab(tabId) {
-    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-    document.querySelectorAll('.tab-content-panel').forEach(panel => panel.style.display = 'none');
+    document.querySelectorAll('.tab-btn').forEach(function (btn) { btn.classList.remove('active'); });
+    document.querySelectorAll('.tab-content-panel').forEach(function (panel) { panel.style.display = 'none'; });
 
-    const activeBtn = document.getElementById('tab-btn-' + tabId);
+    var activeBtn = document.getElementById('tab-btn-' + tabId);
     if (activeBtn) activeBtn.classList.add('active');
 
-    const activeContent = document.getElementById('tab-content-' + tabId);
+    var activeContent = document.getElementById('tab-content-' + tabId);
     if (activeContent) {
       activeContent.style.display = 'block';
       if (tabId === 'paypal-pay') {
@@ -571,65 +427,56 @@
     }
   }
 
-  function copyToClipboard(text) {
-    navigator.clipboard.writeText(text).then(() => {
-      alert('Copied to clipboard: ' + text);
-    }).catch(() => {});
-  }
-
-  // 1. Handle STK Push Submission
   async function handleMpesaStkPush(e) {
     e.preventDefault();
-    const phone = document.getElementById('mpesaPhoneInput').value.trim();
+    var phone = document.getElementById('mpesaPhoneInput').value.trim();
     if (!phone) {
-      alert('Please enter a valid Safaricom phone number.');
+      notify('Enter a valid Safaricom phone number.', 'warning');
       return;
     }
 
-    const btn = document.getElementById('stkSubmitBtn');
-    btn.disabled = true;
-    btn.textContent = 'Initiating M-Pesa Prompt...';
+    var btn = document.getElementById('stkSubmitBtn');
+    if (window.PlatformUI) window.PlatformUI.setButtonLoading(btn, true, 'Sending Prompt...');
+    else btn.disabled = true;
 
     try {
-      const res = await fetch('/subscription/mpesa-stk', {
+      var res = await fetch('/subscription/mpesa-stk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ invoiceId: INVOICE_ID, phoneNumber: phone })
+        body: JSON.stringify({ invoiceId: INVOICE_ID, phoneNumber: phone }),
       });
 
-      const data = await res.json();
+      var data = await res.json();
       if (!res.ok || !data.success) {
-        alert(data.message || 'Failed to dispatch M-Pesa prompt.');
-        btn.disabled = false;
-        btn.textContent = 'Send M-Pesa PIN Prompt →';
+        notify(data.message || 'Failed to send M-Pesa prompt.', 'error');
+        if (window.PlatformUI) window.PlatformUI.setButtonLoading(btn, false);
+        else btn.disabled = false;
         return;
       }
 
-      // Show waiting modal & start polling
       document.getElementById('modalPhoneDisplay').textContent = data.phoneNumber || phone;
-      document.getElementById('stkWaitingModal').style.display = 'flex';
+      document.getElementById('stkWaitingModal').classList.add('active');
+      document.body.style.overflow = 'hidden';
       startPollingInvoice();
-
     } catch (err) {
-      alert('Network error communicating with payment server.');
-      btn.disabled = false;
-      btn.textContent = 'Send M-Pesa PIN Prompt →';
+      notify('Network error communicating with payment server.', 'error');
+      if (window.PlatformUI) window.PlatformUI.setButtonLoading(btn, false);
+      else btn.disabled = false;
     }
   }
 
-  // 2. Poll invoice status
   function startPollingInvoice() {
     pollCountdown = 45;
     if (pollInterval) clearInterval(pollInterval);
 
-    pollInterval = setInterval(async () => {
+    pollInterval = setInterval(async function () {
       pollCountdown--;
-      const label = document.getElementById('stkTimerLabel');
-      if (label) label.textContent = 'Waiting for payment confirmation (' + pollCountdown + 's)...';
+      var label = document.getElementById('stkTimerLabel');
+      if (label) label.textContent = 'Waiting for confirmation (' + pollCountdown + 's)...';
 
       try {
-        const checkRes = await fetch('/subscription/status/' + INVOICE_ID);
-        const checkData = await checkRes.json();
+        var checkRes = await fetch('/subscription/status/' + encodeURIComponent(INVOICE_ID));
+        var checkData = await checkRes.json();
         if (checkData.isPaid) {
           clearInterval(pollInterval);
           window.location.href = '/dashboard';
@@ -639,100 +486,105 @@
 
       if (pollCountdown <= 0) {
         clearInterval(pollInterval);
-        if (label) label.textContent = 'Prompt timeout. If you entered your PIN, click "I have approved payment".';
+        if (label) label.textContent = 'Timed out. If you entered your PIN, click "I Have Approved Payment".';
       }
     }, 2000);
   }
 
   function closeStkModal() {
     if (pollInterval) clearInterval(pollInterval);
-    document.getElementById('stkWaitingModal').style.display = 'none';
-    const btn = document.getElementById('stkSubmitBtn');
+    document.getElementById('stkWaitingModal').classList.remove('active');
+    document.body.style.overflow = '';
+    var btn = document.getElementById('stkSubmitBtn');
     if (btn) {
-      btn.disabled = false;
-      btn.textContent = 'Send M-Pesa PIN Prompt →';
+      if (window.PlatformUI) window.PlatformUI.setButtonLoading(btn, false);
+      else btn.disabled = false;
     }
   }
 
-  // 3. Handle Paybill Code Verification
   async function handlePaybillVerification(e) {
     e.preventDefault();
-    const code = document.getElementById('mpesaCodeInput').value.trim();
+    var code = document.getElementById('mpesaCodeInput').value.trim();
     if (!code || code.length < 5) {
-      alert('Please enter a valid 10-character M-Pesa confirmation code.');
+      notify('Enter a valid M-Pesa confirmation code.', 'warning');
       return;
     }
 
-    const btn = document.getElementById('paybillSubmitBtn');
-    btn.disabled = true;
-    btn.textContent = 'Verifying Code & Activating...';
+    var btn = document.getElementById('paybillSubmitBtn');
+    if (window.PlatformUI) window.PlatformUI.setButtonLoading(btn, true, 'Verifying...');
+    else btn.disabled = true;
 
-    await confirmPaymentWithServer('MPESA_PAYBILL', code);
+    await confirmPaymentWithServer('MPESA_PAYBILL', code, btn);
   }
 
-  // 4. Handle PayPal Manual Transaction ID Submit
   async function handlePaypalManualSubmit(e) {
     e.preventDefault();
-    const ref = document.getElementById('paypalRefInput').value.trim();
+    var ref = document.getElementById('paypalRefInput').value.trim();
     if (!ref || ref.length < 5) {
-      alert('Please enter a valid PayPal Transaction ID or Order Reference (min 5 characters).');
+      notify('Enter a valid PayPal Transaction ID (min 5 characters).', 'warning');
       return;
     }
-    const btn = document.getElementById('paypalVerifyBtn');
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = 'Verifying PayPal Payment...';
-    }
-    await confirmPaymentWithServer('PAYPAL', ref);
+    var btn = document.getElementById('paypalVerifyBtn');
+    if (btn && window.PlatformUI) window.PlatformUI.setButtonLoading(btn, true, 'Verifying...');
+    await confirmPaymentWithServer('PAYPAL', ref, btn);
   }
 
-  // 5. Generic Payment Confirmation Dispatch
-  async function confirmPaymentWithServer(method, ref) {
+  async function confirmPaymentWithServer(method, ref, activeBtn) {
     try {
-      const res = await fetch('/subscription/verify-payment', {
+      var res = await fetch('/subscription/verify-payment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           invoiceId: INVOICE_ID,
           paymentMethod: method,
           transactionRef: ref || ('REC_' + Math.random().toString(36).substring(2, 10).toUpperCase()),
-          phoneNumber: document.getElementById('mpesaPhoneInput') ? document.getElementById('mpesaPhoneInput').value : ''
-        })
+          phoneNumber: document.getElementById('mpesaPhoneInput') ? document.getElementById('mpesaPhoneInput').value : '',
+        }),
       });
 
-      const data = await res.json();
+      var data = await res.json();
       if (res.ok && data.success) {
         window.location.href = data.redirectUrl || '/dashboard';
       } else {
-        alert(data.message || 'Payment confirmation failed.');
-        const paypalBtn = document.getElementById('paypalVerifyBtn');
-        if (paypalBtn) {
-          paypalBtn.disabled = false;
-          paypalBtn.textContent = 'Verify PayPal Transaction & Activate Workspace';
-        }
+        notify(data.message || 'Payment confirmation failed.', 'error');
+        if (activeBtn && window.PlatformUI) window.PlatformUI.setButtonLoading(activeBtn, false);
+        else if (activeBtn) activeBtn.disabled = false;
       }
     } catch (err) {
-      alert('Server error verifying payment.');
-      const paypalBtn = document.getElementById('paypalVerifyBtn');
-      if (paypalBtn) {
-        paypalBtn.disabled = false;
-        paypalBtn.textContent = 'Verify PayPal Transaction & Activate Workspace';
-      }
+      notify('Server error verifying payment.', 'error');
+      if (activeBtn && window.PlatformUI) window.PlatformUI.setButtonLoading(activeBtn, false);
+      else if (activeBtn) activeBtn.disabled = false;
     }
   }
 
-  // Quick simulation helper
   function simulateInstantConfirm(method) {
-    const randomRef = 'SIM_' + Math.random().toString(36).substring(2, 10).toUpperCase();
+    var randomRef = 'SIM_' + Math.random().toString(36).substring(2, 10).toUpperCase();
     confirmPaymentWithServer(method, randomRef);
   }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-copy-text]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var text = btn.getAttribute('data-copy-text') || '';
+        if (text && navigator.clipboard) {
+          navigator.clipboard.writeText(text).then(function () {
+            notify('Copied ' + text, 'success');
+          }).catch(function () {});
+        }
+      });
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeStkModal();
+    });
+  });
 </script>
 
-<% if (paymentSettings.paypalEnabled && paymentSettings.paypalClientId) { %>
-  <script src="https://www.paypal.com/sdk/js?client-id=<%= paymentSettings.paypalClientId %>&currency=<%= paymentSettings.paypalCurrency || 'USD' %>&intent=capture"></script>
+<% if (paymentSettings.paypalEnabled && paymentSettings.paypalClientId && !paymentSettings.paypalClientId.includes('your_')) { %>
+  <script src="https://www.paypal.com/sdk/js?client-id=<%= encodeURIComponent(paymentSettings.paypalClientId) %>&currency=<%= encodeURIComponent(paymentSettings.paypalCurrency || 'USD') %>&intent=capture"></script>
   <script>
     document.addEventListener('DOMContentLoaded', function() {
-      const paypalPanel = document.getElementById('tab-content-paypal-pay');
+      var paypalPanel = document.getElementById('tab-content-paypal-pay');
       if (paypalPanel && paypalPanel.style.display !== 'none') {
         setTimeout(initPaypalButtonsIfVisible, 100);
       }

@@ -33,17 +33,15 @@
   <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.0.8/css/line.css">
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="/css/app.css?v=2.4">
-  <link rel="stylesheet" href="/css/components.css?v=2.5">
-  <link rel="stylesheet" href="/css/dashboard.css?v=2.4">
-
-  <!-- Flatpickr Date Picker Library -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/airbnb.css">
+  <link rel="stylesheet" href="/css/app.css?v=3.1">
+  <link rel="stylesheet" href="/css/components.css?v=3.4">
+  <link rel="stylesheet" href="/css/dashboard.css?v=3.1">
+  <link rel="stylesheet" href="/css/pickers-and-selects.css?v=3.3">
 
   <%- style %>
 </head>
 <body class="app-body">
+  <div class="page-loading-bar" id="pageLoadingBar" aria-hidden="true"></div>
   <!-- Sidebar Navigation -->
   <% if (typeof isAuthenticated !== 'undefined' && isAuthenticated) { %>
     <%- include('../partials/sidebar') %>
@@ -71,12 +69,13 @@
   <!-- PWA Install Prompt Banner -->
   <%- include('../partials/pwa-install') %>
 
-  <!-- Flatpickr & Application Scripts -->
-  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-  <script src="/js/app.js?v=2.2"></script>
+  <!-- Flowbite Datepicker, Platform UI Components & Application Scripts -->
+  <script src="/vendor/flowbite-datepicker/datepicker-full.min.js?v=3.1"></script>
+  <script src="/js/ui-components.js?v=3.2"></script>
+  <script src="/js/app.js?v=3.1"></script>
 
   <!-- PWA Lifecycle, Service Worker & Install Prompt -->
-  <script src="/js/pwa.js?v=2.2"></script>
+  <script src="/js/pwa.js?v=3.0"></script>
 
   <%- script %>
 </body>

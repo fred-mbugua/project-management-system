@@ -39,6 +39,13 @@ router.post(
   subscriptionController.changePlan
 );
 
+// Switch to Pay-Per-Document mode (Invoices & Quotations only)
+router.post(
+  '/switch-pay-per-doc',
+  requireRole(UserRole.SUPER_ADMIN, UserRole.TENANT_OWNER),
+  subscriptionController.switchToPayPerDoc
+);
+
 // Cancel Subscription
 router.post(
   '/cancel',

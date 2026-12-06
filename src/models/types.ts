@@ -245,6 +245,7 @@ export interface Tenant {
   cardEnabled?: boolean;
   receiptFields?: Record<string, any> | null;
   subscriptionExempt?: boolean;
+  billingMode?: 'SUBSCRIPTION' | 'PAY_PER_DOC';
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -299,6 +300,8 @@ export interface User {
   hourlyRate?: number | null;
   fixedRate?: number | null;
   avatarUrl?: string | null;
+  googleId?: string | null;
+  authProvider?: 'LOCAL' | 'GOOGLE' | 'BOTH';
   isActive: boolean;
   lastLoginAt?: Date | null;
   createdAt: Date;
@@ -376,7 +379,7 @@ export interface Task {
 export interface Quotation {
   id: string;
   tenantId: string;
-  clientId: string;
+  clientId?: string | null;
   projectId?: string | null;
   quotationNumber: string;
   title?: string | null;
@@ -392,6 +395,18 @@ export interface Quotation {
   template?: string;
   customColor?: string | null;
   convertedInvoiceId?: string | null;
+  recipientName?: string | null;
+  recipientEmail?: string | null;
+  recipientPhone?: string | null;
+  recipientAddress?: string | null;
+  recipientCity?: string | null;
+  recipientKraPin?: string | null;
+  includeVat?: boolean;
+  requiresDocPayment?: boolean;
+  docPaymentStatus?: 'NOT_REQUIRED' | 'PENDING' | 'PAID';
+  docPaymentAmount?: number | null;
+  docPaymentRef?: string | null;
+  docPaidAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -413,7 +428,7 @@ export interface QuotationItem {
 export interface Invoice {
   id: string;
   tenantId: string;
-  clientId: string;
+  clientId?: string | null;
   projectId?: string | null;
   quotationId?: string | null;
   invoiceNumber: string;
@@ -436,6 +451,17 @@ export interface Invoice {
   tenantKraPin?: string | null;
   clientKraPin?: string | null;
   includeVat?: boolean;
+  recipientName?: string | null;
+  recipientEmail?: string | null;
+  recipientPhone?: string | null;
+  recipientAddress?: string | null;
+  recipientCity?: string | null;
+  recipientKraPin?: string | null;
+  requiresDocPayment?: boolean;
+  docPaymentStatus?: 'NOT_REQUIRED' | 'PENDING' | 'PAID';
+  docPaymentAmount?: number | null;
+  docPaymentRef?: string | null;
+  docPaidAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

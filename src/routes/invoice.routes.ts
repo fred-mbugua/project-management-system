@@ -20,6 +20,9 @@ router.get('/:id', requireModuleAccess('invoices', 'view'), invoiceController.sh
 router.post('/:id/customize', requireModuleAccess('invoices', 'manage'), invoiceController.customize);
 router.post('/:id/toggle-vat', requireModuleAccess('invoices', 'manage'), invoiceController.toggleVat);
 router.get('/:id/pdf', requireModuleAccess('invoices', 'view'), invoiceController.downloadPdf);
+router.post('/:id/unlock/mpesa-stk', requireModuleAccess('invoices', 'view'), invoiceController.initiateDocUnlockStk);
+router.get('/:id/unlock/status', requireModuleAccess('invoices', 'view'), invoiceController.checkDocUnlockStatus);
+router.post('/:id/unlock/confirm', requireModuleAccess('invoices', 'view'), invoiceController.confirmDocUnlock);
 router.post('/:id/status', requireModuleAccess('invoices', 'manage'), invoiceController.updateStatus);
 router.get('/:id/edit', requireModuleAccess('invoices', 'manage'), invoiceController.showEdit);
 router.post('/:id/edit', requireModuleAccess('invoices', 'manage'), invoiceController.update);

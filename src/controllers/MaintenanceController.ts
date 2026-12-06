@@ -293,33 +293,124 @@ export class MaintenanceController {
         generatePastInvoices,
       } = req.body;
 
-      if (!title || !clientId || !chargeAmount || (!startDate && !nextDueDate)) {
+      const trimmedTitle = typeof title === 'string' ? title.trim() : '';
+      const cleanClientId = typeof clientId === 'string' ? clientId.trim() : '';
+      const cleanProjectId = typeof projectId === 'string' && projectId.trim() !== '' ? projectId.trim() : null;
+
+      if (!trimmedTitle || !cleanClientId || chargeAmount === undefined || chargeAmount === null || String(chargeAmount).trim() === '' || (!startDate && !nextDueDate)) {
         req.flash('error', 'Title, Client, Retainer Amount, and Billing Start Date are required.');
         res.redirect('/maintenance');
         return;
       }
 
-      if (projectId && req.user && isAssignedProjectsOnly(req.user)) {
-        const pCheck = await query(
-          `SELECT 1 FROM project_members WHERE project_id = $1 AND user_id = $2
-           UNION
-           SELECT 1 FROM tasks WHERE project_id = $1 AND assigned_to_id = $2`,
-          [projectId, req.user.id]
+      if (trimmedTitle.length > 255) {
+        req.flash('error', 'Contract title must be 255 characters or less.');
+        res.redirect('/maintenance');
+        return;
+      }
+
+      // Verify client ownership within tenant
+      const clientCheck = await query(
+        `SELECT id FROM clients WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
+        [cleanClientId, tenantId]
+      );
+      if ((clientCheck.rowCount || 0) === 0) {
+        req.flash('error', 'Selected client does not belong to this organization.');
+        res.redirect('/maintenance');
+        return;
+      }
+
+      if (cleanProjectId) {
+        const projCheck = await query(
+          `SELECT id FROM projects WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
+          [cleanProjectId, tenantId]
         );
-        if (pCheck.rowCount === 0) {
-          req.flash('error', 'You can only create maintenance contracts for projects assigned to you.');
+        if ((projCheck.rowCount || 0) === 0) {
+          req.flash('error', 'Selected project does not belong to this organization.');
+          res.redirect('/maintenance');
+          return;
+        }
+        if (req.user && isAssignedProjectsOnly(req.user)) {
+          if (!(await this.isProjectAssignedToUser(cleanProjectId, req.user.id))) {
+            req.flash('error', 'You can only create maintenance contracts for projects assigned to you.');
+            res.redirect('/maintenance');
+            return;
+          }
+        }
+      } else if (req.user && isAssignedProjectsOnly(req.user)) {
+        req.flash('error', 'A linked assigned project is required for your account scope.');
+        res.redirect('/maintenance');
+        return;
+      }
+
+      const rawFrequency = typeof frequency === 'string' && frequency.trim() !== ''
+        ? frequency.trim().toUpperCase()
+        : MaintenanceFrequency.MONTHLY;
+      if (!VALID_FREQUENCIES.has(rawFrequency)) {
+        req.flash('error', 'Invalid billing cadence selected.');
+        res.redirect('/maintenance');
+        return;
+      }
+      const parsedFrequency = rawFrequency as MaintenanceFrequency;
+
+      let parsedInterval = FREQUENCY_DEFAULT_MONTHS[parsedFrequency] ?? 1;
+      if (parsedFrequency === MaintenanceFrequency.CUSTOM) {
+        const rawInt = parseInt(String(intervalMonths || ''), 10);
+        if (!Number.isFinite(rawInt) || rawInt < 1 || rawInt > 120) {
+          req.flash('error', 'Custom interval months must be a whole number between 1 and 120.');
+          res.redirect('/maintenance');
+          return;
+        }
+        parsedInterval = rawInt;
+      }
+
+      const parsedCharge = Number(chargeAmount);
+      if (!Number.isFinite(parsedCharge) || parsedCharge < 0) {
+        req.flash('error', 'Retainer amount must be a valid non-negative number.');
+        res.redirect('/maintenance');
+        return;
+      }
+
+      const parsedTaxRate =
+        taxRate === undefined || taxRate === null || String(taxRate).trim() === ''
+          ? 16
+          : Number(taxRate);
+      if (!Number.isFinite(parsedTaxRate) || parsedTaxRate < 0 || parsedTaxRate > 100) {
+        req.flash('error', 'Tax / VAT rate must be between 0% and 100%.');
+        res.redirect('/maintenance');
+        return;
+      }
+
+      const parsedTaxType =
+        parsedTaxRate === 0
+          ? TaxType.ZERO_RATED
+          : parsedTaxRate === 16
+          ? TaxType.VAT_16
+          : TaxType.CUSTOM;
+
+      const willAutoEmail = autoSendEmail === 'on' || autoSendEmail === true || autoSendEmail === 'true';
+
+      const startDt = parseDateValue(startDate || nextDueDate);
+      if (!startDt) {
+        req.flash('error', 'Please enter a valid Billing Start Date.');
+        res.redirect('/maintenance');
+        return;
+      }
+
+      let endDt: Date | null = null;
+      if (endDate !== undefined && endDate !== null && String(endDate).trim() !== '') {
+        endDt = parseDateValue(endDate);
+        if (!endDt) {
+          req.flash('error', 'Please enter a valid Contract End Date.');
+          res.redirect('/maintenance');
+          return;
+        }
+        if (endDt < startDt) {
+          req.flash('error', 'Contract End Date cannot be earlier than Billing Start Date.');
           res.redirect('/maintenance');
           return;
         }
       }
-
-      const parsedInterval = parseInt(String(intervalMonths || '1'), 10) || 1;
-      const parsedTaxRate = parseFloat(String(taxRate ?? 16)) || 0;
-      const willAutoEmail = autoSendEmail === 'on' || autoSendEmail === true || autoSendEmail === 'true';
-      const parsedFrequency = frequency || MaintenanceFrequency.MONTHLY;
-
-      const startDt = new Date(startDate || nextDueDate);
-      const endDt = endDate ? new Date(endDate) : null;
 
       // Calculate sequential billing cycles and check for elapsed intervals
       const billingCalc = recurringBillingService.calculateBillingCycles(
@@ -332,37 +423,41 @@ export class MaintenanceController {
       // Determine the initial next_due_date:
       // If there are upcoming future cycles, the next due date is the earliest upcoming cycle.
       // If no upcoming cycles (all in past up to end date), next_due_date is the calculated nextDueDate.
+      const parsedExplicitNextDue = parseDateValue(nextDueDate);
       const effectiveNextDueDate = billingCalc.upcomingCycles.length > 0
         ? billingCalc.upcomingCycles[0].dueDate
-        : (billingCalc.nextDueDate || new Date(nextDueDate || startDt));
+        : (billingCalc.nextDueDate || parsedExplicitNextDue || startDt);
+
+      const cleanNotes = typeof notes === 'string' && notes.trim() !== '' ? notes.trim() : null;
 
       const sql = `
         INSERT INTO maintenance_schedules (
           id, tenant_id, client_id, project_id, title, frequency, interval_months,
-          status, charge_amount, tax_rate, startdate, next_due_date, end_date,
+          status, charge_amount, tax_type, tax_rate, startdate, next_due_date, end_date,
           auto_send_email, auto_invoice, notes, updated_at
         ) VALUES (
-          gen_random_uuid()::text, $1, $2, $3, $4, $5, $6,
-          'ACTIVE', $7, $8, $9, $10, $11,
-          $12, TRUE, $13, NOW()
+          gen_random_uuid()::text, $1, $2, $3, $4, $5::maintenance_frequency, $6,
+          'ACTIVE', $7, $8::tax_type, $9, $10, $11, $12,
+          $13, TRUE, $14, NOW()
         )
         RETURNING id
       `;
 
       const insertRes = await query(sql, [
         tenantId,
-        clientId,
-        projectId || null,
-        title,
+        cleanClientId,
+        cleanProjectId,
+        trimmedTitle,
         parsedFrequency,
         parsedInterval,
-        parseFloat(chargeAmount) || 0,
+        parsedCharge,
+        parsedTaxType,
         parsedTaxRate,
         startDt,
         effectiveNextDueDate,
         endDt,
         willAutoEmail,
-        notes || null,
+        cleanNotes,
       ]);
 
       const scheduleId = insertRes.rows[0].id;

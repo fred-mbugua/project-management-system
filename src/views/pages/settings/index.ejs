@@ -5,8 +5,8 @@
 <div class="settings-page">
   <div class="page-header">
     <div class="page-title-group">
-      <h1 class="page-title">Company & System Settings</h1>
-      <p class="page-subtitle">Configure organization profile, KRA eTIMS credentials, invoice formats, and Safaricom Daraja M-Pesa APIs.</p>
+      <h1 class="page-title">Workspace Settings</h1>
+      <p class="page-subtitle">Organization profile, branding, tax settings, and payment gateways.</p>
     </div>
   </div>
 
@@ -14,11 +14,7 @@
     <!-- General Profile -->
     <div class="card mb-6">
       <div class="card-header">
-        <h3 class="card-title">
-          <i class="uil uil-building text-primary"></i>
-          <span>1. Company Identity & Contact</span>
-        </h3>
-        <p class="text-xs text-muted">Primary entity details shown on invoices and client communications</p>
+        <h2 class="card-title">Company Profile</h2>
       </div>
       <div class="card-body">
         <div class="form-row mb-4">
@@ -48,11 +44,7 @@
     <!-- Tenant Logo & Branding -->
     <div class="card mb-6">
       <div class="card-header">
-        <h3 class="card-title">
-          <i class="uil uil-image-v text-primary"></i>
-          <span>2. Brand Assets & Logo</span>
-        </h3>
-        <p class="text-xs text-muted">Upload your organization's logo to brand invoices, quotations, documents, and tenant portals</p>
+        <h2 class="card-title">Logo &amp; Brand Colors</h2>
       </div>
       <div class="card-body">
         <!-- Modern Logo Uploader & Preview Grid -->
@@ -83,13 +75,12 @@
             <!-- Uploader Status Bar -->
             <div class="uploader-status-bar" id="uploaderStatusBar">
               <div class="uploader-status-info">
-                <span class="status-indicator-dot <%= tenant.logoUrl ? 'status-active' : 'status-ready' %>" id="statusIndicatorDot"></span>
                 <div class="status-text-group">
                   <span class="status-title" id="statusTitle">
-                    <%= tenant.logoUrl ? 'Logo Active' : 'Ready to Upload' %>
+                    <%= tenant.logoUrl ? 'Logo Active' : 'No Logo Uploaded' %>
                   </span>
                   <span class="status-subtitle" id="statusSubtitle">
-                    <%= tenant.logoUrl ? 'Active on all issued invoices, quotations, and headers' : 'Choose a PNG, JPG, or SVG image to preview' %>
+                    <%= tenant.logoUrl ? 'Shown on invoices, quotations, and workspace headers' : 'Choose a PNG, JPG, SVG, or WebP image (max 5 MB)' %>
                   </span>
                 </div>
               </div>
@@ -204,11 +195,7 @@
     <!-- KRA & eTIMS -->
     <div class="card mb-6">
       <div class="card-header">
-        <h3 class="card-title">
-          <i class="uil uil-shield-check text-primary"></i>
-          <span>3. KRA & eTIMS Tax Compliance</span>
-        </h3>
-        <p class="text-xs text-muted">Tax registration identifiers for automated fiscal compliance</p>
+        <h2 class="card-title">Tax &amp; KRA eTIMS</h2>
       </div>
       <div class="card-body">
         <div class="form-row">
@@ -232,11 +219,7 @@
     <!-- Invoicing & Billing -->
     <div class="card mb-6">
       <div class="card-header">
-        <h3 class="card-title">
-          <i class="uil uil-receipt text-primary"></i>
-          <span>4. Invoicing & Document Templates</span>
-        </h3>
-        <p class="text-xs text-muted">Prefixes, multi-design templates, default payment terms, and remittance instructions</p>
+        <h2 class="card-title">Invoicing &amp; Document Templates</h2>
       </div>
       <div class="card-body">
         <div class="form-row mb-4">
@@ -285,11 +268,7 @@
     <!-- Document Display Fields (Invoices & Quotations) -->
     <div class="card mb-6">
       <div class="card-header">
-        <h3 class="card-title">
-          <i class="uil uil-sliders-v-alt text-primary"></i>
-          <span>5. Document Display Fields (Invoices & Quotations)</span>
-        </h3>
-        <p class="text-xs text-muted">Select which vendor details, customer identifiers, payment methods, and tax sections to display on your invoices, quotations, and PDF downloads.</p>
+        <h2 class="card-title">Document Display Fields</h2>
       </div>
       <div class="card-body">
         <input type="hidden" name="has_display_fields" value="1">
@@ -471,17 +450,13 @@
       </div>
     </div>
 
-    <!-- 5. M-Pesa Daraja Configuration -->
+    <!-- M-Pesa Daraja Configuration -->
     <div class="card mb-6">
       <div class="card-header">
-        <h3 class="card-title">
-          <i class="uil uil-mobile-android text-primary"></i>
-          <span>5. Safaricom M-Pesa Daraja Gateway</span>
-        </h3>
-        <p class="text-xs text-muted">STK Push and automated instant payment confirmation directly into your Paybill or Till</p>
+        <h2 class="card-title">Safaricom M-Pesa Daraja Gateway</h2>
       </div>
       <div class="card-body">
-        <div class="form-row-3" style="margin-bottom: 16px;">
+        <div class="form-row-3 mb-4">
           <div class="form-group">
             <label for="darajaShortcode" class="form-label">Business Shortcode / Till *</label>
             <input type="text" id="darajaShortcode" name="darajaShortcode" class="form-input" value="<%= tenant.darajaShortcode || '' %>" placeholder="e.g. 174379">
@@ -519,20 +494,16 @@
       </div>
     </div>
 
-    <!-- 6. Card Payment Gateway Configuration -->
+    <!-- Card Payment Gateway Configuration -->
     <div class="card mb-6">
       <div class="card-header">
-        <h3 class="card-title">
-          <i class="uil uil-credit-card text-primary"></i>
-          <span>6. Credit & Debit Card Gateway</span>
-        </h3>
-        <p class="text-xs text-muted">Accept Visa, Mastercard, and international cards via Stripe, Paystack, or Flutterwave</p>
+        <h2 class="card-title">Credit &amp; Debit Card Gateway</h2>
       </div>
       <div class="card-body">
-        <div style="margin-bottom: 16px;">
-          <label class="form-check" style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer;">
+        <div class="mb-4">
+          <label class="form-check">
             <input type="checkbox" id="cardEnabled" name="cardEnabled" class="form-check-input" <%= tenant.cardEnabled ? 'checked' : '' %>>
-            <span class="font-bold">Enable Online Card Payments on Client Checkout Portal</span>
+            <span class="form-check-label font-semibold">Enable online card payments on client checkout links</span>
           </label>
         </div>
 
@@ -557,29 +528,25 @@
       </div>
     </div>
 
-    <!-- Live Test Payment Configuration Banner -->
-    <div class="card mb-6" style="border: 2px dashed var(--primary); background: #f8fafc;">
-      <div class="card-header" style="background: transparent; border-bottom: 1px dashed var(--slate-200);">
-        <h3 class="card-title" style="display: flex; align-items: center; gap: 8px;">
-          <i class="uil uil-flask" style="color: #f59e0b; font-size: 1.3rem;"></i>
-          <span>Verify & Test Payment Configurations Before Going Live</span>
-        </h3>
-        <p class="text-xs text-muted">Test your M-Pesa Daraja and Card gateway API credentials in real-time to guarantee zero client checkout issues.</p>
+    <!-- Test Payment Configuration -->
+    <div class="card mb-6">
+      <div class="card-header">
+        <h2 class="card-title">Verify Payment Gateways</h2>
       </div>
       <div class="card-body">
-        <p style="font-size: 0.88rem; color: var(--slate-600); margin-bottom: 16px;">
-          Click the button below to test authentication against Safaricom and Card processors with your current input credentials:
+        <p class="text-sm text-secondary mb-4">
+          Test your M-Pesa Daraja and Card gateway credentials against the provider APIs before going live.
         </p>
         <button type="button" class="btn btn-secondary" id="btnTestPayment" onclick="runPaymentTest()">
-          <i class="uil uil-check-circle" style="color: var(--success, #10b981);"></i>
-          <span>Test Payment Configuration Now</span>
+          <i class="uil uil-check-circle"></i>
+          <span>Test Payment Credentials</span>
         </button>
 
-        <div id="paymentTestResult" style="display: none; margin-top: 16px; padding: 14px; border-radius: 8px; font-size: 0.88rem;"></div>
+        <div id="paymentTestResult" class="mt-4" style="display: none;"></div>
       </div>
     </div>
 
-    <!-- 7. Payment Receipt PDF Customization -->
+    <!-- Payment Receipt PDF Customization -->
     <% 
       const rf = tenant.receiptFields || {
         showTenantKraPin: true,
@@ -594,11 +561,7 @@
     %>
     <div class="card mb-6">
       <div class="card-header">
-        <h3 class="card-title">
-          <i class="uil uil-receipt text-primary"></i>
-          <span>7. Automated Payment Receipt Customization</span>
-        </h3>
-        <p class="text-xs text-muted">Select fields and notes displayed on the automatic PDF receipts dispatched to clients upon payment</p>
+        <h2 class="card-title">Payment Receipt Customization</h2>
       </div>
       <div class="card-body">
         <input type="hidden" name="has_receipt_fields" value="1">
@@ -688,48 +651,39 @@
     <!-- Storage & Cloud Quota Tracking -->
     <div class="card mb-6">
       <div class="card-header flex-between">
-        <h3 class="card-title">
-          <i class="uil uil-hard-drive text-primary"></i>
-          <span>Storage & Document Quota</span>
-        </h3>
+        <h2 class="card-title">Storage Quota</h2>
         <span class="badge <%= storageMetrics.isOverQuota ? 'badge-danger' : 'badge-success' %>">
-          <i class="uil <%= storageMetrics.isOverQuota ? 'uil-exclamation-triangle' : 'uil-check-circle' %>"></i>
-          <%= storageMetrics.isOverQuota ? 'Limit Exceeded' : 'Within Allocation' %>
+          <%= storageMetrics.isOverQuota ? 'Limit Exceeded' : 'Within Limit' %>
         </span>
       </div>
       <div class="card-body">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; align-items: center;">
+        <div class="dashboard-grid">
           <div>
-            <div style="display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px;">
-              <span style="font-size: 2rem; font-weight: 800; color: var(--text-primary);"><%= storageMetrics.usedMb %> MB</span>
-              <span style="font-size: 1rem; color: var(--text-muted);">/ <%= storageMetrics.allocatedMb %> MB Allocated</span>
+            <div class="flex-align-center gap-2 mb-2">
+              <strong style="font-size: 1.5rem;"><%= storageMetrics.usedMb %> MB</strong>
+              <span class="text-sm text-muted">of <%= storageMetrics.allocatedMb %> MB</span>
             </div>
-            <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 12px;">
-              Your organization has consumed <strong><%= storageMetrics.percentUsed %>%</strong> of its assigned storage quota &bull; <strong><%= storageMetrics.remainingMb %> MB</strong> available.
+            <p class="text-xs text-secondary mb-3">
+              <%= storageMetrics.percentUsed %>% used &bull; <%= storageMetrics.remainingMb %> MB remaining &bull; <%= storageMetrics.documentCount %> files
             </p>
-            <% const setStorageClass = storageMetrics.isOverQuota ? 'bg-danger' : (storageMetrics.percentUsed >= 80 ? 'bg-warning' : 'bg-primary'); %>
-            <div style="background: var(--bg-tertiary, #f1f5f9); border-radius: 999px; height: 8px; overflow: hidden; margin-bottom: 12px;">
-              <div class="<%= setStorageClass %>" style="width: <%= storageMetrics.percentUsed %>%; height: 100%;"></div>
-            </div>
-            <div class="flex-align-center gap-2 text-xs text-muted">
-              <i class="uil uil-files-landscapes-alt text-primary"></i>
-              <span>Total Uploaded Documents: <strong><%= storageMetrics.documentCount %></strong></span>
+            <% const setStorageClass = storageMetrics.isOverQuota ? 'progress-fill-danger' : (storageMetrics.percentUsed >= 80 ? 'progress-fill-warning' : ''); %>
+            <div class="progress-track">
+              <div class="progress-fill <%= setStorageClass %>" style="width: <%= Math.min(100, storageMetrics.percentUsed) %>%;"></div>
             </div>
           </div>
 
-          <!-- Client-facing High-Level Stat Tiles -->
           <div class="storage-stat-grid">
             <div class="storage-stat-tile">
-              <span class="storage-stat-label">Allocated Quota</span>
+              <span class="storage-stat-label">Allocated</span>
               <span class="storage-stat-value"><%= storageMetrics.allocatedMb %> MB</span>
             </div>
             <div class="storage-stat-tile">
-              <span class="storage-stat-label">Used Space</span>
-              <span class="storage-stat-value" style="color: var(--primary);"><%= storageMetrics.usedMb %> MB</span>
+              <span class="storage-stat-label">Used</span>
+              <span class="storage-stat-value text-primary"><%= storageMetrics.usedMb %> MB</span>
             </div>
             <div class="storage-stat-tile">
-              <span class="storage-stat-label">Free Space</span>
-              <span class="storage-stat-value" style="color: var(--success);"><%= storageMetrics.remainingMb %> MB</span>
+              <span class="storage-stat-label">Free</span>
+              <span class="storage-stat-value text-success"><%= storageMetrics.remainingMb %> MB</span>
             </div>
           </div>
         </div>
@@ -745,9 +699,9 @@
           <i class="uil uil-headset"></i>
         </div>
         <div>
-          <h4 class="support-banner-title">Account & Platform Technical Support</h4>
+          <h4 class="support-banner-title">Technical Support</h4>
           <p class="support-banner-desc">
-            Need help configuring integrations, M-Pesa credentials, or custom domain mappings?
+            Need help with M-Pesa Daraja, card gateways, or workspace setup?
           </p>
         </div>
       </div>
@@ -762,72 +716,105 @@
 </div>
 
 <script>
-  async function runPaymentTest() {
-    const btn = document.getElementById('btnTestPayment');
-    const resultBox = document.getElementById('paymentTestResult');
-    const origHtml = btn.innerHTML;
+  function appendTestResultLine(parent, iconClass, label, message, toneClass) {
+    var row = document.createElement('div');
+    row.className = 'text-sm mt-1 ' + (toneClass || 'text-secondary');
+    var icon = document.createElement('i');
+    icon.className = 'uil ' + iconClass;
+    row.appendChild(icon);
+    row.appendChild(document.createTextNode(' '));
+    var strong = document.createElement('strong');
+    strong.textContent = label + ': ';
+    row.appendChild(strong);
+    row.appendChild(document.createTextNode(message || ''));
+    parent.appendChild(row);
+  }
 
-    btn.disabled = true;
-    btn.innerHTML = '<i class="uil uil-spinner-alt" style="animation: spin 1s infinite linear;"></i> Testing Gateway Connection...';
+  async function runPaymentTest() {
+    var btn = document.getElementById('btnTestPayment');
+    var resultBox = document.getElementById('paymentTestResult');
+
+    if (window.PlatformUI) {
+      window.PlatformUI.setButtonLoading(btn, true, 'Testing...');
+    } else {
+      btn.disabled = true;
+    }
     resultBox.style.display = 'none';
+    resultBox.replaceChildren();
 
     try {
-      const payload = {
-        darajaConsumerKey: document.getElementById('darajaConsumerKey')?.value || '',
-        darajaConsumerSecret: document.getElementById('darajaConsumerSecret')?.value || '',
-        darajaPasskey: document.getElementById('darajaPasskey')?.value || '',
-        darajaShortcode: document.getElementById('darajaShortcode')?.value || '',
-        darajaEnvironment: document.getElementById('darajaEnvironment')?.value || 'sandbox',
-        cardGatewayProvider: document.getElementById('cardGatewayProvider')?.value || 'STRIPE',
-        cardPublicKey: document.getElementById('cardPublicKey')?.value || '',
-        cardSecretKey: document.getElementById('cardSecretKey')?.value || '',
-        cardEnabled: document.getElementById('cardEnabled')?.checked || false,
+      var payload = {
+        darajaConsumerKey: document.getElementById('darajaConsumerKey') ? document.getElementById('darajaConsumerKey').value : '',
+        darajaConsumerSecret: document.getElementById('darajaConsumerSecret') ? document.getElementById('darajaConsumerSecret').value : '',
+        darajaPasskey: document.getElementById('darajaPasskey') ? document.getElementById('darajaPasskey').value : '',
+        darajaShortcode: document.getElementById('darajaShortcode') ? document.getElementById('darajaShortcode').value : '',
+        darajaEnvironment: document.getElementById('darajaEnvironment') ? document.getElementById('darajaEnvironment').value : 'sandbox',
+        cardGatewayProvider: document.getElementById('cardGatewayProvider') ? document.getElementById('cardGatewayProvider').value : 'STRIPE',
+        cardPublicKey: document.getElementById('cardPublicKey') ? document.getElementById('cardPublicKey').value : '',
+        cardSecretKey: document.getElementById('cardSecretKey') ? document.getElementById('cardSecretKey').value : '',
+        cardEnabled: document.getElementById('cardEnabled') ? document.getElementById('cardEnabled').checked : false,
       };
 
-      const res = await fetch('/settings/test-payment', {
+      var res = await fetch('/settings/test-payment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      var data = await res.json();
 
-      resultBox.style.display = 'block';
-      let html = '<div style="font-weight: 700; margin-bottom: 6px;">Test Results:</div>';
+      resultBox.className = 'notice-banner mt-4 ' + (data.success ? 'notice-banner-success' : 'notice-banner-danger');
+      resultBox.style.display = 'flex';
+
+      var content = document.createElement('div');
+      content.className = 'notice-banner-content';
+      var title = document.createElement('strong');
+      title.className = 'notice-banner-title';
+      title.textContent = 'Gateway Verification Results';
+      content.appendChild(title);
 
       if (data.mpesa && data.mpesa.tested) {
-        html += `<div style="margin-bottom: 4px; color: ${data.mpesa.success ? '#065f46' : '#991b1b'};">
-          <i class="uil ${data.mpesa.success ? 'uil-check-circle' : 'uil-exclamation-triangle'}"></i>
-          <strong>M-Pesa:</strong> ${data.mpesa.message}
-        </div>`;
+        appendTestResultLine(
+          content,
+          data.mpesa.success ? 'uil-check-circle' : 'uil-exclamation-triangle',
+          'M-Pesa',
+          data.mpesa.message,
+          data.mpesa.success ? 'text-success' : 'text-danger'
+        );
       } else {
-        html += `<div style="margin-bottom: 4px; color: #475569;">
-          <i class="uil uil-info-circle"></i>
-          <strong>M-Pesa:</strong> ${data.mpesa ? data.mpesa.message : 'Not configured'}
-        </div>`;
+        appendTestResultLine(
+          content,
+          'uil-info-circle',
+          'M-Pesa',
+          data.mpesa ? data.mpesa.message : 'Not configured',
+          'text-muted'
+        );
       }
 
       if (data.card && data.card.tested) {
-        html += `<div style="margin-bottom: 4px; color: ${data.card.success ? '#065f46' : '#991b1b'};">
-          <i class="uil ${data.card.success ? 'uil-check-circle' : 'uil-exclamation-triangle'}"></i>
-          <strong>Card Gateway:</strong> ${data.card.message}
-        </div>`;
+        appendTestResultLine(
+          content,
+          data.card.success ? 'uil-check-circle' : 'uil-exclamation-triangle',
+          'Card Gateway',
+          data.card.message,
+          data.card.success ? 'text-success' : 'text-danger'
+        );
       }
 
-      resultBox.innerHTML = html;
-      resultBox.style.background = data.success ? '#ecfdf5' : '#fff1f2';
-      resultBox.style.border = `1px solid ${data.success ? '#10b981' : '#f43f5e'}`;
+      resultBox.replaceChildren(content);
     } catch (err) {
-      resultBox.style.display = 'block';
-      resultBox.style.background = '#fff1f2';
-      resultBox.style.border = '1px solid #f43f5e';
-      resultBox.innerHTML = `<span style="color: #991b1b;"><i class="uil uil-times-circle"></i> Connection check failed: ${err.message}</span>`;
+      resultBox.className = 'notice-banner notice-banner-danger mt-4';
+      resultBox.style.display = 'flex';
+      var errContent = document.createElement('div');
+      errContent.className = 'notice-banner-content';
+      appendTestResultLine(errContent, 'uil-times-circle', 'Connection check failed', err.message, 'text-danger');
+      resultBox.replaceChildren(errContent);
     } finally {
-      btn.disabled = false;
-      btn.innerHTML = origHtml;
+      if (window.PlatformUI) {
+        window.PlatformUI.setButtonLoading(btn, false);
+      } else {
+        btn.disabled = false;
+      }
     }
   }
 </script>
-<style>
-  @keyframes spin { 100% { transform: rotate(360deg); } }
-</style>
 

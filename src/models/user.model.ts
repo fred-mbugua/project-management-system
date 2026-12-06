@@ -24,6 +24,8 @@ export interface CreateUserInput {
   hourlyRate?: number | null;
   fixedRate?: number | null;
   avatarUrl?: string | null;
+  googleId?: string | null;
+  authProvider?: 'LOCAL' | 'GOOGLE' | 'BOTH';
 }
 
 export interface UpdateTeamMemberInput {
@@ -71,6 +73,8 @@ export class UserModel {
       hourlyRate: row.hourly_rate != null ? parseFloat(row.hourly_rate) : null,
       fixedRate: row.fixed_rate != null ? parseFloat(row.fixed_rate) : null,
       avatarUrl: row.avatar_url,
+      googleId: row.google_id || null,
+      authProvider: (row.auth_provider || 'LOCAL') as 'LOCAL' | 'GOOGLE' | 'BOTH',
       isActive: row.is_active,
       lastLoginAt: row.last_login_at ? new Date(row.last_login_at) : null,
       createdAt: new Date(row.created_at),
@@ -128,6 +132,54 @@ export class UserModel {
   }
 
   /**
+   * Find user by Google OAuth subject ID with attached tenant metadata
+   */
+  static async findByGoogleId(googleId: string, client?: PoolClient): Promise<UserWithTenant | null> {
+    const sql = `
+      SELECT 
+        u.*,
+        t.id AS tenant_id_val,
+        t.name AS tenant_name,
+        t.is_active AS tenant_is_active
+      FROM users u
+      LEFT JOIN tenants t ON u.tenant_id = t.id
+      WHERE u.google_id = $1
+      LIMIT 1
+    `;
+    const runner = client ? client.query.bind(client) : query;
+    const res = await runner(sql, [googleId.trim()]);
+    if (!res.rows[0]) return null;
+
+    const row = res.rows[0];
+    const user = this.mapRow(row) as UserWithTenant;
+    user.tenant = row.tenant_id_val
+      ? { id: row.tenant_id_val, name: row.tenant_name, isActive: row.tenant_is_active }
+      : null;
+    return user;
+  }
+
+  /**
+   * Link an existing user account with a verified Google OAuth ID
+   */
+  static async linkGoogleAccount(
+    userId: string,
+    googleId: string,
+    avatarUrl?: string | null,
+    client?: PoolClient
+  ): Promise<void> {
+    const sql = `
+      UPDATE users
+      SET google_id = $1,
+          auth_provider = CASE WHEN auth_provider = 'LOCAL' THEN 'BOTH' ELSE auth_provider END,
+          avatar_url = COALESCE(avatar_url, $2),
+          updated_at = NOW()
+      WHERE id = $3
+    `;
+    const runner = client ? client.query.bind(client) : query;
+    await runner(sql, [googleId.trim(), avatarUrl || null, userId]);
+  }
+
+  /**
    * Create a new user record
    */
   static async create(data: CreateUserInput, client?: PoolClient): Promise<User> {
@@ -136,11 +188,11 @@ export class UserModel {
         id, tenant_id, email, password_hash, first_name, last_name,
         phone, national_id, role, mpesa_number, bank_name,
         bank_account, hourly_rate, fixed_rate, avatar_url,
-        project_scope, permissions, updated_at
+        project_scope, permissions, google_id, auth_provider, updated_at
       ) VALUES (
         COALESCE($1, gen_random_uuid()::text),
         $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
-        $16, $17, NOW()
+        $16, $17, $18, $19, NOW()
       )
       RETURNING *
     `;
@@ -162,6 +214,8 @@ export class UserModel {
       data.avatarUrl || null,
       data.projectScope || (data.role === UserRole.TEAM_MEMBER || data.role === UserRole.CLIENT_PORTAL ? 'ASSIGNED' : 'ALL'),
       data.permissions ? JSON.stringify(data.permissions) : null,
+      data.googleId || null,
+      data.authProvider || 'LOCAL',
     ];
 
     const runner = client ? client.query.bind(client) : query;

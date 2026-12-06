@@ -129,7 +129,8 @@ DO $$ BEGIN
     'MONTHLY',
     'QUARTERLY',
     'BIANNUAL',
-    'ANNUAL'
+    'ANNUAL',
+    'CUSTOM'
   );
 EXCEPTION WHEN duplicate_object THEN null; END $$;
 
@@ -675,11 +676,17 @@ ALTER TABLE tenants ADD COLUMN IF NOT EXISTS display_fields JSONB DEFAULT '{
 DO $$ BEGIN
   ALTER TYPE subscription_status ADD VALUE IF NOT EXISTS 'SUSPENDED';
   ALTER TYPE subscription_status ADD VALUE IF NOT EXISTS 'EXPIRED';
+  ALTER TYPE subscription_status ADD VALUE IF NOT EXISTS 'CANCELED';
 EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 DO $$ BEGIN
   ALTER TYPE payment_method ADD VALUE IF NOT EXISTS 'MANUAL';
   ALTER TYPE payment_method ADD VALUE IF NOT EXISTS 'OTHER';
+  ALTER TYPE payment_method ADD VALUE IF NOT EXISTS 'PAYPAL';
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+  ALTER TYPE maintenance_frequency ADD VALUE IF NOT EXISTS 'CUSTOM';
 EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 -- Additional Columns for Invoices & Maintenance

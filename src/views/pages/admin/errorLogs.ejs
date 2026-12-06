@@ -6,8 +6,8 @@
 <div class="error-logs-page">
   <div class="page-header">
     <div class="page-title-group">
-      <h1 class="page-title">System Error Diagnostics</h1>
-      <p class="page-subtitle">Real-time error logs, unhandled exceptions, and request tracing</p>
+      <h1 class="page-title">System Error Logs</h1>
+      <p class="page-subtitle">Recorded exceptions, HTTP status codes, and stack traces.</p>
     </div>
   </div>
 
@@ -42,10 +42,6 @@
   <!-- Error Logs Table -->
   <div class="card">
     <div class="card-body-table">
-      <div class="table-scroll-hint">
-        <i class="uil uil-arrows-h"></i>
-        <span>Swipe horizontally to view all</span>
-      </div>
       <div class="table-responsive">
         <table class="data-table">
         <thead>
@@ -62,48 +58,48 @@
           <% if (typeof errorLogs !== 'undefined' && errorLogs.length > 0) { %>
             <% errorLogs.forEach(function(item) { %>
               <tr>
-                <td class="text-xs text-muted font-mono whitespace-nowrap">
+                <td data-label="Timestamp" class="text-xs text-muted font-mono whitespace-nowrap">
                   <%= new Date(item.createdAt).toLocaleString('en-KE', { 
                     year: 'numeric', month: 'short', day: 'numeric', 
                     hour: '2-digit', minute: '2-digit', second: '2-digit' 
                   }) %>
                 </td>
-                <td>
+                <td data-label="Severity">
                   <% if (item.level === 'FATAL') { %>
-                    <span class="badge badge-danger font-bold"><i class="uil uil-skull"></i> FATAL</span>
+                    <span class="badge badge-danger font-bold">FATAL</span>
                   <% } else if (item.level === 'ERROR') { %>
-                    <span class="badge badge-danger"><i class="uil uil-exclamation-triangle"></i> ERROR</span>
+                    <span class="badge badge-danger">ERROR</span>
                   <% } else { %>
-                    <span class="badge badge-warning"><i class="uil uil-info-circle"></i> <%= item.level %></span>
+                    <span class="badge badge-warning"><%= item.level %></span>
                   <% } %>
                 </td>
-                <td>
+                <td data-label="HTTP Request">
                   <span class="badge badge-subtle font-mono text-xs"><%= item.method || 'N/A' %></span>
                   <code class="text-xs text-primary font-mono ml-1"><%= item.path || '/' %></code>
                   <span class="badge <%= item.statusCode >= 500 ? 'badge-danger' : 'badge-warning' %> ml-1">
                     <%= item.statusCode %>
                   </span>
                 </td>
-                <td>
+                <td data-label="Message" class="cell-primary">
                   <span class="text-sm font-semibold text-danger block"><%= item.message %></span>
                   <% if (item.metadata && item.metadata.errorReference) { %>
                     <span class="text-2xs text-muted font-mono">Ref: <%= item.metadata.errorReference %></span>
                   <% } %>
                 </td>
-                <td class="text-xs text-muted">
+                <td data-label="Context" class="text-xs text-muted">
                   <span class="block">IP: <code><%= item.ipAddress || 'Internal' %></code></span>
                   <% if (item.userId) { %>
                     <span class="block">User: <code class="text-xs font-mono"><%= item.userId.substring(0, 8) %>...</code></span>
                   <% } %>
                 </td>
-                <td>
+                <td data-label="Stack Trace">
                   <% if (item.stack) { %>
                     <details class="text-xs cursor-pointer">
                       <summary class="text-primary hover:underline">View Trace</summary>
                       <pre class="bg-tertiary p-2 rounded mt-1 font-mono text-2xs overflow-auto max-h-48 whitespace-pre-wrap"><%= item.stack %></pre>
                     </details>
                   <% } else { %>
-                    <span class="text-xs text-muted">No trace captured</span>
+                    <span class="text-xs text-muted">No trace</span>
                   <% } %>
                 </td>
               </tr>
@@ -115,8 +111,8 @@
                   <div class="empty-state-icon">
                     <i class="uil uil-shield-check text-success"></i>
                   </div>
-                  <h3 class="empty-state-title">No System Errors Logged</h3>
-                  <p class="empty-state-description">Your application is running smoothly with zero recorded exceptions.</p>
+                  <h3 class="empty-state-title">No errors logged</h3>
+                  <p class="empty-state-message">No recorded exceptions for the selected filter.</p>
                 </div>
               </td>
             </tr>

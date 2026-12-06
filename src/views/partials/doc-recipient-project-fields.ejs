@@ -1,0 +1,224 @@
+<%
+  // Shared Client (Existing OR Quick/Walk-In) + Optional Project + Automated Doc Number block
+  const hasSavedClients = Array.isArray(clients) && clients.length > 0;
+  const currentClientId = (typeof selectedClientId !== 'undefined' && selectedClientId) ? selectedClientId : '';
+  const currentRecipientName = (typeof initialRecipientName !== 'undefined' && initialRecipientName) ? initialRecipientName : '';
+  const initialMode = (currentClientId || (hasSavedClients && !currentRecipientName)) ? 'existing' : 'new';
+  const currentProjectId = (typeof selectedProjectId !== 'undefined' && selectedProjectId) ? selectedProjectId : '';
+  const isNumberLocked = Boolean(typeof lockDocNumber !== 'undefined' && lockDocNumber);
+%>
+
+<div class="doc-meta-builder">
+  <!-- Top Row: Automated Document Number + Optional Project -->
+  <div class="form-row">
+    <div class="form-group">
+      <label class="form-label" for="<%= docNumberInputId %>">
+        <%= docNumberLabel %>
+        <% if (isNumberLocked) { %>
+          <span class="doc-lock-pill"><i class="uil uil-lock"></i> Automated</span>
+        <% } %>
+      </label>
+      <input
+        type="text"
+        class="form-input<%= isNumberLocked ? ' is-readonly-locked' : '' %>"
+        id="<%= docNumberInputId %>"
+        <% if (!isNumberLocked) { %>name="<%= docNumberFieldName %>"<% } %>
+        value="<%= docNumberValue %>"
+        <%= isNumberLocked ? 'readonly' : 'required' %>
+      >
+      <% if (isNumberLocked) { %>
+        <input type="hidden" name="<%= docNumberFieldName %>" value="<%= docNumberValue %>">
+        <small class="text-xs text-muted">Automated document number is locked; all other contents remain editable.</small>
+      <% } %>
+    </div>
+
+    <div class="form-group">
+      <div class="flex-between gap-2">
+        <label class="form-label" for="projectId">Project (Optional)</label>
+        <% if (typeof isPayPerDocMode === 'undefined' || !isPayPerDocMode) { %>
+          <button type="button" class="btn-link-xs" id="btnToggleQuickProject">+ Quick Project</button>
+        <% } %>
+      </div>
+      <select class="form-select" id="projectId" name="projectId">
+        <option value="">-- Standalone (No Project Required) --</option>
+        <% if (Array.isArray(projects) && projects.length > 0) { %>
+          <% projects.forEach(function(p) { %>
+            <option value="<%= p.id %>" <%= currentProjectId === p.id ? 'selected' : '' %>><%= p.code %> - <%= p.name %></option>
+          <% }); %>
+        <% } %>
+      </select>
+      <div id="quickProjectBox" class="mt-2 hidden">
+        <input type="text" class="form-input" id="quickProjectName" name="quickProjectName" placeholder="Or type a new project name to create &amp; link automatically">
+      </div>
+    </div>
+  </div>
+
+  <!-- Client / Recipient Selector: Existing OR Quick / Walk-In -->
+  <div class="surface-inset doc-client-picker" id="docClientPicker" data-initial-mode="<%= initialMode %>">
+    <div class="doc-client-picker-head">
+      <div>
+        <strong class="text-sm">Client / Recipient *</strong>
+        <p class="text-xs text-muted m-0">Pick a saved client or type details directly without creating a client record first.</p>
+      </div>
+      <div class="doc-mode-toggle" role="tablist" aria-label="Client selection mode">
+        <button type="button" class="doc-mode-btn <%= initialMode === 'existing' ? 'is-active' : '' %>" data-client-mode-btn="existing">
+          <i class="uil uil-users-alt"></i>
+          <span>Saved Client</span>
+        </button>
+        <button type="button" class="doc-mode-btn <%= initialMode === 'new' ? 'is-active' : '' %>" data-client-mode-btn="new">
+          <i class="uil uil-user-plus"></i>
+          <span>Quick / New Client</span>
+        </button>
+      </div>
+    </div>
+
+    <input type="hidden" name="clientMode" id="clientModeInput" value="<%= initialMode %>">
+
+    <!-- Mode A: Select Existing Client -->
+    <div id="clientModeExisting" class="<%= initialMode === 'existing' ? '' : 'hidden' %>">
+      <div class="form-group m-0">
+        <label class="form-label" for="clientId">Select Client *</label>
+        <select class="form-select" id="clientId" name="clientId" <%= initialMode === 'existing' ? 'required' : '' %>>
+          <option value="">-- Choose Saved Client --</option>
+          <% if (hasSavedClients) { %>
+            <% clients.forEach(function(c) { %>
+              <option value="<%= c.id %>" <%= currentClientId === c.id ? 'selected' : '' %>><%= c.name %><%= c.kra_pin ? (' (' + c.kra_pin + ')') : '' %></option>
+            <% }); %>
+          <% } %>
+        </select>
+        <% if (!hasSavedClients) { %>
+          <small class="text-xs text-muted mt-1 block">No saved clients yet — switch to "Quick / New Client" to enter details right here.</small>
+        <% } %>
+      </div>
+    </div>
+
+    <!-- Mode B: Inline / Walk-In Client -->
+    <div id="clientModeNew" class="form-stack <%= initialMode === 'new' ? '' : 'hidden' %>">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="recipientName">Client / Business Name *</label>
+          <input
+            type="text"
+            class="form-input"
+            id="recipientName"
+            name="recipientName"
+            value="<%= currentRecipientName %>"
+            placeholder="e.g. Acme Supplies Ltd or Jane Wanjiku"
+            <%= initialMode === 'new' ? 'required' : '' %>
+          >
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="recipientPhone">Phone Number (Optional)</label>
+          <input
+            type="tel"
+            class="form-input"
+            id="recipientPhone"
+            name="recipientPhone"
+            value="<%= (typeof initialRecipientPhone !== 'undefined' && initialRecipientPhone) ? initialRecipientPhone : '' %>"
+            placeholder="e.g. +254 712 345 678"
+          >
+        </div>
+      </div>
+
+      <div class="form-row-3">
+        <div class="form-group">
+          <label class="form-label" for="recipientEmail">Email (Optional)</label>
+          <input
+            type="email"
+            class="form-input"
+            id="recipientEmail"
+            name="recipientEmail"
+            value="<%= (typeof initialRecipientEmail !== 'undefined' && initialRecipientEmail) ? initialRecipientEmail : '' %>"
+            placeholder="billing@client.co.ke"
+          >
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="recipientAddress">Address / City (Optional)</label>
+          <input
+            type="text"
+            class="form-input"
+            id="recipientAddress"
+            name="recipientAddress"
+            value="<%= (typeof initialRecipientAddress !== 'undefined' && initialRecipientAddress) ? initialRecipientAddress : '' %>"
+            placeholder="e.g. Westlands, Nairobi"
+          >
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="recipientKraPin">KRA PIN (Optional)</label>
+          <input
+            type="text"
+            class="form-input"
+            id="recipientKraPin"
+            name="recipientKraPin"
+            value="<%= (typeof initialRecipientKraPin !== 'undefined' && initialRecipientKraPin) ? initialRecipientKraPin : '' %>"
+            placeholder="e.g. P051234567X"
+          >
+        </div>
+      </div>
+
+      <label class="form-check">
+        <input type="checkbox" name="saveClient" value="true" class="form-check-input">
+        <span class="form-check-label text-xs">Also save this client to my Clients directory for reuse</span>
+      </label>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    function initDocMetaBuilder() {
+      var picker = document.getElementById('docClientPicker');
+      if (!picker) return;
+      var modeInput = document.getElementById('clientModeInput');
+      var existingBox = document.getElementById('clientModeExisting');
+      var newBox = document.getElementById('clientModeNew');
+      var clientSelect = document.getElementById('clientId');
+      var recipientInput = document.getElementById('recipientName');
+      var modeBtns = picker.querySelectorAll('[data-client-mode-btn]');
+
+      function setMode(mode) {
+        if (modeInput) modeInput.value = mode;
+        var isNew = mode === 'new';
+        if (existingBox) existingBox.classList.toggle('hidden', isNew);
+        if (newBox) newBox.classList.toggle('hidden', !isNew);
+        if (clientSelect) {
+          clientSelect.required = !isNew;
+          clientSelect.disabled = isNew;
+          if (window.PlatformUI && typeof window.PlatformUI.syncSelect === 'function') {
+            window.PlatformUI.syncSelect(clientSelect);
+          }
+        }
+        if (recipientInput) recipientInput.required = isNew;
+        modeBtns.forEach(function (b) {
+          b.classList.toggle('is-active', b.getAttribute('data-client-mode-btn') === mode);
+        });
+      }
+
+      setMode(picker.getAttribute('data-initial-mode') || 'existing');
+
+      modeBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setMode(btn.getAttribute('data-client-mode-btn') || 'existing');
+        });
+      });
+
+      var quickProjBtn = document.getElementById('btnToggleQuickProject');
+      var quickProjBox = document.getElementById('quickProjectBox');
+      var quickProjInput = document.getElementById('quickProjectName');
+      if (quickProjBtn && quickProjBox) {
+        quickProjBtn.addEventListener('click', function () {
+          var isHidden = quickProjBox.classList.toggle('hidden');
+          quickProjBtn.textContent = isHidden ? '+ Quick Project' : 'Cancel Quick Project';
+          if (!isHidden && quickProjInput) quickProjInput.focus();
+          if (isHidden && quickProjInput) quickProjInput.value = '';
+        });
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initDocMetaBuilder);
+    } else {
+      initDocMetaBuilder();
+    }
+  })();
+</script>

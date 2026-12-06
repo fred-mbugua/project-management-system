@@ -1,167 +1,205 @@
 <!-- ═══════════════════════════════════════════════════════════════════
-     Quotation Details & Multi-Template Print View
+     Quotation Details & Responsive Multi-Template Preview Workspace
+     Supports Pay-Per-Document M-Pesa Unlock & Locked Number Editing
      ═══════════════════════════════════════════════════════════════════ -->
 
-<div class="quotation-detail-page">
-  <div class="page-header">
-    <div class="page-title-group">
-      <a href="/quotations" class="btn btn-sm btn-secondary mb-2">
-        <i class="uil uil-arrow-left"></i>
-        <span>Back to Quotations</span>
-      </a>
-      <h1 class="page-title">Quotation <%= quotation.quotation_number %></h1>
-      <p class="page-subtitle"><%= quotation.title || 'Official Commercial Estimate' %> &bull; Client: <strong><%= quotation.client_name || 'Valued Client' %></strong></p>
-    </div>
-    <div class="page-actions">
-      <% if (typeof isSubscriptionCancelled !== 'undefined' && isSubscriptionCancelled) { %>
-        <button type="button" class="btn btn-secondary disabled" title="Subscription cancelled. Renew to download PDF." disabled style="opacity: 0.55; cursor: not-allowed;">
-          <i class="uil uil-lock"></i>
-          <span>Download PDF (Locked)</span>
-        </button>
-        <button type="button" class="btn btn-secondary disabled" title="Subscription cancelled. Renew to print." disabled style="opacity: 0.55; cursor: not-allowed;">
-          <i class="uil uil-lock"></i>
-          <span>Print Quotation (Locked)</span>
-        </button>
-        <% if (quotation.status !== 'CONVERTED') { %>
-          <button type="button" class="btn btn-primary disabled" title="Subscription cancelled. Creating transactions is disabled." disabled style="opacity: 0.55; cursor: not-allowed;">
-            <i class="uil uil-lock"></i>
-            <span>Convert to Invoice (Locked)</span>
-          </button>
-        <% } else { %>
-          <a href="/invoices/<%= quotation.converted_invoice_id %>" class="btn btn-primary">
-            <i class="uil uil-receipt"></i>
-            <span>View Converted Invoice</span>
+<%
+  const hasQuoteVat = (quotation.include_vat !== false) && parseFloat(quotation.tax_amount || 0) > 0;
+  const docLocked = Boolean(typeof isDocLocked !== 'undefined' && isDocLocked);
+  const subCancelled = Boolean(typeof isSubscriptionCancelled !== 'undefined' && isSubscriptionCancelled);
+  const effectiveDocPrice = typeof docUnlockPrice !== 'undefined' ? docUnlockPrice : 10;
+  const df = (typeof tenant !== 'undefined' && tenant && tenant.displayFields) ? tenant.displayFields : {};
+%>
+
+<div class="quotation-detail-page doc-detail-page">
+  <!-- Unified Responsive Document Hero -->
+  <section class="card doc-hero mb-5">
+    <div class="doc-hero-top">
+      <div class="doc-hero-identity">
+        <div class="proj-breadcrumb">
+          <a href="/quotations" class="proj-back-link">
+            <i class="uil uil-arrow-left"></i>
+            <span>Quotations</span>
           </a>
-        <% } %>
-      <% } else { %>
-        <a href="/quotations/<%= quotation.id %>/pdf" class="btn btn-secondary" id="btn-download-quote-pdf" target="_blank">
-          <i class="uil uil-file-download-alt"></i>
-          <span>Download PDF</span>
-        </a>
-        <button type="button" class="btn btn-secondary" id="btn-print-quotation" data-action="print">
-          <i class="uil uil-print"></i>
-          <span>Print Quotation</span>
-        </button>
-
-        <!-- Edit Quotation -->
-        <a href="/quotations/<%= quotation.id %>/edit" class="btn btn-secondary" id="btn-edit-quotation">
-          <i class="uil uil-edit"></i>
-          <span>Edit Quotation</span>
-        </a>
-
-        <!-- Delete Quotation -->
-        <form action="/quotations/<%= quotation.id %>/delete" method="POST" style="display: inline-block; margin: 0;" onsubmit="return confirm('Are you sure you want to delete this quotation? Note: If this quotation has progressed to an invoice, the invoice must be deleted first.');">
-          <button type="submit" class="btn btn-outline-danger" id="btn-delete-quotation" title="Delete Quotation">
-            <i class="uil uil-trash-alt"></i>
-            <span>Delete</span>
-          </button>
-        </form>
-
-        <% if (quotation.status !== 'CONVERTED') { %>
-          <form action="/quotations/<%= quotation.id %>/convert" method="POST" class="inline-block">
-            <button type="submit" class="btn btn-primary" id="btn-convert-invoice">
-              <i class="uil uil-file-check-alt"></i>
-              <span>Convert to Invoice</span>
-            </button>
-          </form>
-        <% } else { %>
-          <a href="/invoices/<%= quotation.converted_invoice_id %>" class="btn btn-primary">
-            <i class="uil uil-receipt"></i>
-            <span>View Converted Invoice</span>
-          </a>
-        <% } %>
-      <% } %>
-    </div>
-  </div>
-
-  <% if (typeof isSubscriptionCancelled !== 'undefined' && isSubscriptionCancelled) { %>
-    <div class="alert alert-danger mb-4" style="border-left: 4px solid var(--danger); background: #fef2f2; padding: 14px 18px; border-radius: 8px;">
-      <div class="flex-between">
-        <div class="flex-align-center gap-2">
-          <i class="uil uil-lock text-danger" style="font-size: 1.4rem;"></i>
-          <div>
-            <strong style="color: #991b1b;">Document Access Restricted &bull; Subscription Cancelled</strong>
-            <div style="font-size: 0.85rem; color: #7f1d1d;">
-              Printing, PDF downloads, and converting estimates to invoices are locked until your organization renews its subscription.
-            </div>
-          </div>
+          <span class="proj-crumb-sep" aria-hidden="true">/</span>
+          <span class="proj-code-chip"><%= quotation.quotation_number %></span>
         </div>
-        <a href="/subscription/pay" class="btn btn-sm btn-danger">
-          <i class="uil uil-sync"></i> Renew Subscription
-        </a>
+
+        <div class="doc-hero-title-row">
+          <h1 class="doc-hero-title">Quotation <%= quotation.quotation_number %></h1>
+          <span class="badge <%= quotation.status === 'CONVERTED' ? 'badge-success' : (quotation.status === 'SENT' ? 'badge-info' : (quotation.status === 'REJECTED' ? 'badge-danger' : 'badge-subtle')) %>">
+            <%= (quotation.status || 'SENT').replace(/_/g, ' ') %>
+          </span>
+          <% if (docLocked) { %>
+            <span class="badge badge-warning"><i class="uil uil-lock"></i> Unlock Required (KES <%= effectiveDocPrice %>)</span>
+          <% } else if (quotation.requires_doc_payment && quotation.doc_payment_status === 'PAID') { %>
+            <span class="badge badge-success"><i class="uil uil-check-circle"></i> Unlocked</span>
+          <% } %>
+        </div>
+
+        <div class="doc-hero-meta">
+          <span><i class="uil uil-user"></i> <strong><%= quotation.client_name || 'Valued Client' %></strong></span>
+          <% if (quotation.title) { %>
+            <span class="doc-meta-sep" aria-hidden="true">&bull;</span>
+            <span><%= quotation.title %></span>
+          <% } %>
+          <span class="doc-meta-sep" aria-hidden="true">&bull;</span>
+          <span>Valid until <%= new Date(quotation.valid_until).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) %></span>
+        </div>
+      </div>
+
+      <div class="doc-hero-amount">
+        <span class="doc-hero-amount-label">Estimated Total</span>
+        <strong class="doc-hero-amount-value text-primary"><%= formatKES(parseFloat(quotation.total_amount || 0)) %></strong>
       </div>
     </div>
+
+    <!-- Clean, Zero-Overflow Action Toolbar -->
+    <div class="doc-action-bar">
+      <div class="doc-action-group">
+        <% if (docLocked) { %>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openDocUnlockModal()">
+            <i class="uil uil-mobile-android"></i>
+            <span>Pay KES <%= effectiveDocPrice %> &amp; Download PDF</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openDocUnlockModal()" title="Pay KES <%= effectiveDocPrice %> to unlock printing">
+            <i class="uil uil-lock"></i>
+            <span>Print</span>
+          </button>
+        <% } else if (subCancelled) { %>
+          <button type="button" class="btn btn-secondary btn-sm" title="Renew subscription to download PDF." disabled>
+            <i class="uil uil-lock"></i>
+            <span>Download PDF</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" title="Renew subscription to print." disabled>
+            <i class="uil uil-lock"></i>
+            <span>Print</span>
+          </button>
+        <% } else { %>
+          <a href="/quotations/<%= quotation.id %>/pdf" class="btn btn-primary btn-sm" id="btn-download-quote-pdf" target="_blank" rel="noopener noreferrer">
+            <i class="uil uil-file-download-alt"></i>
+            <span>Download PDF</span>
+          </a>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-print-quotation" data-action="print">
+            <i class="uil uil-print"></i>
+            <span>Print</span>
+          </button>
+          <% if (quotation.status !== 'CONVERTED') { %>
+            <form action="/quotations/<%= quotation.id %>/convert" method="POST" class="inline-form">
+              <button type="submit" class="btn btn-success btn-sm" id="btn-convert-invoice">
+                <i class="uil uil-file-check-alt"></i>
+                <span>Convert to Invoice</span>
+              </button>
+            </form>
+          <% } else if (quotation.converted_invoice_id) { %>
+            <a href="/invoices/<%= quotation.converted_invoice_id %>" class="btn btn-secondary btn-sm">
+              <i class="uil uil-receipt"></i>
+              <span>View Invoice</span>
+            </a>
+          <% } %>
+        <% } %>
+      </div>
+
+      <div class="doc-action-group doc-action-group-end">
+        <a href="/quotations/<%= quotation.id %>/edit" class="btn btn-secondary btn-sm" id="btn-edit-quotation">
+          <i class="uil uil-edit"></i>
+          <span>Edit</span>
+        </a>
+        <form id="deleteQuotationForm" action="/quotations/<%= quotation.id %>/delete" method="POST" class="inline-form">
+          <button
+            type="button"
+            class="btn btn-ghost-danger btn-sm proj-icon-btn"
+            id="btn-delete-quotation"
+            title="Delete Quotation"
+            aria-label="Delete Quotation"
+            onclick="openQuoteDeleteModal()">
+            <i class="uil uil-trash-alt"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <% if (subCancelled) { %>
+    <div class="notice-banner notice-banner-danger mb-5">
+      <i class="uil uil-lock notice-banner-icon"></i>
+      <div class="notice-banner-content">
+        <strong class="notice-banner-title">Subscription Cancelled</strong>
+        <p class="notice-banner-text">
+          Printing, PDF downloads, and converting estimates to invoices are disabled until your subscription is renewed (or switch to Pay-Per-Document mode).
+        </p>
+      </div>
+      <div class="flex gap-2 flex-wrap">
+        <a href="/subscription/pay" class="btn btn-sm btn-danger">
+          <i class="uil uil-sync"></i>
+          <span>Renew Plan</span>
+        </a>
+        <% if (typeof payPerDocEnabled === 'undefined' || payPerDocEnabled) { %>
+          <form action="/subscription/switch-pay-per-doc" method="POST" class="inline-form">
+            <button type="submit" class="btn btn-sm btn-secondary">Switch to KES <%= effectiveDocPrice %>/Doc</button>
+          </form>
+        <% } %>
+      </div>
+    </div>
+  <% } %>
+
+  <% if (docLocked) { %>
+    <%- include('../../partials/doc-unlock-modal', {
+      docKind: 'quotation',
+      docId: quotation.id,
+      docNumber: quotation.quotation_number,
+      docUnlockPrice: effectiveDocPrice,
+      autoOpenUnlock: Boolean(typeof autoOpenUnlock !== 'undefined' && autoOpenUnlock),
+      platformMpesa: typeof platformMpesa !== 'undefined' ? platformMpesa : null,
+    }) %>
   <% } %>
 
   <!-- Document Customization Toolbar -->
   <div class="doc-customizer-bar">
     <div class="doc-customizer-section">
-      <span class="doc-customizer-label">Design Template:</span>
+      <span class="doc-customizer-label">Template:</span>
       <div class="template-selector-group">
-        <button type="button" class="template-btn active" data-template="modern">
-          <i class="uil uil-layer-group"></i>
-          <span>Modern</span>
-        </button>
-        <button type="button" class="template-btn" data-template="corporate">
-          <i class="uil uil-building"></i>
-          <span>Corporate</span>
-        </button>
-        <button type="button" class="template-btn" data-template="classic">
-          <i class="uil uil-file-alt"></i>
-          <span>Classic</span>
-        </button>
-        <button type="button" class="template-btn" data-template="creative">
-          <i class="uil uil-palette"></i>
-          <span>Creative</span>
-        </button>
-        <button type="button" class="template-btn" data-template="executive">
-          <i class="uil uil-award"></i>
-          <span>Executive</span>
-        </button>
-        <button type="button" class="template-btn" data-template="compact">
-          <i class="uil uil-table"></i>
-          <span>Compact</span>
-        </button>
-        <button type="button" class="template-btn" data-template="minimal">
-          <i class="uil uil-minus"></i>
-          <span>Minimal</span>
-        </button>
-        <button type="button" class="template-btn" data-template="bold">
-          <i class="uil uil-brush-alt"></i>
-          <span>Bold Banner</span>
-        </button>
+        <button type="button" class="template-btn active" data-template="modern"><i class="uil uil-layer-group"></i><span>Modern</span></button>
+        <button type="button" class="template-btn" data-template="corporate"><i class="uil uil-building"></i><span>Corporate</span></button>
+        <button type="button" class="template-btn" data-template="classic"><i class="uil uil-file-alt"></i><span>Classic</span></button>
+        <button type="button" class="template-btn" data-template="creative"><i class="uil uil-palette"></i><span>Creative</span></button>
+        <button type="button" class="template-btn" data-template="executive"><i class="uil uil-award"></i><span>Executive</span></button>
+        <button type="button" class="template-btn" data-template="compact"><i class="uil uil-table"></i><span>Compact</span></button>
+        <button type="button" class="template-btn" data-template="minimal"><i class="uil uil-minus"></i><span>Minimal</span></button>
+        <button type="button" class="template-btn" data-template="bold"><i class="uil uil-brush-alt"></i><span>Bold Banner</span></button>
       </div>
     </div>
 
-    <div class="doc-customizer-section">
-      <span class="doc-customizer-label">Brand Color:</span>
-      <div class="color-swatches-group">
-        <button type="button" class="color-swatch active" data-color="#4F46E5" title="Indigo" aria-label="Indigo"></button>
-        <button type="button" class="color-swatch" data-color="#059669" title="Emerald" aria-label="Emerald"></button>
-        <button type="button" class="color-swatch" data-color="#2563EB" title="Sapphire" aria-label="Sapphire"></button>
-        <button type="button" class="color-swatch" data-color="#DC2626" title="Ruby" aria-label="Ruby"></button>
-        <button type="button" class="color-swatch" data-color="#D97706" title="Amber" aria-label="Amber"></button>
-        <button type="button" class="color-swatch" data-color="#475569" title="Slate" aria-label="Slate"></button>
-        <button type="button" class="color-swatch" data-color="#9333EA" title="Purple" aria-label="Purple"></button>
-        <button type="button" class="color-swatch" data-color="#0891B2" title="Teal" aria-label="Teal"></button>
-        <div class="color-picker-wrapper" title="Pick Custom Color">
-          <input type="color" class="color-picker-input" value="#4F46E5" aria-label="Custom brand color">
+    <div class="doc-customizer-row-bottom">
+      <div class="doc-customizer-section">
+        <span class="doc-customizer-label">Color:</span>
+        <div class="color-swatches-group">
+          <button type="button" class="color-swatch" data-color="#e8650a" title="Brand Orange" aria-label="Brand Orange"></button>
+          <button type="button" class="color-swatch active" data-color="#4F46E5" title="Indigo" aria-label="Indigo"></button>
+          <button type="button" class="color-swatch" data-color="#059669" title="Emerald" aria-label="Emerald"></button>
+          <button type="button" class="color-swatch" data-color="#2563EB" title="Sapphire" aria-label="Sapphire"></button>
+          <button type="button" class="color-swatch" data-color="#DC2626" title="Ruby" aria-label="Ruby"></button>
+          <button type="button" class="color-swatch" data-color="#D97706" title="Amber" aria-label="Amber"></button>
+          <button type="button" class="color-swatch" data-color="#475569" title="Slate" aria-label="Slate"></button>
+          <button type="button" class="color-swatch" data-color="#9333EA" title="Purple" aria-label="Purple"></button>
+          <button type="button" class="color-swatch" data-color="#0891B2" title="Teal" aria-label="Teal"></button>
+          <div class="color-picker-wrapper" title="Pick Custom Color">
+            <input type="color" class="color-picker-input" value="#e8650a" aria-label="Custom brand color">
+          </div>
         </div>
       </div>
     </div>
   </div>
 
   <!-- Quotation Sheet -->
-  <% const df = (typeof tenant !== 'undefined' && tenant && tenant.displayFields) ? tenant.displayFields : {}; %>
+  <div class="quotation-sheet document-sheet template-modern"
+       data-default-template="<%= (typeof quotation !== 'undefined' && quotation.template) ? quotation.template : ((typeof tenant !== 'undefined' && tenant && tenant.invoiceTemplate) ? tenant.invoiceTemplate : 'modern') %>"
+       data-default-color="<%= (typeof quotation !== 'undefined' && quotation.custom_color) ? quotation.custom_color : ((typeof quotation !== 'undefined' && quotation.tenant_primary_color) ? quotation.tenant_primary_color : '#e8650a') %>">
 
-  <div class="quotation-sheet document-sheet template-modern" 
-       data-default-template="<%= (typeof tenant !== 'undefined' && tenant && tenant.invoiceTemplate) ? tenant.invoiceTemplate : 'modern' %>"
-       data-default-color="<%= (typeof quotation !== 'undefined' && quotation.custom_color) ? quotation.custom_color : ((typeof quotation !== 'undefined' && quotation.tenant_primary_color) ? quotation.tenant_primary_color : '#4F46E5') %>">
-    
     <!-- Header Row -->
     <div class="invoice-header-row quotation-header-row">
       <div class="invoice-brand-block quotation-brand-block">
-        <% const effectiveQLogo = quotation.tenant_logo_url || (typeof tenant !== 'undefined' && tenant && tenant.logoUrl) ? (quotation.tenant_logo_url || tenant.logoUrl) : '/icons/icon-96x96.png'; %>
+        <% const effectiveQLogo = quotation.tenant_logo_url || ((typeof tenant !== 'undefined' && tenant && tenant.logoUrl) ? tenant.logoUrl : '/icons/icon-96x96.png'); %>
         <div class="doc-logo-wrapper">
           <img src="<%= effectiveQLogo %>" alt="<%= quotation.tenant_name || ((typeof tenant !== 'undefined' && tenant) ? tenant.name : appName) %> Logo" class="doc-brand-logo">
         </div>
@@ -176,14 +214,13 @@
           <% if (df.showTenantPhone !== false && (quotation.tenant_phone || (typeof tenant !== 'undefined' && tenant && tenant.phone))) { %>
             <p>Phone: <%= quotation.tenant_phone || tenant.phone %></p>
           <% } %>
-          <% if (df.showTenantKraPin !== false) { %>
-            <p><strong>KRA PIN:</strong> <%= quotation.tenant_kra_pin || 'P000000000X' %></p>
+          <% if (df.showTenantKraPin !== false && (quotation.tenant_kra_pin || (typeof tenant !== 'undefined' && tenant && tenant.kraPin))) { %>
+            <p><strong>KRA PIN:</strong> <%= quotation.tenant_kra_pin || tenant.kraPin %></p>
           <% } %>
         </div>
       </div>
       <div class="invoice-meta-block quotation-meta-block">
         <span class="badge <%= quotation.status === 'CONVERTED' ? 'badge-success' : (quotation.status === 'SENT' ? 'badge-info' : (quotation.status === 'REJECTED' ? 'badge-danger' : 'badge-subtle')) %>">
-          <span class="badge-dot"></span>
           <%= quotation.status %>
         </span>
         <h3><%= quotation.quotation_number %></h3>
@@ -214,18 +251,14 @@
 
     <!-- Items Table -->
     <div class="table-responsive invoice-table-wrapper quotation-table-wrapper mb-6">
-      <div class="table-scroll-hint">
-        <i class="uil uil-arrows-h"></i>
-        <span>Swipe horizontally to view all</span>
-      </div>
       <table class="invoice-table quotation-table">
         <thead>
           <tr>
             <th>#</th>
-            <th>Item & Service Description</th>
+            <th>Item &amp; Service Description</th>
             <th class="text-right">Qty</th>
             <th class="text-right">Unit Price</th>
-            <% if (df.showTaxBreakdown !== false) { %>
+            <% if (df.showTaxBreakdown !== false && hasQuoteVat) { %>
               <th class="text-right">Tax Rate</th>
             <% } %>
             <th class="text-right">Total (KES)</th>
@@ -236,24 +269,22 @@
             <% items.forEach(function(item, idx) { %>
               <tr>
                 <td><%= idx + 1 %></td>
-                <td>
-                  <strong><%= item.description %></strong>
-                </td>
+                <td><strong><%= item.description %></strong></td>
                 <td class="text-right"><%= item.quantity %></td>
                 <td class="text-right"><%= formatKES(parseFloat(item.unit_price)) %></td>
-                <% if (df.showTaxBreakdown !== false) { %>
+                <% if (df.showTaxBreakdown !== false && hasQuoteVat) { %>
                   <td class="text-right"><span class="badge badge-subtle">16% VAT</span></td>
                 <% } %>
-                <td class="text-right font-bold"><%= formatKES(parseFloat(item.line_total || (item.quantity * item.unit_price * (df.showTaxBreakdown !== false ? 1.16 : 1)))) %></td>
+                <td class="text-right font-bold"><%= formatKES(parseFloat(item.line_total || (item.quantity * item.unit_price * (hasQuoteVat ? 1.16 : 1)))) %></td>
               </tr>
             <% }); %>
           <% } else { %>
             <tr>
               <td>1</td>
-              <td><strong>General Professional Services & Deliverables</strong></td>
+              <td><strong>General Professional Services &amp; Deliverables</strong></td>
               <td class="text-right">1</td>
               <td class="text-right"><%= formatKES(parseFloat(quotation.subtotal)) %></td>
-              <% if (df.showTaxBreakdown !== false) { %>
+              <% if (df.showTaxBreakdown !== false && hasQuoteVat) { %>
                 <td class="text-right"><span class="badge badge-subtle">16% VAT</span></td>
               <% } %>
               <td class="text-right font-bold"><%= formatKES(parseFloat(quotation.total_amount)) %></td>
@@ -271,9 +302,9 @@
           <span><%= formatKES(parseFloat(quotation.subtotal)) %></span>
         </div>
         <% if (df.showTaxBreakdown !== false) { %>
-          <div class="invoice-total-line">
-            <span>VAT (16% Standard Rate):</span>
-            <span><%= formatKES(parseFloat(quotation.tax_amount)) %></span>
+          <div class="invoice-total-line<%= hasQuoteVat ? '' : ' text-muted' %>">
+            <span><%= hasQuoteVat ? 'VAT (16% Standard Rate):' : 'VAT (0% Exempt):' %></span>
+            <span><%= formatKES(parseFloat(quotation.tax_amount || 0)) %></span>
           </div>
         <% } %>
         <% if (df.showDiscount !== false && parseFloat(quotation.discount_amount) > 0) { %>
@@ -289,14 +320,14 @@
       </div>
     </div>
 
-    <!-- Settlement Details (Bank & M-Pesa) -->
+    <!-- Settlement Details -->
     <% const hasBank = df.showBankDetails !== false && (quotation.tenant_bank_details || (typeof tenant !== 'undefined' && tenant && tenant.bankDetails)); %>
     <% const hasMpesa = df.showMpesaDetails !== false && (quotation.tenant_daraja_shortcode || (typeof tenant !== 'undefined' && tenant && tenant.darajaShortcode)); %>
     <% if (hasBank || hasMpesa) { %>
       <div class="invoice-settlement-card mb-6">
         <h4 class="invoice-settlement-title">
           <i class="uil uil-credit-card text-primary"></i>
-          <span>Settlement & Payment Details</span>
+          <span>Settlement &amp; Payment Details</span>
         </h4>
         <div class="invoice-settlement-grid">
           <% if (hasBank) { %>
@@ -326,46 +357,46 @@
           <p class="mb-1"><strong>Scope Notes:</strong> <%= quotation.notes %></p>
         <% } %>
         <% if (hasTerms) { %>
-          <p><strong>Quotation Terms & Validity:</strong> <%= quotation.terms %></p>
+          <p><strong>Quotation Terms &amp; Validity:</strong> <%= quotation.terms %></p>
         <% } %>
       </div>
     <% } %>
   </div>
 
-  <!-- Complete Quotation History & Audit Trail -->
+  <!-- Quotation Activity -->
   <div class="card mt-6">
     <div class="card-header">
-      <h3 class="card-title">
-        <i class="uil uil-history text-primary"></i>
-        <span>Quotation Lifecycle & History</span>
-      </h3>
-      <p class="text-xs text-muted">Complete timeline from initial drafting to invoice conversion</p>
+      <h2 class="card-title">Quotation Activity</h2>
     </div>
     <div class="card-body">
       <div class="timeline-feed">
         <div class="timeline-entry">
-          <div class="timeline-dot bg-primary"></div>
+          <div class="timeline-marker">
+            <i class="uil uil-file-plus-alt"></i>
+          </div>
           <div class="timeline-content">
             <div class="timeline-heading">Quotation Created</div>
             <div class="timeline-meta">
-              <%= new Date(quotation.created_at || quotation.issue_date).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %> &bull; Status: <span class="badge badge-sm badge-info"><%= quotation.status %></span>
+              <%= new Date(quotation.created_at || quotation.issue_date).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %> &bull; <span class="badge badge-info"><%= quotation.status.replace(/_/g, ' ') %></span>
             </div>
             <div class="text-xs text-muted mt-1">
-              Commercial estimate <%= quotation.quotation_number %> issued to <%= quotation.client_name %> with total estimated value of <%= formatKES(parseFloat(quotation.total_amount)) %>.
+              <%= quotation.quotation_number %> created for <%= quotation.client_name %> (<%= formatKES(parseFloat(quotation.total_amount)) %>).
             </div>
           </div>
         </div>
 
         <% if (quotation.status === 'CONVERTED' && quotation.converted_invoice_id) { %>
           <div class="timeline-entry">
-            <div class="timeline-dot bg-success"></div>
+            <div class="timeline-marker timeline-marker-success">
+              <i class="uil uil-check-circle"></i>
+            </div>
             <div class="timeline-content">
-              <div class="timeline-heading">Converted to Tax Invoice</div>
+              <div class="timeline-heading">Converted to Invoice</div>
               <div class="timeline-meta">
-                <%= new Date(quotation.updated_at).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %> &bull; Status: <span class="badge badge-sm badge-success">CONVERTED</span>
+                <%= new Date(quotation.updated_at).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %> &bull; <span class="badge badge-success">Converted</span>
               </div>
               <div class="text-xs text-muted mt-1">
-                Transformed into active invoice. <a href="/invoices/<%= quotation.converted_invoice_id %>" class="text-primary font-semibold">View invoice details &rarr;</a>
+                <a href="/invoices/<%= quotation.converted_invoice_id %>" class="text-primary font-semibold">Open converted invoice &rarr;</a>
               </div>
             </div>
           </div>
@@ -374,3 +405,43 @@
     </div>
   </div>
 </div>
+
+<!-- Delete Quotation Confirmation Modal -->
+<div id="modalDeleteQuotation" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="deleteQuoteModalTitle">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h3 class="modal-title" id="deleteQuoteModalTitle">Delete Quotation</h3>
+      <button type="button" class="modal-close" onclick="closeQuoteDeleteModal()" aria-label="Close modal">
+        <i class="uil uil-times"></i>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="m-0 text-sm text-secondary">
+        Delete quotation <strong><%= quotation.quotation_number %></strong>? If already converted to an invoice, delete the invoice first.
+      </p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeQuoteDeleteModal()">Cancel</button>
+      <button type="button" class="btn btn-danger" onclick="document.getElementById('deleteQuotationForm').submit()">Delete Quotation</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  function openQuoteDeleteModal() {
+    var modal = document.getElementById('modalDeleteQuotation');
+    if (modal) { modal.classList.add('active'); document.body.style.overflow = 'hidden'; }
+  }
+  function closeQuoteDeleteModal() {
+    var modal = document.getElementById('modalDeleteQuotation');
+    if (modal) { modal.classList.remove('active'); if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = ''; }
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    window.addEventListener('click', function (e) {
+      if (e.target === document.getElementById('modalDeleteQuotation')) closeQuoteDeleteModal();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeQuoteDeleteModal();
+    });
+  });
+</script>

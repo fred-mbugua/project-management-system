@@ -17,6 +17,9 @@ router.get('/new', requireModuleAccess('quotations', 'manage'), quotationControl
 router.post('/new', requireModuleAccess('quotations', 'manage'), quotationController.create);
 router.get('/:id', requireModuleAccess('quotations', 'view'), quotationController.show);
 router.get('/:id/pdf', requireModuleAccess('quotations', 'view'), quotationController.downloadPdf);
+router.post('/:id/unlock/mpesa-stk', requireModuleAccess('quotations', 'view'), quotationController.initiateDocUnlockStk);
+router.get('/:id/unlock/status', requireModuleAccess('quotations', 'view'), quotationController.checkDocUnlockStatus);
+router.post('/:id/unlock/confirm', requireModuleAccess('quotations', 'view'), quotationController.confirmDocUnlock);
 router.get('/:id/edit', requireModuleAccess('quotations', 'manage'), quotationController.showEdit);
 router.post('/:id/edit', requireModuleAccess('quotations', 'manage'), quotationController.update);
 router.post('/:id/delete', requireModuleAccess('quotations', 'manage'), quotationController.deleteQuotation);

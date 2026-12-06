@@ -9,31 +9,15 @@
         <i class="uil uil-arrow-left"></i>
         <span>Back to Project</span>
       </a>
-      <h1 class="page-title">Edit Project: <%= project.name %></h1>
-      <p class="page-subtitle">Update project metadata, client association, budget, timeline, and delivery status.</p>
-    </div>
-    <div class="page-actions">
-      <a href="/projects/<%= project.id %>" class="btn btn-secondary">
-        <i class="uil uil-times"></i>
-        <span>Cancel</span>
-      </a>
+      <h1 class="page-title">Edit <%= project.name %></h1>
+      <p class="page-subtitle">Update client, budget, schedule, and status.</p>
     </div>
   </div>
 
   <div class="card max-w-form">
     <div class="card-header">
-      <div class="card-title-group">
-        <div class="card-title-icon">
-          <i class="uil uil-edit-alt"></i>
-        </div>
-        <div>
-          <h3 class="card-title">Project Details</h3>
-          <p class="card-subtitle">Modify project scope, schedule, budget, and operational status</p>
-        </div>
-      </div>
-      <div>
-        <span class="badge badge-subtle"><%= project.code %></span>
-      </div>
+      <h2 class="card-title">Project Details</h2>
+      <span class="badge badge-subtle"><%= project.code %></span>
     </div>
     <div class="card-body">
       <form action="/projects/<%= project.id %>/edit" method="POST" class="form-stack" id="edit-project-form">

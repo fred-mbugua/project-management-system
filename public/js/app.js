@@ -194,30 +194,9 @@
   // Form Submission Guard (prevent double-submit)
   // ──────────────────────────────────────────────
 
+  // Form submission loading states are handled globally by ui-components.js (LoadingForms)
   const FormGuard = {
-    init: function () {
-      var forms = document.querySelectorAll('form');
-      forms.forEach(function (form) {
-        form.addEventListener('submit', function () {
-          var submitBtn = form.querySelector('[type="submit"]');
-          if (!submitBtn) return;
-
-          var btnText = submitBtn.querySelector('.btn-text');
-          var btnLoader = submitBtn.querySelector('.btn-loader');
-
-          if (btnText) btnText.style.display = 'none';
-          if (btnLoader) btnLoader.style.display = 'inline-flex';
-          submitBtn.disabled = true;
-
-          // Re-enable after 8 seconds (safety net)
-          setTimeout(function () {
-            if (btnText) btnText.style.display = '';
-            if (btnLoader) btnLoader.style.display = 'none';
-            submitBtn.disabled = false;
-          }, 8000);
-        });
-      });
-    },
+    init: function () {},
   };
 
   // ──────────────────────────────────────────────
@@ -271,9 +250,15 @@
         }
         if (grandTotalEl) grandTotalEl.textContent = CalculationManager.formatKES(grandTotal);
         if (vatBadgeEl) {
-          vatBadgeEl.innerHTML = applyVat
-            ? '<span class="badge badge-success" style="font-weight: 700; font-size: 0.8rem; padding: 4px 10px;"><i class="uil uil-check-circle mr-1"></i> VAT Included (16%)</span>'
-            : '<span class="badge badge-subtle" style="font-weight: 700; font-size: 0.8rem; padding: 4px 10px; background: #e2e8f0; color: #475569;"><i class="uil uil-ban mr-1"></i> No VAT (0% Exempt)</span>';
+          var badge = document.createElement('span');
+          badge.className = applyVat ? 'badge badge-success' : 'badge badge-subtle';
+          var icon = document.createElement('i');
+          icon.className = applyVat ? 'uil uil-check-circle' : 'uil uil-ban';
+          var txt = document.createElement('span');
+          txt.textContent = applyVat ? 'VAT Included (16%)' : 'No VAT (0% Exempt)';
+          badge.appendChild(icon);
+          badge.appendChild(txt);
+          vatBadgeEl.replaceChildren(badge);
         }
       }
 
@@ -292,43 +277,70 @@
         addBtn.addEventListener('click', function () {
           var newRow = document.createElement('div');
           newRow.className = 'line-item-row';
-          newRow.innerHTML = [
-            '<div class="line-item-grid">',
-            '  <div class="form-group">',
-            '    <label class="form-label">Item / Description *</label>',
-            '    <input type="text" class="form-input" name="itemDescriptions" required placeholder="Service or equipment description">',
-            '  </div>',
-            '  <div class="form-group">',
-            '    <label class="form-label">Quantity *</label>',
-            '    <input type="number" step="1" min="1" class="form-input" name="itemQuantities" value="1" required>',
-            '  </div>',
-            '  <div class="form-group">',
-            '    <label class="form-label">Unit Price (KES) *</label>',
-            '    <input type="number" step="0.01" min="0" class="form-input" name="itemUnitPrices" required placeholder="0.00">',
-            '  </div>',
-            '  <div class="line-item-remove-wrapper">',
-            '    <button type="button" class="btn btn-sm btn-ghost btn-remove-item" aria-label="Remove item" title="Remove item">',
-            '      <i class="uil uil-trash-alt"></i>',
-            '    </button>',
-            '  </div>',
 
-            '</div>'
-          ].join('\n');
-          container.appendChild(newRow);
+          var grid = document.createElement('div');
+          grid.className = 'line-item-grid';
 
-          var removeBtn = newRow.querySelector('.btn-remove-item');
-          if (removeBtn) {
-            removeBtn.addEventListener('click', function () {
-              newRow.remove();
-              updateInvoiceTotals();
+          function buildField(labelText, inputAttrs) {
+            var group = document.createElement('div');
+            group.className = 'form-group';
+            var label = document.createElement('label');
+            label.className = 'form-label';
+            label.textContent = labelText;
+            var input = document.createElement('input');
+            input.className = 'form-input';
+            Object.keys(inputAttrs).forEach(function (k) {
+              input.setAttribute(k, inputAttrs[k]);
             });
+            group.appendChild(label);
+            group.appendChild(input);
+            return group;
           }
+
+          grid.appendChild(buildField('Item / Description *', {
+            type: 'text',
+            name: 'itemDescriptions',
+            required: '',
+            placeholder: 'Service or equipment description',
+          }));
+          grid.appendChild(buildField('Quantity *', {
+            type: 'number',
+            step: '1',
+            min: '1',
+            name: 'itemQuantities',
+            value: '1',
+            required: '',
+          }));
+          grid.appendChild(buildField('Unit Price (KES) *', {
+            type: 'number',
+            step: '0.01',
+            min: '0',
+            name: 'itemUnitPrices',
+            required: '',
+            placeholder: '0.00',
+          }));
+
+          var removeWrap = document.createElement('div');
+          removeWrap.className = 'line-item-remove-wrapper';
+          var removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.className = 'btn btn-sm btn-ghost btn-remove-item';
+          removeBtn.setAttribute('aria-label', 'Remove item');
+          removeBtn.setAttribute('title', 'Remove item');
+          var trashIcon = document.createElement('i');
+          trashIcon.className = 'uil uil-trash-alt';
+          removeBtn.appendChild(trashIcon);
+          removeWrap.appendChild(removeBtn);
+          grid.appendChild(removeWrap);
+
+          newRow.appendChild(grid);
+          container.appendChild(newRow);
 
           updateInvoiceTotals();
         });
       }
 
-      // Handle existing remove buttons
+      // Handle existing and dynamic remove buttons
       container.addEventListener('click', function (e) {
         var removeBtn = e.target.closest('.btn-remove-item');
         if (removeBtn) {
@@ -337,8 +349,8 @@
           if (allRows.length > 1) {
             row.remove();
             updateInvoiceTotals();
-          } else {
-            alert('At least one line item is required.');
+          } else if (window.PlatformUI) {
+            window.PlatformUI.toast('At least one line item is required.', 'warning');
           }
         }
       });
@@ -489,7 +501,9 @@
       document.querySelectorAll('[data-action="mpesa-pay"]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var amount = btn.getAttribute('data-amount') || '';
-          alert('M-Pesa STK Push initiated for KES ' + amount);
+          if (window.PlatformUI) {
+            window.PlatformUI.toast('M-Pesa STK Push initiated for KES ' + amount, 'info');
+          }
         });
       });
 
@@ -547,14 +561,18 @@
 
         // Validation: Must be image
         if (!file.type.match(/^image\//)) {
-          alert('Please select a valid image file (PNG, JPG, SVG, or WebP).');
+          if (window.PlatformUI) {
+            window.PlatformUI.toast('Please select a valid image file (PNG, JPG, SVG, or WebP).', 'error');
+          }
           fileInput.value = '';
           return;
         }
 
         // Validation: Max 5MB
         if (file.size > 5 * 1024 * 1024) {
-          alert('The selected image is larger than 5MB. Please choose an image under 5MB.');
+          if (window.PlatformUI) {
+            window.PlatformUI.toast('Selected image exceeds 5 MB. Choose a smaller file.', 'error');
+          }
           fileInput.value = '';
           return;
         }
@@ -723,8 +741,6 @@
             }
             if (statusDot) {
               statusDot.className = 'status-indicator-dot';
-              statusDot.style.background = '#EF4444';
-              statusDot.style.boxShadow = '0 0 0 3px rgba(239, 68, 68, 0.25)';
             }
             if (statusTitle) {
               statusTitle.textContent = 'Marked for Removal';
@@ -751,181 +767,9 @@
     }
   };
 
-  // ──────────────────────────────────────────────
-  // DateFilterManager (Flatpickr Integration & Quick Presets)
-  // ──────────────────────────────────────────────
-
+  // Date pickers & presets are initialized by Flowbite Datepicker in ui-components.js
   const DateFilterManager = {
-    init: function () {
-      if (typeof flatpickr === 'undefined') return;
-
-      // 1. Compute dynamic exemplary dates for placeholders
-      const now = new Date();
-      const currentYear = now.getFullYear();
-      const currentMonth = now.toLocaleString('en-US', { month: 'short' });
-      const currentDay = now.getDate();
-      const lastDayOfMonth = new Date(currentYear, now.getMonth() + 1, 0).getDate();
-      const nextMonthName = new Date(currentYear, now.getMonth() + 1, 1).toLocaleString('en-US', { month: 'short' });
-
-      const defaultTodayPlaceholder = `e.g. ${currentMonth} ${currentDay}, ${currentYear}`;
-      const defaultStartPlaceholder = `e.g. ${currentMonth} 1, ${currentYear}`;
-      const defaultEndPlaceholder = `e.g. ${currentMonth} ${lastDayOfMonth}, ${currentYear}`;
-      const defaultDuePlaceholder = `e.g. ${nextMonthName} 15, ${currentYear}`;
-
-      // Initialize Flatpickr on date inputs
-      const dateInputs = document.querySelectorAll(
-        'input[type="date"], input.flatpickr-date, .date-filter-item input'
-      );
-
-      dateInputs.forEach(function (input) {
-        if (input._flatpickr) return;
-
-        const nameOrId = (input.name || input.id || '').toLowerCase();
-        let placeholder = input.getAttribute('placeholder');
-
-        if (!placeholder || placeholder.includes('YYYY-MM-DD') || placeholder.startsWith('e.g. 202')) {
-          if (nameOrId.includes('start') || nameOrId.includes('from')) {
-            placeholder = defaultStartPlaceholder;
-          } else if (nameOrId.includes('end') || nameOrId.includes('to')) {
-            placeholder = defaultEndPlaceholder;
-          } else if (nameOrId.includes('due') || nameOrId.includes('valid')) {
-            placeholder = defaultDuePlaceholder;
-          } else {
-            placeholder = defaultTodayPlaceholder;
-          }
-        }
-
-        input.type = 'text'; // Prevent browser native picker clash
-        input.setAttribute('placeholder', placeholder);
-
-        const fp = flatpickr(input, {
-          dateFormat: 'Y-m-d',
-          altInput: true,
-          altFormat: 'M j, Y',
-          allowInput: true,
-          disableMobile: false,
-        });
-
-        // Ensure the generated altInput displays the placeholder date
-        if (fp && fp.altInput) {
-          fp.altInput.placeholder = placeholder;
-          fp.altInput.setAttribute('aria-label', placeholder);
-        }
-      });
-
-      // 2. Inject Quick Date Presets into .date-filter-group
-      const filterGroups = document.querySelectorAll('.date-filter-group');
-      filterGroups.forEach(function (group) {
-        if (group.querySelector('.date-filter-presets')) return;
-
-        const startInput = group.querySelector('input[name="startDate"]');
-        const endInput = group.querySelector('input[name="endDate"]');
-        if (!startInput || !endInput) return;
-
-        const presetsContainer = document.createElement('div');
-        presetsContainer.className = 'date-filter-presets';
-
-        const presets = [
-          { label: 'Today', key: 'today' },
-          { label: '7D', key: '7d' },
-          { label: '30D', key: '30d' },
-          { label: 'This Month', key: 'month' },
-          { label: 'Quarter', key: 'quarter' },
-          { label: 'This Year', key: 'year' },
-          { label: 'All', key: 'all' },
-        ];
-
-        presets.forEach(function (p) {
-          const pill = document.createElement('button');
-          pill.type = 'button';
-          pill.className = 'preset-pill';
-          pill.textContent = p.label;
-          pill.setAttribute('data-preset', p.key);
-
-          pill.addEventListener('click', function (e) {
-            e.preventDefault();
-            DateFilterManager.applyPreset(p.key, startInput, endInput, group);
-          });
-
-          presetsContainer.appendChild(pill);
-        });
-
-        group.appendChild(presetsContainer);
-      });
-    },
-
-    formatDate: function (date) {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
-      return y + '-' + m + '-' + d;
-    },
-
-    applyPreset: function (preset, startInput, endInput, group) {
-      const today = new Date();
-      let start = null;
-      let end = null;
-
-      if (preset === 'today') {
-        start = new Date(today);
-        end = new Date(today);
-      } else if (preset === '7d') {
-        start = new Date(today);
-        start.setDate(today.getDate() - 7);
-        end = new Date(today);
-      } else if (preset === '30d') {
-        start = new Date(today);
-        start.setDate(today.getDate() - 30);
-        end = new Date(today);
-      } else if (preset === 'month') {
-        start = new Date(today.getFullYear(), today.getMonth(), 1);
-        end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-      } else if (preset === 'quarter') {
-        const quarterMonth = Math.floor(today.getMonth() / 3) * 3;
-        start = new Date(today.getFullYear(), quarterMonth, 1);
-        end = new Date(today.getFullYear(), quarterMonth + 3, 0);
-      } else if (preset === 'year') {
-        start = new Date(today.getFullYear(), 0, 1);
-        end = new Date(today.getFullYear(), 11, 31);
-      } else if (preset === 'all') {
-        start = null;
-        end = null;
-      }
-
-      if (start && end) {
-        const startStr = this.formatDate(start);
-        const endStr = this.formatDate(end);
-
-        if (startInput._flatpickr) {
-          startInput._flatpickr.setDate(startStr, true);
-        } else {
-          startInput.value = startStr;
-        }
-
-        if (endInput._flatpickr) {
-          endInput._flatpickr.setDate(endStr, true);
-        } else {
-          endInput.value = endStr;
-        }
-      } else {
-        if (startInput._flatpickr) startInput._flatpickr.clear();
-        else startInput.value = '';
-
-        if (endInput._flatpickr) endInput._flatpickr.clear();
-        else endInput.value = '';
-      }
-
-      // Update active state on pills
-      group.querySelectorAll('.preset-pill').forEach(function (pill) {
-        pill.classList.toggle('active', pill.getAttribute('data-preset') === preset && preset !== 'all');
-      });
-
-      // Automatically submit form if inside filter-form
-      const form = group.closest('form');
-      if (form) {
-        form.submit();
-      }
-    },
+    init: function () {},
   };
 
   // ──────────────────────────────────────────────

@@ -5,18 +5,14 @@
 <div class="calendar-page">
   <div class="page-header">
     <div class="page-title-group">
-      <h1 class="page-title">Operations & Deliveries Timeline</h1>
-      <p class="page-subtitle">Unified chronological schedule of project milestones, task deadlines, invoices, and SLAs.</p>
+      <h1 class="page-title">Schedule &amp; Deadlines</h1>
+      <p class="page-subtitle">Project milestones, task deadlines, invoices, and maintenance renewals.</p>
     </div>
   </div>
 
   <div class="card">
-    <div class="card-header card-header-flex">
-      <div>
-        <h3 class="card-title">Upcoming Milestones & Deadlines</h3>
-        <p class="text-xs text-muted">Chronological order of actionable deliverables</p>
-      </div>
-      <span class="badge badge-subtle"><%= events ? events.length : 0 %> Scheduled Items</span>
+    <div class="card-header">
+      <h2 class="card-title">Upcoming Schedule</h2>
     </div>
     <div class="card-body">
       <% if (events && events.length > 0) { %>

@@ -5,8 +5,8 @@
 <div class="team-page">
   <div class="page-header">
     <div class="page-title-group">
-      <h1 class="page-title">Team & Workforce</h1>
-      <p class="page-subtitle">Manage project team members, assign RBAC access roles, and track hourly rates.</p>
+      <h1 class="page-title">Team</h1>
+      <p class="page-subtitle">Manage members, role permissions, project scope, and hourly rates.</p>
     </div>
     <div class="page-actions">
       <a href="/team/new" class="btn btn-primary" id="btn-add-member">
@@ -62,28 +62,7 @@
   </div>
 
   <div class="card mb-6">
-    <div class="card-header">
-      <div class="card-title-group">
-        <div class="card-title-icon">
-          <i class="uil uil-users-alt"></i>
-        </div>
-        <div>
-          <div class="flex-align-center gap-2">
-            <h2 class="card-title">Active Team Members</h2>
-            <span class="badge badge-subtle"><%= members ? members.length : 0 %> Members</span>
-          </div>
-          <p class="card-subtitle">All registered staff, specialists, engineers, and project leads</p>
-        </div>
-      </div>
-      <div class="flex-align-center gap-2">
-        <button class="btn btn-sm btn-primary" id="btn-open-invite-modal">
-          <i class="uil uil-user-plus"></i>
-          <span>Invite Member</span>
-        </button>
-      </div>
-    </div>
     <div class="card-body-table">
-      <div class="table-scroll-hint">Swipe horizontally to view all columns &rarr;</div>
       <% if (members && members.length > 0) { %>
         <div class="table-responsive">
           <table class="table">
@@ -97,13 +76,13 @@
                 <th>Hourly Rate</th>
                 <th>M-Pesa</th>
                 <th>Status</th>
-                <th class="text-right" style="min-width: 130px;">Actions</th>
+                <th class="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               <% members.forEach(function(m) { %>
                 <tr>
-                  <td>
+                  <td data-label="Member" class="cell-primary">
                     <div class="flex-align-center gap-3">
                       <div class="avatar-circle">
                         <%= m.first_name.charAt(0) + m.last_name.charAt(0) %>
@@ -116,8 +95,8 @@
                       </div>
                     </div>
                   </td>
-                  <td><%= m.email %></td>
-                  <td>
+                  <td data-label="Email"><%= m.email %></td>
+                  <td data-label="Role">
                     <% if (m.role === 'SUPER_ADMIN' || m.role === 'TENANT_OWNER') { %>
                       <span class="badge badge-primary"><%= m.role.replace(/_/g, ' ') %></span>
                     <% } else if (m.role === 'PROJECT_MANAGER') { %>
@@ -128,40 +107,36 @@
                       <span class="badge badge-subtle"><%= m.role.replace(/_/g, ' ') %></span>
                     <% } %>
                   </td>
-                  <td>
+                  <td data-label="Project Scope">
                     <% if (m.project_scope === 'ASSIGNED') { %>
-                      <span class="badge badge-warning" title="Strictly restricted to assigned projects and associated items">
-                        <i class="uil uil-lock-alt"></i> Assigned
-                      </span>
+                      <span class="badge badge-warning" title="Restricted to assigned projects">Assigned Only</span>
                     <% } else { %>
-                      <span class="badge badge-subtle" title="Can view all organization projects">
-                        <i class="uil uil-globe"></i> All Projects
-                      </span>
+                      <span class="badge badge-subtle" title="Can view all organization projects">All Projects</span>
                     <% } %>
                   </td>
-                  <td><%= m.phone || '—' %></td>
-                  <td><%= m.hourly_rate ? formatKES(parseFloat(m.hourly_rate)) + '/hr' : '—' %></td>
-                  <td><%= m.mpesa_number || '—' %></td>
-                  <td>
+                  <td data-label="Phone"><%= m.phone || '—' %></td>
+                  <td data-label="Hourly Rate"><%= m.hourly_rate ? formatKES(parseFloat(m.hourly_rate)) + '/hr' : '—' %></td>
+                  <td data-label="M-Pesa"><%= m.mpesa_number || '—' %></td>
+                  <td data-label="Status">
                     <% if (m.is_active) { %>
-                      <span class="badge badge-success"><span class="badge-dot"></span>Active</span>
+                      <span class="badge badge-success">Active</span>
                     <% } else { %>
                       <span class="badge badge-danger">Inactive</span>
                     <% } %>
                   </td>
-                  <td class="text-right">
+                  <td data-label="Actions" class="text-right">
                     <div class="table-actions-group flex-align-center justify-end gap-1">
-                      <a href="/team/<%= m.id %>/edit" class="btn btn-xs btn-outline-primary" title="Configure permissions & details">
+                      <a href="/team/<%= m.id %>/edit" class="btn btn-xs btn-outline-primary" title="Configure permissions &amp; details">
                         <i class="uil uil-edit"></i>
                         <span>Edit</span>
                       </a>
-                      <form action="/team/<%= m.id %>/toggle-status" method="POST" style="display: inline-block; margin: 0;">
+                      <form action="/team/<%= m.id %>/toggle-status" method="POST" class="inline-form">
                         <% if (m.is_active) { %>
-                          <button type="submit" class="btn btn-xs btn-outline-danger" title="Deactivate account" onclick="return confirm('Deactivate <%= m.first_name %> <%= m.last_name %>? They will no longer be able to log in.')">
+                          <button type="submit" class="btn btn-xs btn-outline-danger" title="Deactivate account" onclick="return confirm('Deactivate this team member? They will no longer be able to sign in.')">
                             <i class="uil uil-user-times"></i>
                           </button>
                         <% } else { %>
-                          <button type="submit" class="btn btn-xs btn-outline-success" title="Activate account" onclick="return confirm('Re-activate <%= m.first_name %> <%= m.last_name %>?')">
+                          <button type="submit" class="btn btn-xs btn-outline-success" title="Activate account" onclick="return confirm('Re-activate this team member?')">
                             <i class="uil uil-user-check"></i>
                           </button>
                         <% } %>
@@ -183,7 +158,7 @@
             <i class="uil uil-users-alt"></i>
           </div>
           <h4 class="empty-state-title">No team members found</h4>
-          <p class="empty-state-text">Click "Add Member" above to onboard employees or contractors.</p>
+          <p class="empty-state-message">Add a team member to assign roles and project access.</p>
         </div>
       <% } %>
     </div>
@@ -191,21 +166,16 @@
 
   <% if (payouts && payouts.length > 0) { %>
     <div class="card">
-      <div class="card-header card-header-flex">
-        <div>
-          <h3 class="card-title">Disbursement & Wage History</h3>
-          <p class="text-xs text-muted">Recent mobile money wages and reimbursements</p>
-        </div>
-        <span class="badge badge-subtle"><%= payouts.length %> Payouts</span>
+      <div class="card-header">
+        <h2 class="card-title">Wage &amp; Payout History</h2>
       </div>
       <div class="card-body-table">
-        <div class="table-scroll-hint">Swipe horizontally to view all columns &rarr;</div>
         <div class="table-responsive">
           <table class="table">
             <thead>
               <tr>
                 <th>Member</th>
-                <th>Disbursement Type</th>
+                <th>Type</th>
                 <th>M-Pesa Number</th>
                 <th>Date</th>
                 <th>Amount</th>
@@ -215,12 +185,12 @@
             <tbody>
               <% payouts.forEach(function(p) { %>
                 <tr>
-                  <td><strong><%= p.first_name %> <%= p.last_name %></strong></td>
-                  <td><span class="badge badge-subtle"><%= p.payout_type %></span></td>
-                  <td><%= p.mpesa_number || p.mpesa_recipient_number || '—' %></td>
-                  <td><%= new Date(p.payout_date).toLocaleDateString() %></td>
-                  <td class="font-bold"><%= formatKES(parseFloat(p.amount)) %></td>
-                  <td><span class="badge badge-success"><%= p.status %></span></td>
+                  <td data-label="Member" class="cell-primary"><strong><%= p.first_name %> <%= p.last_name %></strong></td>
+                  <td data-label="Type"><span class="badge badge-subtle"><%= p.payout_type %></span></td>
+                  <td data-label="M-Pesa Number"><%= p.mpesa_number || p.mpesa_recipient_number || '—' %></td>
+                  <td data-label="Date"><%= new Date(p.payout_date).toLocaleDateString() %></td>
+                  <td data-label="Amount" class="font-bold"><%= formatKES(parseFloat(p.amount)) %></td>
+                  <td data-label="Status"><span class="badge badge-success"><%= p.status %></span></td>
                 </tr>
               <% }); %>
             </tbody>

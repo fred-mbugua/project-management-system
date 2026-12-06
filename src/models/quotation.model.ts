@@ -21,7 +21,7 @@ export interface CreateQuotationItemInput {
 export interface CreateQuotationInput {
   id?: string;
   tenantId: string;
-  clientId: string;
+  clientId?: string | null;
   projectId?: string | null;
   quotationNumber: string;
   title?: string | null;
@@ -34,6 +34,16 @@ export interface CreateQuotationInput {
   totalAmount?: number;
   notes?: string | null;
   terms?: string | null;
+  includeVat?: boolean;
+  recipientName?: string | null;
+  recipientEmail?: string | null;
+  recipientPhone?: string | null;
+  recipientAddress?: string | null;
+  recipientCity?: string | null;
+  recipientKraPin?: string | null;
+  requiresDocPayment?: boolean;
+  docPaymentStatus?: 'NOT_REQUIRED' | 'PENDING' | 'PAID';
+  docPaymentAmount?: number | null;
   items?: CreateQuotationItemInput[];
 }
 
@@ -56,6 +66,18 @@ export class QuotationModel {
       notes: row.notes,
       terms: row.terms,
       convertedInvoiceId: row.converted_invoice_id,
+      recipientName: row.recipient_name || null,
+      recipientEmail: row.recipient_email || null,
+      recipientPhone: row.recipient_phone || null,
+      recipientAddress: row.recipient_address || null,
+      recipientCity: row.recipient_city || null,
+      recipientKraPin: row.recipient_kra_pin || null,
+      includeVat: row.include_vat !== false,
+      requiresDocPayment: Boolean(row.requires_doc_payment),
+      docPaymentStatus: row.doc_payment_status || 'NOT_REQUIRED',
+      docPaymentAmount: row.doc_payment_amount != null ? parseFloat(row.doc_payment_amount) : null,
+      docPaymentRef: row.doc_payment_ref || null,
+      docPaidAt: row.doc_paid_at ? new Date(row.doc_paid_at) : null,
       createdAt: new Date(row.created_at),
       updatedAt: new Date(row.updated_at),
     };
@@ -96,17 +118,21 @@ export class QuotationModel {
       INSERT INTO quotations (
         id, tenant_id, client_id, project_id, quotation_number,
         title, status, issue_date, valid_until, subtotal,
-        tax_amount, discount_amount, total_amount, notes, terms, updated_at
+        tax_amount, discount_amount, total_amount, notes, terms,
+        include_vat, recipient_name, recipient_email, recipient_phone,
+        recipient_address, recipient_city, recipient_kra_pin,
+        requires_doc_payment, doc_payment_status, doc_payment_amount, updated_at
       ) VALUES (
         COALESCE($1, gen_random_uuid()::text),
-        $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW()
+        $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
+        $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, NOW()
       )
       RETURNING *
     `;
     const values = [
       data.id || null,
       data.tenantId,
-      data.clientId,
+      data.clientId || null,
       data.projectId || null,
       data.quotationNumber,
       data.title || null,
@@ -119,6 +145,16 @@ export class QuotationModel {
       data.totalAmount || 0,
       data.notes || null,
       data.terms || null,
+      data.includeVat !== false,
+      data.recipientName || null,
+      data.recipientEmail || null,
+      data.recipientPhone || null,
+      data.recipientAddress || null,
+      data.recipientCity || null,
+      data.recipientKraPin || null,
+      Boolean(data.requiresDocPayment),
+      data.docPaymentStatus || (data.requiresDocPayment ? 'PENDING' : 'NOT_REQUIRED'),
+      data.docPaymentAmount ?? null,
     ];
     const runner = client ? client.query.bind(client) : query;
     const res = await runner(sql, values);

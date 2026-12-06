@@ -129,8 +129,8 @@
       }
 
       var targetStr = toYyyyMmDd(lastValid);
-      if (nextDueInput._flatpickr) {
-        nextDueInput._flatpickr.setDate(targetStr, false);
+      if (window.PlatformUI) {
+        window.PlatformUI.setDate(nextDueInput, targetStr, true);
       } else {
         nextDueInput.value = targetStr;
       }

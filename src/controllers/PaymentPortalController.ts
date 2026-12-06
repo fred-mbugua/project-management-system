@@ -10,6 +10,7 @@ import { query } from '../config/database';
 import { pdfService } from '../services/pdf.service';
 import { emailService } from '../services/email.service';
 import { formatKES } from '../utils/taxCalculator';
+import { formatMpesaAccountReference, formatMpesaTransactionDesc } from '../utils/mpesa';
 import logger from '../utils/logger';
 
 const portalLogger = logger.child('PaymentPortalController');
@@ -25,17 +26,22 @@ export class PaymentPortalController {
         t.name as tenant_name, t.email as tenant_email, t.phone as tenant_phone,
         t.address as tenant_address, t.city as tenant_city, t.kra_pin as tenant_kra_pin,
         t.logo_url as tenant_logo_url, t.primary_color as tenant_primary_color,
-        t.bank_details as tenant_bank_details,
+        t.secondary_color as tenant_secondary_color, t.accent_color as tenant_accent_color,
+        t.bank_details as tenant_bank_details, t.display_fields as tenant_display_fields,
         t.daraja_consumer_key, t.daraja_consumer_secret, t.daraja_passkey,
         t.daraja_shortcode, t.daraja_shortcode_type, t.daraja_environment,
         t.card_gateway_provider, t.card_public_key, t.card_secret_key, t.card_enabled,
         t.receipt_fields, t.invoice_template as tenant_invoice_template,
-        c.name as client_name, c.email as client_email, c.phone as client_phone,
-        c.address as client_address, c.city as client_city, c.kra_pin as client_kra_pin,
+        COALESCE(c.name, i.recipient_name, 'Client') as client_name,
+        COALESCE(c.email, i.recipient_email) as client_email,
+        COALESCE(c.phone, i.recipient_phone) as client_phone,
+        COALESCE(c.address, i.recipient_address) as client_address,
+        COALESCE(c.city, i.recipient_city) as client_city,
+        COALESCE(c.kra_pin, i.recipient_kra_pin, i.client_kra_pin) as client_kra_pin,
         p.name as project_name, p.code as project_code
       FROM invoices i
       JOIN tenants t ON i.tenant_id = t.id
-      JOIN clients c ON i.client_id = c.id
+      LEFT JOIN clients c ON i.client_id = c.id
       LEFT JOIN projects p ON i.project_id = p.id
       WHERE i.public_token = $1 OR i.id = $1
       LIMIT 1
@@ -52,12 +58,12 @@ export class PaymentPortalController {
       const token = String(req.params.token);
       const invoice = await this.getInvoiceByToken(token);
 
-      if (!invoice) {
+      if (!invoice || (invoice.requires_doc_payment && invoice.doc_payment_status !== 'PAID')) {
         res.status(404).render('pages/errors/error', {
           layout: 'layouts/auth',
-          title: 'Invoice Not Found',
+          title: 'Invoice Unavailable',
           errorCode: 404,
-          errorMessage: 'The payment link you followed is invalid or has expired.',
+          errorMessage: 'This invoice payment link is not yet published or has expired.',
           appName: 'Payment Portal',
         });
         return;
@@ -158,6 +164,9 @@ export class PaymentPortalController {
 
           const callbackUrl = `${process.env.APP_URL || 'http://localhost:3000'}/api/payments/mpesa/callback`;
 
+          const accountReference = formatMpesaAccountReference(invoice.invoice_number);
+          const transactionDesc = formatMpesaTransactionDesc(invoice.invoice_number);
+
           const stkRes = await axios.post(
             stkUrl,
             {
@@ -170,8 +179,8 @@ export class PaymentPortalController {
               PartyB: shortcode,
               PhoneNumber: phoneNumber,
               CallBackURL: callbackUrl,
-              AccountReference: invoice.invoice_number.substring(0, 12),
-              TransactionDesc: `Invoice ${invoice.invoice_number}`,
+              AccountReference: accountReference,
+              TransactionDesc: transactionDesc,
             },
             {
               headers: { Authorization: `Bearer ${accessToken}` },
@@ -421,6 +430,109 @@ export class PaymentPortalController {
     } catch (err: any) {
       portalLogger.error('Confirm payment error', { error: err?.message });
       res.status(500).json({ success: false, message: 'Could not record payment.' });
+    }
+  };
+
+  /**
+   * Download full Invoice PDF directly from the public payment portal
+   */
+  downloadInvoice = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const token = String(req.params.token || '').trim();
+      if (!token || token.length > 128) {
+        res.status(404).send('Invoice not found');
+        return;
+      }
+
+      const invoice = await this.getInvoiceByToken(token);
+      if (!invoice || (invoice.requires_doc_payment && invoice.doc_payment_status !== 'PAID')) {
+        res.status(404).send('Invoice not found');
+        return;
+      }
+
+      const itemsRes = await query(
+        `SELECT * FROM invoice_items WHERE invoice_id = $1 ORDER BY sort_order ASC, id ASC`,
+        [invoice.id]
+      );
+
+      let displayFields: any = {};
+      if (invoice.tenant_display_fields) {
+        try {
+          displayFields = typeof invoice.tenant_display_fields === 'string'
+            ? JSON.parse(invoice.tenant_display_fields)
+            : invoice.tenant_display_fields;
+        } catch {}
+      }
+
+      const selectedTemplate = invoice.template || invoice.tenant_invoice_template || 'modern';
+      const customColor = invoice.custom_color || invoice.tenant_primary_color || '#e8650a';
+
+      const pdfBuffer = await pdfService.generateDocumentPdfBuffer({
+        type: 'invoice',
+        documentNumber: invoice.invoice_number,
+        title: invoice.title,
+        status: invoice.status,
+        issueDate: invoice.issue_date,
+        dueDateOrValidUntil: invoice.due_date,
+        dueDateLabel: 'Due Date',
+        notes: invoice.notes,
+        terms: invoice.terms,
+        template: selectedTemplate,
+        customColor,
+        displayFields,
+        includeVat: invoice.include_vat !== false && parseFloat(String(invoice.tax_amount || 0)) > 0,
+        subtotal: invoice.subtotal,
+        taxAmount: invoice.tax_amount,
+        discountAmount: invoice.discount_amount,
+        totalAmount: invoice.total_amount,
+        amountPaid: invoice.amount_paid,
+        balanceDue: invoice.balance_due,
+        etimsHash: invoice.etims_verification_hash,
+        tenant: {
+          name: invoice.tenant_name || 'Organization',
+          email: invoice.tenant_email,
+          phone: invoice.tenant_phone,
+          address: invoice.tenant_address,
+          city: invoice.tenant_city,
+          kraPin: invoice.tenant_kra_pin,
+          logoUrl: invoice.tenant_logo_url,
+          primaryColor: invoice.tenant_primary_color,
+          secondaryColor: invoice.tenant_secondary_color,
+          accentColor: invoice.tenant_accent_color,
+          bankDetails: invoice.tenant_bank_details,
+          darajaShortcode: invoice.daraja_shortcode,
+          darajaShortcodeType: invoice.daraja_shortcode_type,
+        },
+        client: {
+          name: invoice.client_name || 'Client',
+          email: invoice.client_email,
+          phone: invoice.client_phone,
+          address: invoice.client_address,
+          city: invoice.client_city,
+          kraPin: invoice.client_kra_pin,
+        },
+        project: invoice.project_name ? { name: invoice.project_name, code: invoice.project_code } : null,
+        items: itemsRes.rows.map((it: any) => ({
+          description: it.description,
+          quantity: it.quantity,
+          unitPrice: it.unit_price,
+          lineTax: it.line_tax,
+          lineTotal: it.line_total,
+        })),
+      });
+
+      const safeInvoiceNum = String(invoice.invoice_number || 'invoice').replace(/[^A-Za-z0-9._-]/g, '');
+      const filename = `Invoice-${safeInvoiceNum || 'document'}.pdf`;
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('Content-Length', pdfBuffer.length);
+      res.end(pdfBuffer);
+    } catch (error) {
+      portalLogger.error('Failed to download public invoice PDF', { error: String(error) });
+      next(error);
     }
   };
 

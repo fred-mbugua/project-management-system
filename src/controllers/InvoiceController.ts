@@ -9,6 +9,17 @@ import { InvoiceModel, InvoiceStatus, TaxType, AuditAction } from '../models';
 import { calculateInvoiceTotals, generateEtimsHash, generateEtimsQrPayload, formatKES } from '../utils/taxCalculator';
 import { extractPaginationParams, calculatePagination } from '../utils/pagination';
 import { isAssignedProjectsOnly } from '../middleware/rbac';
+import PlatformPaymentSettingsModel from '../models/platformSettings.model';
+import {
+  isDocumentLocked,
+  shouldRequireDocPayment,
+  generateNextDocNumber,
+  resolveDocumentRecipient,
+  resolveOptionalProject,
+  initiateDocumentUnlockStk,
+  checkDocumentUnlockStatus,
+  markDocumentUnlocked,
+} from '../services/docUnlock.service';
 import pdfService from '../services/pdf.service';
 import storageService from '../services/storage.service';
 import ActionLogService from '../services/actionLog.service';
@@ -51,7 +62,7 @@ export class InvoiceController {
       if (params.search) {
         conditions.push(`(
           i.invoice_number ILIKE $${paramIdx} OR 
-          c.name ILIKE $${paramIdx} OR 
+          COALESCE(c.name, i.recipient_name) ILIKE $${paramIdx} OR 
           i.title ILIKE $${paramIdx} OR
           p.name ILIKE $${paramIdx} OR
           i.notes ILIKE $${paramIdx}
@@ -92,7 +103,7 @@ export class InvoiceController {
       const dataSql = `
         SELECT 
           i.*,
-          c.name as client_name,
+          COALESCE(c.name, i.recipient_name, 'Walk-in Client') as client_name,
           p.name as project_name,
           p.code as project_code
         FROM invoices i
@@ -145,10 +156,8 @@ export class InvoiceController {
         projectsQuery,
       ]);
 
-      // Generate invoice number preview
-      const countRes = await query(`SELECT COUNT(*)::int as count FROM invoices WHERE tenant_id = $1`, [tenantId]);
-      const nextNum = (countRes.rows[0]?.count || 0) + 1;
-      const invoiceNumber = `INV-${new Date().getFullYear()}-${String(nextNum).padStart(4, '0')}`;
+      // Generate collision-safe automated invoice number
+      const invoiceNumber = await generateNextDocNumber(tenantId as string, 'INVOICE', req.tenant?.invoicePrefix);
 
       res.render('pages/invoices/new', {
         title: 'Create Invoice',
@@ -156,6 +165,7 @@ export class InvoiceController {
         projects: projectsRes.rows,
         invoiceNumber,
         tenantVatRegistered: req.tenant?.vatRegistered !== false,
+        preselectedProjectId: typeof req.query.projectId === 'string' ? req.query.projectId : '',
       });
     } catch (error) {
       next(error);
@@ -177,9 +187,6 @@ export class InvoiceController {
       }
 
       const {
-        clientId,
-        projectId,
-        invoiceNumber,
         title,
         dueDate,
         notes,
@@ -190,11 +197,28 @@ export class InvoiceController {
         includeVat,
       } = req.body;
 
-      if (!clientId || !invoiceNumber || !dueDate) {
-        req.flash('error', 'Client, Invoice Number, and Due Date are required.');
+      // Resolve existing client OR inline/walk-in recipient (optionally saving to Clients)
+      const resolvedRecipient = await resolveDocumentRecipient(tenantId, req.body);
+      if (!resolvedRecipient.valid) {
+        req.flash('error', resolvedRecipient.error || 'Please select a client or enter recipient details.');
         res.redirect('/invoices/new');
         return;
       }
+
+      if (!dueDate) {
+        req.flash('error', 'Due Date is required.');
+        res.redirect('/invoices/new');
+        return;
+      }
+
+      const requiresDocPayment = shouldRequireDocPayment(req);
+      // Enforce automated unique invoice number (always server-generated in Pay-Per-Doc mode or if omitted)
+      const submittedInvNum = typeof req.body.invoiceNumber === 'string' ? req.body.invoiceNumber.trim() : '';
+      const invoiceNumber = (requiresDocPayment || !submittedInvNum)
+        ? await generateNextDocNumber(tenantId, 'INVOICE', req.tenant?.invoicePrefix)
+        : submittedInvNum;
+
+      const projectId = await resolveOptionalProject(tenantId, req.body, resolvedRecipient.clientId);
 
       if (projectId && req.user && isAssignedProjectsOnly(req.user)) {
         const pCheck = await query(
@@ -244,9 +268,7 @@ export class InvoiceController {
       const taxAmount = applyVat ? totals.totalTax : 0;
       const grandTotal = applyVat ? totals.grandTotal : totals.subtotal;
 
-      // Get client and tenant PIN for eTIMS
-      const clientRes = await query(`SELECT kra_pin FROM clients WHERE id = $1`, [clientId]);
-      const clientKraPin = clientRes.rows[0]?.kra_pin || 'P000000000X';
+      const clientKraPin = resolvedRecipient.recipientKraPin || 'P000000000X';
       const tenantKraPin = req.tenant?.kraPin || 'P000000000X';
       const issueDate = new Date();
 
@@ -262,9 +284,12 @@ export class InvoiceController {
       const etimsHash = generateEtimsHash(etimsPayloadInput);
       const etimsQr = generateEtimsQrPayload(etimsPayloadInput);
 
+      const platformSettings = requiresDocPayment ? await PlatformPaymentSettingsModel.getSettings() : null;
+      const docPaymentAmount = requiresDocPayment && platformSettings ? platformSettings.payPerInvoicePrice : null;
+
       const invoice = await InvoiceModel.create({
         tenantId,
-        clientId,
+        clientId: resolvedRecipient.clientId,
         projectId: projectId || null,
         invoiceNumber,
         title: title || 'Professional Services',
@@ -284,6 +309,15 @@ export class InvoiceController {
         includeVat: applyVat,
         etimsVerificationHash: etimsHash,
         etimsQrPayload: etimsQr,
+        recipientName: resolvedRecipient.recipientName,
+        recipientEmail: resolvedRecipient.recipientEmail,
+        recipientPhone: resolvedRecipient.recipientPhone,
+        recipientAddress: resolvedRecipient.recipientAddress,
+        recipientCity: resolvedRecipient.recipientCity,
+        recipientKraPin: resolvedRecipient.recipientKraPin,
+        requiresDocPayment,
+        docPaymentStatus: requiresDocPayment ? 'PENDING' : 'NOT_REQUIRED',
+        docPaymentAmount,
         items: rawItems.map((item, idx) => ({
           description: item.description,
           quantity: item.quantity,
@@ -301,14 +335,22 @@ export class InvoiceController {
         action: AuditAction.CREATE,
         entityType: 'INVOICE',
         entityId: invoice.id,
-        description: `Created invoice ${invoice.invoiceNumber} for KES ${totals.grandTotal.toLocaleString()}`,
+        description: `Created invoice ${invoice.invoiceNumber} for KES ${grandTotal.toLocaleString()}`,
         metadata: {
           invoiceNumber: invoice.invoiceNumber,
-          clientId,
+          clientId: resolvedRecipient.clientId,
+          recipientName: resolvedRecipient.recipientName,
           projectId: projectId || null,
-          totalAmount: totals.grandTotal,
+          totalAmount: grandTotal,
+          requiresDocPayment,
         },
       });
+
+      if (requiresDocPayment && docPaymentAmount) {
+        req.flash('info', `Invoice ${invoice.invoiceNumber} drafted! Pay KES ${docPaymentAmount} via M-Pesa to unlock PDF download, printing, and client sharing.`);
+        res.redirect(`/invoices/${invoice.id}?unlock=1`);
+        return;
+      }
 
       req.flash('success', `Invoice ${invoice.invoiceNumber} created successfully.`);
       res.redirect(`/invoices/${invoice.id}`);
@@ -326,7 +368,12 @@ export class InvoiceController {
 
       let sql = `
         SELECT i.*, 
-               c.name as client_name, c.email as client_email, c.phone as client_phone, c.address as client_address, c.city as client_city, c.kra_pin as client_kra_pin,
+               COALESCE(c.name, i.recipient_name, 'Valued Client') as client_name,
+               COALESCE(c.email, i.recipient_email) as client_email,
+               COALESCE(c.phone, i.recipient_phone) as client_phone,
+               COALESCE(c.address, i.recipient_address) as client_address,
+               COALESCE(c.city, i.recipient_city) as client_city,
+               COALESCE(c.kra_pin, i.recipient_kra_pin, i.client_kra_pin) as client_kra_pin,
                p.name as project_name, p.code as project_code,
                t.name as tenant_name, t.email as tenant_email, t.phone as tenant_phone, t.address as tenant_address, t.city as tenant_city, t.kra_pin as tenant_kra_pin, t.logo_url as tenant_logo_url, t.primary_color as tenant_primary_color
         FROM invoices i
@@ -375,11 +422,24 @@ export class InvoiceController {
         }
       }
 
+      const platformSettings = await PlatformPaymentSettingsModel.getSettings();
+      const docLocked = isDocumentLocked(invoice, req);
+      const docUnlockPrice = Math.max(1, Math.round(platformSettings.payPerInvoicePrice || 10));
+
       res.render('pages/invoices/show', {
         title: `Invoice ${invoice.invoice_number}`,
         invoice,
         items: itemsRes.rows,
         payments: paymentsRes.rows,
+        isDocLocked: docLocked,
+        docUnlockPrice,
+        autoOpenUnlock: req.query.unlock === '1' && docLocked,
+        platformMpesa: {
+          environment: platformSettings.mpesaEnvironment,
+          shortcode: platformSettings.mpesaShortcode,
+          shortcodeType: platformSettings.mpesaShortcodeType,
+          manualPesaEnabled: platformSettings.manualPesaEnabled,
+        },
         formatKES,
       });
     } catch (error) {
@@ -402,7 +462,12 @@ export class InvoiceController {
 
       let sql = `
         SELECT i.*, 
-               c.name as client_name, c.email as client_email, c.phone as client_phone, c.address as client_address, c.city as client_city, c.kra_pin as client_kra_pin,
+               COALESCE(c.name, i.recipient_name, 'Valued Client') as client_name,
+               COALESCE(c.email, i.recipient_email) as client_email,
+               COALESCE(c.phone, i.recipient_phone) as client_phone,
+               COALESCE(c.address, i.recipient_address) as client_address,
+               COALESCE(c.city, i.recipient_city) as client_city,
+               COALESCE(c.kra_pin, i.recipient_kra_pin, i.client_kra_pin) as client_kra_pin,
                p.name as project_name, p.code as project_code,
                t.name as tenant_name, t.email as tenant_email, t.phone as tenant_phone, t.address as tenant_address, t.city as tenant_city, t.kra_pin as tenant_kra_pin, t.logo_url as tenant_logo_url, t.primary_color as tenant_primary_color, t.secondary_color as tenant_secondary_color, t.accent_color as tenant_accent_color, t.bank_details as tenant_bank_details, t.invoice_template as tenant_invoice_template, t.display_fields as tenant_display_fields, t.daraja_shortcode as tenant_daraja_shortcode, t.daraja_shortcode_type as tenant_daraja_shortcode_type
         FROM invoices i
@@ -427,6 +492,13 @@ export class InvoiceController {
       if (!invoice) {
         req.flash('error', 'Invoice not found.');
         res.redirect('/invoices');
+        return;
+      }
+
+      if (isDocumentLocked(invoice, req)) {
+        const settings = await PlatformPaymentSettingsModel.getSettings();
+        req.flash('warning', `Please pay KES ${settings.payPerInvoicePrice} via M-Pesa to unlock PDF download for Invoice ${invoice.invoice_number}.`);
+        res.redirect(`/invoices/${invoiceId}?unlock=1`);
         return;
       }
 
@@ -974,8 +1046,17 @@ export class InvoiceController {
         return;
       }
 
-      const { clientId, projectId, title, dueDate, terms, notes, includeVat } = req.body;
+      const { title, dueDate, terms, notes, includeVat } = req.body;
       const applyVat = includeVat === 'true' || includeVat === true || includeVat === 'on';
+      const resolvedRecipient = await resolveDocumentRecipient(invoice.tenant_id, req.body);
+      const effectiveClientId = resolvedRecipient.valid ? resolvedRecipient.clientId : invoice.client_id;
+      const effectiveRecipientName = resolvedRecipient.valid ? resolvedRecipient.recipientName : invoice.recipient_name;
+      const effectiveRecipientEmail = resolvedRecipient.valid ? resolvedRecipient.recipientEmail : invoice.recipient_email;
+      const effectiveRecipientPhone = resolvedRecipient.valid ? resolvedRecipient.recipientPhone : invoice.recipient_phone;
+      const effectiveRecipientAddress = resolvedRecipient.valid ? resolvedRecipient.recipientAddress : invoice.recipient_address;
+      const effectiveRecipientCity = resolvedRecipient.valid ? resolvedRecipient.recipientCity : invoice.recipient_city;
+      const effectiveRecipientKraPin = resolvedRecipient.valid ? resolvedRecipient.recipientKraPin : invoice.recipient_kra_pin;
+      const effectiveProjectId = await resolveOptionalProject(invoice.tenant_id, req.body, effectiveClientId);
 
       // Parse items
       const descriptions = Array.isArray(req.body.itemDescriptions)
@@ -1013,16 +1094,19 @@ export class InvoiceController {
       const balanceDue = Math.max(0, grandTotal - amountPaid);
       const status = balanceDue <= 0 && amountPaid > 0 ? 'PAID' : (amountPaid > 0 ? 'PARTIALLY_PAID' : (invoice.status === 'PAID' ? 'PAID' : 'UNPAID'));
 
-      // Update invoice record
+      // Update invoice record (automated invoice_number is strictly immutable)
       await query(`
         UPDATE invoices
         SET client_id = $1, project_id = $2, title = $3, due_date = $4,
             subtotal = $5, tax_amount = $6, total_amount = $7, balance_due = $8,
-            status = $9, include_vat = $10, terms = $11, notes = $12, updated_at = NOW()
-        WHERE id = $13
+            status = $9, include_vat = $10, terms = $11, notes = $12,
+            recipient_name = $13, recipient_email = $14, recipient_phone = $15,
+            recipient_address = $16, recipient_city = $17, recipient_kra_pin = $18,
+            client_kra_pin = COALESCE($18, client_kra_pin), updated_at = NOW()
+        WHERE id = $19
       `, [
-        clientId || invoice.client_id,
-        projectId || null,
+        effectiveClientId,
+        effectiveProjectId,
         title || invoice.title,
         dueDate ? new Date(dueDate) : invoice.due_date,
         totals.subtotal,
@@ -1033,6 +1117,12 @@ export class InvoiceController {
         applyVat,
         terms !== undefined ? terms : invoice.terms,
         notes !== undefined ? notes : invoice.notes,
+        effectiveRecipientName,
+        effectiveRecipientEmail,
+        effectiveRecipientPhone,
+        effectiveRecipientAddress,
+        effectiveRecipientCity,
+        effectiveRecipientKraPin,
         invoiceId,
       ]);
 
@@ -1139,6 +1229,128 @@ export class InvoiceController {
     } catch (error) {
       invoiceLogger.error('Failed to delete invoice', { error: String(error) });
       next(error);
+    }
+  };
+
+  /**
+   * Initiate Pay-Per-Document M-Pesa STK Push to unlock this invoice
+   */
+  initiateDocUnlockStk = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const invoiceId = String(req.params.id);
+      const tenantId = req.tenantId;
+      if (!tenantId) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+
+      const invRes = await query(
+        `SELECT id, invoice_number, tenant_id FROM invoices WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
+        [invoiceId, tenantId]
+      );
+      const invoice = invRes.rows[0];
+      if (!invoice) {
+        res.status(404).json({ success: false, message: 'Invoice not found' });
+        return;
+      }
+
+      const result = await initiateDocumentUnlockStk({
+        tenantId,
+        userId: req.user?.id,
+        docType: 'INVOICE',
+        docId: invoice.id,
+        docNumber: invoice.invoice_number,
+        phoneNumber: String(req.body?.phoneNumber || ''),
+      });
+
+      res.status(result.success ? 200 : 400).json(result);
+    } catch (error) {
+      invoiceLogger.error('Failed to initiate invoice unlock STK push', { error: String(error) });
+      res.status(500).json({ success: false, message: 'Could not start M-Pesa payment. Please try again.' });
+    }
+  };
+
+  /**
+   * Poll Pay-Per-Document unlock payment status
+   */
+  checkDocUnlockStatus = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const invoiceId = String(req.params.id);
+      const tenantId = req.tenantId;
+      if (!tenantId) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+      const status = await checkDocumentUnlockStatus({
+        tenantId,
+        docType: 'INVOICE',
+        docId: invoiceId,
+      });
+      res.json({ success: true, ...status });
+    } catch (error) {
+      invoiceLogger.error('Failed to check invoice unlock status', { error: String(error) });
+      res.status(500).json({ success: false, isPaid: false });
+    }
+  };
+
+  /**
+   * Confirm manual M-Pesa receipt code (or sandbox simulation) to unlock invoice
+   */
+  confirmDocUnlock = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const invoiceId = String(req.params.id);
+      const tenantId = req.tenantId;
+      if (!tenantId) {
+        res.status(401).json({ success: false, message: 'Authentication required' });
+        return;
+      }
+
+      const settings = await PlatformPaymentSettingsModel.getSettings();
+      const isSandbox = settings.mpesaEnvironment !== 'production';
+      const rawCode = String(req.body?.mpesaCode || '').trim().toUpperCase();
+
+      if (!isSandbox) {
+        if (!settings.manualPesaEnabled) {
+          res.status(403).json({ success: false, message: 'Manual M-Pesa code confirmation is disabled. Please complete the STK Push prompt on your phone.' });
+          return;
+        }
+        if (!/^[A-Z0-9]{8,20}$/.test(rawCode)) {
+          res.status(400).json({ success: false, message: 'Please enter a valid M-Pesa confirmation code (e.g. QGH47DX89K).' });
+          return;
+        }
+      }
+
+      const refCode = rawCode || `SANDBOX_${Date.now().toString(36).toUpperCase()}`;
+      const unlocked = await markDocumentUnlocked({
+        docType: 'INVOICE',
+        docId: invoiceId,
+        tenantId,
+        mpesaReceipt: refCode,
+        amount: settings.payPerInvoicePrice,
+      });
+
+      if (!unlocked) {
+        res.status(404).json({ success: false, message: 'Invoice not found' });
+        return;
+      }
+
+      await ActionLogService.record(req, {
+        action: AuditAction.PAYMENT,
+        entityType: 'INVOICE',
+        entityId: invoiceId,
+        description: `Unlocked Pay-Per-Document invoice (Ref: ${refCode}, KES ${settings.payPerInvoicePrice})`,
+        metadata: { refCode, amount: settings.payPerInvoicePrice },
+      });
+
+      res.json({
+        success: true,
+        isPaid: true,
+        receiptRef: refCode,
+        message: 'Invoice unlocked! You can now download PDF, print, share, or edit contents.',
+      });
+    } catch (error) {
+      invoiceLogger.error('Failed to confirm invoice unlock', { error: String(error) });
+      res.status(500).json({ success: false, message: 'Could not verify payment.' });
     }
   };
 }

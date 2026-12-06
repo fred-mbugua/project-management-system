@@ -10,27 +10,19 @@
         <i class="uil uil-arrow-left"></i>
         <span>Back to Clients</span>
       </a>
-      <h1 class="page-title">Edit Client: <%= client.name %></h1>
-      <p class="page-subtitle">Update company contact, tax details, and billing account information.</p>
+      <h1 class="page-title">Edit <%= client.name %></h1>
+      <p class="page-subtitle">Update contact details, KRA PIN, and account status.</p>
     </div>
   </div>
 
   <div class="card max-w-wide">
     <div class="card-header">
-      <div class="card-title-group">
-        <div class="card-title-icon">
-          <i class="uil uil-edit-alt"></i>
-        </div>
-        <div>
-          <h3 class="card-title">Client Information</h3>
-          <p class="text-xs text-muted">Primary contact, billing details, and tax credentials</p>
-        </div>
-      </div>
+      <h2 class="card-title">Client Details</h2>
       <div>
         <% if (client.isActive) { %>
-          <span class="badge badge-success"><span class="badge-dot"></span>Active Client</span>
+          <span class="badge badge-success">Active</span>
         <% } else { %>
-          <span class="badge badge-subtle">Inactive Client</span>
+          <span class="badge badge-subtle">Inactive</span>
         <% } %>
       </div>
     </div>

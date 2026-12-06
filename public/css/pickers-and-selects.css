@@ -1,0 +1,1466 @@
+/* ══════════════════════════════════════════════════════════════════════
+   PM & ERP SaaS - Flowbite Date/Time Pickers, Searchable Select &
+   Unified Design-System Extensions
+   Theme: Brand #e8650a | Accessible Slate Neutrals | Light & Dark Mode
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ──────────────────────────────────────────────
+   Global Page Loading Bar & Loading States
+   ────────────────────────────────────────────── */
+
+.page-loading-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0;
+  background: var(--primary-500);
+  z-index: 9999;
+  opacity: 0;
+  pointer-events: none;
+  transition: width 260ms ease, opacity 180ms ease;
+}
+
+.page-loading-bar.is-active {
+  opacity: 1;
+  width: 72%;
+}
+
+.page-loading-bar.is-complete {
+  opacity: 0;
+  width: 100%;
+  transition: width 140ms ease, opacity 220ms ease 80ms;
+}
+
+.btn.is-loading {
+  position: relative;
+  pointer-events: none;
+  opacity: 0.82;
+}
+
+.btn .btn-inline-spinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: spin 0.85s linear infinite;
+}
+
+.is-loading-container {
+  position: relative;
+  pointer-events: none;
+}
+
+.is-loading-container::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(248, 250, 252, 0.55);
+  border-radius: inherit;
+  z-index: 5;
+}
+
+[data-theme="dark"] .is-loading-container::after {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+/* ──────────────────────────────────────────────
+   Flowbite Datepicker - Platform Theme Override
+   Based on flowbite-datepicker structural classes
+   ────────────────────────────────────────────── */
+
+.fb-datepicker-wrap,
+.fb-timepicker-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.fb-picker-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-tertiary);
+  font-size: 1.05rem;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+}
+
+.fb-datepicker-wrap .form-input,
+.fb-timepicker-wrap .form-input {
+  padding-left: 2.4rem !important;
+  padding-right: 2rem !important;
+  cursor: pointer;
+}
+
+.fb-picker-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  border-radius: var(--border-radius-sm);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  z-index: 2;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.fb-picker-clear:hover {
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
+}
+
+.fb-datepicker-wrap.has-value .fb-picker-clear,
+.fb-timepicker-wrap.has-value .fb-picker-clear {
+  display: inline-flex;
+}
+
+.date-filter-item .fb-datepicker-wrap {
+  width: auto;
+  min-width: 148px;
+  flex: 1;
+}
+
+.date-filter-item .fb-datepicker-wrap .form-input {
+  min-height: 38px;
+  height: 38px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: var(--text-xs);
+}
+
+/* Paired Date + Time container */
+.fb-datetime-pair {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+@media (max-width: 520px) {
+  .fb-datetime-pair {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Flowbite Datepicker Dropdown Popover (Zero Tailwind Preflight dependency) */
+.datepicker.datepicker-dropdown,
+.datepicker-dropdown {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  z-index: 1200 !important;
+  display: none;
+  padding-top: 6px;
+  font-family: var(--font-family);
+}
+
+.datepicker.datepicker-dropdown.active:not(.hidden) {
+  display: block !important;
+}
+
+.datepicker.hidden,
+.datepicker.datepicker-dropdown.hidden {
+  display: none !important;
+}
+
+.datepicker-dropdown.datepicker-orient-top {
+  padding-top: 0;
+  padding-bottom: 6px;
+}
+
+.datepicker-picker {
+  display: inline-block;
+  background-color: var(--bg-elevated) !important;
+  border: 1px solid var(--border-color) !important;
+  border-radius: var(--border-radius-lg) !important;
+  box-shadow: var(--shadow-lg) !important;
+  padding: 14px !important;
+  color: var(--text-primary);
+  width: 296px;
+  max-width: calc(100vw - 24px);
+}
+
+.datepicker-header {
+  margin-bottom: 8px;
+}
+
+.datepicker-header .datepicker-controls {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 0 8px 0;
+}
+
+.datepicker-title {
+  background-color: var(--bg-tertiary) !important;
+  color: var(--text-primary) !important;
+  box-shadow: none !important;
+  border-radius: var(--border-radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  text-align: center;
+}
+
+.datepicker-title:empty {
+  display: none;
+}
+
+.datepicker-controls .button,
+.datepicker-controls button {
+  background-color: transparent !important;
+  color: var(--text-primary) !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--border-radius) !important;
+  font-family: var(--font-family);
+  font-size: var(--text-sm) !important;
+  font-weight: 600 !important;
+  height: 34px !important;
+  padding: 0 10px !important;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.datepicker-controls .button:hover,
+.datepicker-controls button:hover {
+  background-color: var(--bg-tertiary) !important;
+  color: var(--text-primary) !important;
+}
+
+.datepicker-controls .prev-btn,
+.datepicker-controls .next-btn {
+  width: 34px;
+  padding: 0 !important;
+  color: var(--text-secondary) !important;
+  font-size: 1.15rem !important;
+}
+
+.datepicker-controls .view-switch {
+  flex: 1;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em;
+}
+
+.datepicker-main {
+  padding: 0 !important;
+}
+
+.datepicker-view {
+  width: 100%;
+  display: block;
+}
+
+.datepicker-view .days {
+  width: 100%;
+}
+
+.datepicker-view .days-of-week {
+  display: grid !important;
+  grid-template-columns: repeat(7, 1fr) !important;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+.datepicker-view .datepicker-grid {
+  display: grid !important;
+  grid-template-columns: repeat(7, 1fr) !important;
+  gap: 2px;
+  width: 100% !important;
+}
+
+.datepicker-view .months,
+.datepicker-view .years,
+.datepicker-view .decades {
+  display: grid !important;
+  grid-template-columns: repeat(4, 1fr) !important;
+  gap: 4px;
+  width: 100% !important;
+}
+
+.datepicker-view .dow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  height: 30px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.datepicker-cell {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  height: 36px !important;
+  line-height: 1 !important;
+  font-size: var(--text-sm) !important;
+  font-weight: 500;
+  color: var(--text-primary);
+  border-radius: var(--border-radius) !important;
+  cursor: pointer !important;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.datepicker-view .months .datepicker-cell,
+.datepicker-view .years .datepicker-cell,
+.datepicker-view .decades .datepicker-cell {
+  height: 44px !important;
+}
+
+.datepicker-footer .datepicker-controls {
+  display: flex !important;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color);
+}
+
+.datepicker-footer .datepicker-controls button {
+  flex: 1 1 50%;
+}
+
+.datepicker-cell:not(.disabled):hover {
+  background-color: var(--bg-tertiary) !important;
+  color: var(--text-primary) !important;
+}
+
+.datepicker-cell.prev,
+.datepicker-cell.next {
+  color: var(--text-tertiary) !important;
+  opacity: 0.65;
+}
+
+.datepicker-cell.today:not(.selected) {
+  background-color: var(--primary-subtle) !important;
+  color: var(--primary-700) !important;
+  font-weight: 700;
+}
+
+[data-theme="dark"] .datepicker-cell.today:not(.selected) {
+  color: var(--primary-300) !important;
+}
+
+.datepicker-cell.selected,
+.datepicker-cell.selected:hover,
+.datepicker-cell.range-start,
+.datepicker-cell.range-end {
+  background-color: var(--primary-500) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+.datepicker-cell.range {
+  background-color: var(--primary-subtle) !important;
+  color: var(--primary-800) !important;
+  border-radius: 0 !important;
+}
+
+[data-theme="dark"] .datepicker-cell.range {
+  color: var(--primary-200) !important;
+}
+
+.datepicker-cell.range-start {
+  border-radius: var(--border-radius) 0 0 var(--border-radius) !important;
+}
+
+.datepicker-cell.range-end {
+  border-radius: 0 var(--border-radius) var(--border-radius) 0 !important;
+}
+
+.datepicker-cell.range-start.range-end {
+  border-radius: var(--border-radius) !important;
+}
+
+.datepicker-cell.focused:not(.selected) {
+  background-color: var(--bg-tertiary) !important;
+  outline: 2px solid var(--primary-500);
+  outline-offset: -2px;
+}
+
+.datepicker-cell.disabled {
+  color: var(--text-tertiary) !important;
+  opacity: 0.38;
+  cursor: not-allowed !important;
+}
+
+.datepicker-grid .datepicker-cell.month,
+.datepicker-grid .datepicker-cell.year,
+.datepicker-grid .datepicker-cell.decade {
+  height: 44px !important;
+  line-height: 44px !important;
+}
+
+.datepicker-footer {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border-top: 1px solid var(--border-color);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+
+.datepicker-footer .datepicker-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.datepicker-footer .today-btn {
+  flex: 1;
+  background-color: var(--primary-500) !important;
+  color: #ffffff !important;
+  border: 1px solid var(--primary-600) !important;
+}
+
+.datepicker-footer .today-btn:hover {
+  background-color: var(--primary-600) !important;
+  color: #ffffff !important;
+}
+
+.datepicker-footer .clear-btn {
+  flex: 1;
+  background-color: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-color) !important;
+}
+
+.datepicker-footer .clear-btn:hover {
+  background-color: var(--bg-tertiary) !important;
+  border-color: var(--border-color-strong) !important;
+}
+
+/* ──────────────────────────────────────────────
+   Flowbite-Styled Timepicker Popover
+   ────────────────────────────────────────────── */
+
+.fb-timepicker-popover {
+  position: fixed;
+  z-index: 1210;
+  width: 244px;
+  max-width: calc(100vw - 24px);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 12px;
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fb-timepicker-popover.is-open {
+  display: flex;
+}
+
+.fb-timepicker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.fb-timepicker-custom-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fb-timepicker-num {
+  width: 100%;
+  height: 36px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-input);
+  border: 1px solid var(--border-color-strong);
+  border-radius: var(--border-radius-sm);
+  outline: none;
+}
+
+.fb-timepicker-num:focus {
+  border-color: var(--primary-500);
+  box-shadow: 0 0 0 2px rgba(232, 101, 10, 0.16);
+}
+
+.fb-timepicker-sep {
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.fb-timepicker-slots {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  max-height: 196px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.fb-timepicker-slot {
+  height: 34px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border-radius: var(--border-radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.fb-timepicker-slot:hover {
+  background: var(--bg-tertiary);
+  border-color: var(--border-color-strong);
+}
+
+.fb-timepicker-slot.is-selected {
+  background: var(--primary-500);
+  border-color: var(--primary-600);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.fb-timepicker-footer {
+  display: flex;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+}
+
+.fb-timepicker-footer button {
+  flex: 1;
+  height: 32px;
+  border-radius: var(--border-radius-sm);
+  font-family: var(--font-family);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fb-timepicker-now {
+  background: var(--primary-500);
+  border: 1px solid var(--primary-600);
+  color: #ffffff;
+}
+
+.fb-timepicker-now:hover {
+  background: var(--primary-600);
+}
+
+.fb-timepicker-clear {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.fb-timepicker-clear:hover {
+  background: var(--bg-tertiary);
+}
+
+/* ──────────────────────────────────────────────
+   Searchable Dropdown Select (.ss-*)
+   ────────────────────────────────────────────── */
+
+.ss-wrapper {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.ss-wrapper.ss-inline {
+  width: auto;
+  min-width: 148px;
+}
+
+.ss-native-select {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.ss-trigger {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 36px 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-family);
+  font-size: var(--text-base);
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--text-primary);
+  background: var(--bg-input);
+  border: 1.5px solid var(--border-color-strong);
+  border-radius: var(--border-radius);
+  cursor: pointer;
+  text-align: left;
+  position: relative;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+}
+
+.ss-wrapper.ss-sm .ss-trigger {
+  min-height: 38px;
+  padding: 6px 32px 6px 12px;
+  font-size: var(--text-sm);
+}
+
+.ss-wrapper.ss-compact .ss-trigger {
+  min-height: 32px;
+  padding: 4px 28px 4px 10px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  border-radius: var(--border-radius);
+}
+
+.ss-trigger:hover:not(:disabled) {
+  border-color: var(--primary-400);
+}
+
+.ss-trigger:focus,
+.ss-wrapper.is-open .ss-trigger {
+  outline: none;
+  border-color: var(--primary-500);
+  box-shadow: 0 0 0 3px rgba(232, 101, 10, 0.14);
+}
+
+.ss-trigger:disabled {
+  background: var(--bg-tertiary);
+  color: var(--text-tertiary);
+  cursor: not-allowed;
+}
+
+.ss-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ss-value.is-placeholder {
+  color: var(--text-tertiary);
+}
+
+.ss-chevron {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-tertiary);
+  font-size: 1.15rem;
+  pointer-events: none;
+  transition: transform var(--transition-fast);
+  display: inline-flex;
+  align-items: center;
+}
+
+.ss-wrapper.is-open .ss-chevron {
+  transform: translateY(-50%) rotate(180deg);
+  color: var(--primary-500);
+}
+
+/* Portal Dropdown Panel */
+.ss-dropdown {
+  position: fixed;
+  z-index: 1220;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md);
+  box-shadow: var(--shadow-lg);
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 210px;
+  max-width: calc(100vw - 16px);
+}
+
+.ss-dropdown.is-open {
+  display: flex;
+}
+
+.ss-search-wrap {
+  position: relative;
+  padding: 8px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+}
+
+.ss-search-icon {
+  position: absolute;
+  left: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-tertiary);
+  font-size: 0.95rem;
+  pointer-events: none;
+}
+
+.ss-search-input {
+  width: 100%;
+  height: 36px;
+  padding: 6px 28px 6px 32px;
+  font-family: var(--font-family);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  background: var(--bg-input);
+  border: 1px solid var(--border-color-strong);
+  border-radius: var(--border-radius-sm);
+  outline: none;
+}
+
+.ss-search-input:focus {
+  border-color: var(--primary-500);
+  box-shadow: 0 0 0 2px rgba(232, 101, 10, 0.14);
+}
+
+.ss-search-input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.ss-search-clear {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+}
+
+.ss-search-clear.is-visible {
+  display: inline-flex;
+}
+
+.ss-search-clear:hover {
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
+}
+
+.ss-options {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  max-height: 248px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ss-optgroup {
+  padding: 6px 10px 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-tertiary);
+}
+
+.ss-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  line-height: 1.35;
+  word-break: break-word;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.ss-option:hover,
+.ss-option.is-highlighted {
+  background: var(--bg-tertiary);
+}
+
+.ss-option.is-selected {
+  background: var(--primary-subtle);
+  color: var(--primary-700);
+  font-weight: 600;
+}
+
+[data-theme="dark"] .ss-option.is-selected {
+  color: var(--primary-300);
+}
+
+.ss-option.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ss-option-check {
+  color: var(--primary-500);
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.ss-empty {
+  padding: 16px 12px;
+  text-align: center;
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
+/* ──────────────────────────────────────────────
+   Design System Shared Primitives
+   (Replacing ad-hoc inline styles across pages)
+   ────────────────────────────────────────────── */
+
+.inline-form {
+  display: inline-flex;
+  margin: 0;
+}
+
+.notice-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--border-radius-lg);
+  border: 1px solid var(--border-color);
+  background: var(--bg-elevated);
+  margin-bottom: var(--space-5);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.notice-banner-content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .notice-banner {
+    padding: 14px;
+    gap: 10px;
+  }
+}
+
+.notice-banner-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.notice-banner-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 2px 0;
+}
+
+.notice-banner-text {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.notice-banner-warning {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+}
+
+.notice-banner-warning .notice-banner-icon,
+.notice-banner-warning .notice-banner-title {
+  color: #92400E;
+}
+
+.notice-banner-danger {
+  background: #FEF2F2;
+  border-color: #FECACA;
+}
+
+.notice-banner-danger .notice-banner-icon,
+.notice-banner-danger .notice-banner-title {
+  color: #991B1B;
+}
+
+.notice-banner-success {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+}
+
+.notice-banner-success .notice-banner-icon,
+.notice-banner-success .notice-banner-title {
+  color: #065F46;
+}
+
+.notice-banner-info {
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+}
+
+.notice-banner-info .notice-banner-icon,
+.notice-banner-info .notice-banner-title {
+  color: #1E40AF;
+}
+
+[data-theme="dark"] .notice-banner-warning {
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.28);
+}
+
+[data-theme="dark"] .notice-banner-warning .notice-banner-icon,
+[data-theme="dark"] .notice-banner-warning .notice-banner-title {
+  color: var(--amber-400);
+}
+
+[data-theme="dark"] .notice-banner-danger {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.28);
+}
+
+[data-theme="dark"] .notice-banner-danger .notice-banner-icon,
+[data-theme="dark"] .notice-banner-danger .notice-banner-title {
+  color: var(--rose-400);
+}
+
+[data-theme="dark"] .notice-banner-success {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.28);
+}
+
+[data-theme="dark"] .notice-banner-success .notice-banner-icon,
+[data-theme="dark"] .notice-banner-success .notice-banner-title {
+  color: var(--emerald-400);
+}
+
+[data-theme="dark"] .notice-banner-info {
+  background: rgba(59, 130, 246, 0.1);
+  border-color: rgba(59, 130, 246, 0.28);
+}
+
+[data-theme="dark"] .notice-banner-info .notice-banner-icon,
+[data-theme="dark"] .notice-banner-info .notice-banner-title {
+  color: #93C5FD;
+}
+
+/* VAT / Option Card (clean neutral surface) */
+.vat-option-box {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md);
+  padding: var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.vat-option-lead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.vat-option-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+  display: block;
+}
+
+/* Standard Progress Bar */
+.progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: var(--border-radius-full);
+  background: var(--bg-tertiary);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: var(--border-radius-full);
+  transition: width 240ms ease;
+}
+
+/* Surface inset panel (used in forms, cadence boxes, payment steps) */
+.surface-inset {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md);
+  padding: var(--space-4) var(--space-5);
+}
+
+/* Team Scope Selector & Permissions Matrix (moved from inline styles) */
+.max-w-4xl {
+  max-width: 920px;
+}
+
+.scope-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-4);
+}
+
+.scope-card {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md);
+  padding: var(--space-4);
+  background: var(--bg-secondary);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.scope-card:hover {
+  border-color: var(--border-color-strong);
+}
+
+.scope-radio {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.scope-card:has(.scope-radio:checked) {
+  border-color: var(--border-color-strong);
+  background: var(--primary-subtle);
+}
+
+.scope-card-content {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.scope-icon-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--border-radius);
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.scope-card:has(.scope-radio:checked) .scope-icon-wrap {
+  background: var(--primary-500);
+  color: #ffffff;
+}
+
+.scope-title {
+  font-weight: 600;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.scope-desc {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.permission-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.module-title {
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+}
+
+.perm-option-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 6px;
+  margin: 0;
+}
+
+.perm-radio {
+  cursor: pointer;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary-500);
+}
+
+/* Subscription Payment Tabs (unified brand theme) */
+.payment-tabs {
+  display: flex;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-5);
+  flex-wrap: wrap;
+}
+
+.payment-tabs .tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: var(--border-radius);
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: var(--font-family);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.payment-tabs .tab-btn:hover {
+  background: var(--bg-tertiary);
+  border-color: var(--border-color-strong);
+}
+
+.payment-tabs .tab-btn.active {
+  background: var(--primary-600);
+  border-color: var(--primary-600);
+  color: #ffffff;
+}
+
+.payment-tabs .tab-btn.active i {
+  color: #ffffff;
+}
+
+.paypal-smart-card-wrapper {
+  background: #ffffff;
+  color: #0F172A;
+  color-scheme: light;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md);
+  padding: 20px;
+  margin: 16px auto;
+  max-width: 480px;
+}
+
+.paypal-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.stk-wait-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--success-light);
+  color: var(--emerald-700);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.75rem;
+  margin: 0 auto var(--space-4);
+}
+
+/* Clean Timeline Feed (Invoice & Quotation History) */
+.timeline-feed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.timeline-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.timeline-entry:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.timeline-marker {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--border-radius);
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 1rem;
+}
+
+.timeline-marker.is-success {
+  background: var(--success-light);
+  color: var(--success-dark);
+}
+
+.timeline-heading {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.timeline-meta {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  margin-top: 2px;
+}
+
+/* Copyable Code Field */
+.copyable-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color-strong);
+  color: var(--text-primary);
+  padding: 2px 8px;
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+}
+
+.copyable-code:hover {
+  border-color: var(--primary-500);
+  color: var(--primary-600);
+}
+
+/* ──────────────────────────────────────────────
+   Universal Mobile-Friendly Stacked Tables
+   Applies to all .table & .data-table except
+   printable document sheets (.invoice-table)
+   and spreadsheet preview (.doc-preview-table)
+   ────────────────────────────────────────────── */
+
+.table-scroll-hint {
+  display: none !important;
+}
+
+@media (max-width: 768px) {
+  .table-responsive:has(> table.table:not(.invoice-table):not(.doc-preview-table)),
+  .table-responsive:has(> table.data-table) {
+    overflow-x: visible !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+  }
+
+  table.table:not(.invoice-table):not(.doc-preview-table),
+  table.data-table {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  table.table:not(.invoice-table):not(.doc-preview-table) thead,
+  table.data-table thead {
+    display: none !important;
+  }
+
+  table.table:not(.invoice-table):not(.doc-preview-table) tbody,
+  table.data-table tbody {
+    display: flex !important;
+    flex-direction: column;
+    gap: 0;
+    width: 100% !important;
+  }
+
+  table.table:not(.invoice-table):not(.doc-preview-table) tbody tr,
+  table.data-table tbody tr {
+    display: block !important;
+    width: 100% !important;
+    padding: 14px 16px !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    background: var(--bg-elevated);
+  }
+
+  table.table:not(.invoice-table):not(.doc-preview-table) tbody tr:nth-child(even),
+  table.data-table tbody tr:nth-child(even) {
+    background: var(--bg-primary);
+  }
+
+  table.table:not(.invoice-table):not(.doc-preview-table) tbody tr:last-child,
+  table.data-table tbody tr:last-child {
+    border-bottom: none !important;
+  }
+
+  table.table:not(.invoice-table):not(.doc-preview-table) tbody td,
+  table.data-table tbody td {
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+    padding: 6px 0 !important;
+    border-bottom: none !important;
+    text-align: right !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    white-space: normal !important;
+  }
+
+  .card-body-table table.table:not(.invoice-table):not(.doc-preview-table) tbody td:first-child,
+  .card-body-table table.table:not(.invoice-table):not(.doc-preview-table) tbody td:last-child,
+  .card-body-table table.data-table tbody td:first-child,
+  .card-body-table table.data-table tbody td:last-child {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  table.table:not(.invoice-table):not(.doc-preview-table) tbody td[data-label]::before,
+  table.data-table tbody td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    text-align: left;
+    flex-shrink: 0;
+    max-width: 42%;
+    padding-top: 2px;
+  }
+
+  table.table:not(.invoice-table):not(.doc-preview-table) tbody td[colspan],
+  table.data-table tbody td[colspan] {
+    display: block !important;
+    text-align: center !important;
+  }
+
+  table.table:not(.invoice-table):not(.doc-preview-table) tbody td[colspan]::before,
+  table.data-table tbody td[colspan]::before {
+    display: none !important;
+  }
+
+  table.table:not(.invoice-table):not(.doc-preview-table) tbody td.cell-primary,
+  table.data-table tbody td.cell-primary {
+    padding-bottom: 10px !important;
+    margin-bottom: 4px !important;
+    border-bottom: 1px solid var(--border-color) !important;
+  }
+
+  table.table:not(.invoice-table):not(.doc-preview-table) tbody td .table-actions,
+  table.table:not(.invoice-table):not(.doc-preview-table) tbody td .table-actions-group,
+  table.table:not(.invoice-table):not(.doc-preview-table) tbody td .btn-group-sm {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  table.table:not(.invoice-table):not(.doc-preview-table) tbody td .truncate-cell {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  table.table:not(.invoice-table):not(.doc-preview-table) tbody td .cell-stack,
+  table.data-table tbody td .cell-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 68%;
+    text-align: right;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  table.table:not(.invoice-table):not(.doc-preview-table) tbody td .cell-stack > *,
+  table.data-table tbody td .cell-stack > * {
+    max-width: 100%;
+  }
+
+  /* Permissions matrix clean mobile layout */
+  .permissions-matrix-table tbody td:first-child {
+    display: block !important;
+    text-align: left !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    padding-bottom: 8px !important;
+    margin-bottom: 4px !important;
+  }
+
+  .permissions-matrix-table tbody td:first-child::before {
+    display: none !important;
+  }
+
+  /* Payment tabs stack neatly on mobile */
+  .payment-tabs {
+    flex-direction: column;
+  }
+
+  .payment-tabs .tab-btn {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media print {
+  .page-loading-bar,
+  .datepicker-dropdown,
+  .fb-timepicker-popover,
+  .ss-dropdown {
+    display: none !important;
+  }
+}

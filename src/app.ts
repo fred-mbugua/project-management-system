@@ -17,6 +17,7 @@ import compression from 'compression';
 import connectPgSimple from 'connect-pg-simple';
 
 import appConfig from './config/app';
+import { pool } from './config/database';
 import logger from './utils/logger';
 import { notFoundHandler, globalErrorHandler } from './middleware/errorHandler';
 import authRoutes from './routes/auth.routes';
@@ -35,6 +36,7 @@ import settingsRoutes from './routes/settings.routes';
 import auditRoutes from './routes/audit.routes';
 import profileRoutes from './routes/profile.routes';
 import paymentPortalRoutes from './routes/paymentPortal.routes';
+import { handleDarajaDocUnlockCallback } from './services/docUnlock.service';
 import subscriptionRoutes from './routes/subscription.routes';
 import marketingRoutes from './routes/marketing.routes';
 import { recurringBillingService } from './services/recurringBilling.service';
@@ -155,7 +157,7 @@ app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1d' }));
 app.use(
   session({
     store: new PgSession({
-      conString: appConfig.databaseUrl,
+      pool,
       tableName: 'user_sessions',
       createTableIfMissing: true,
     }),
@@ -209,6 +211,7 @@ app.use((req, res, next) => {
 app.use('/', marketingRoutes);
 app.use('/auth', authRoutes);
 app.use('/pay', paymentPortalRoutes);
+app.post('/api/payments/doc-unlock/mpesa-callback', handleDarajaDocUnlockCallback);
 
 // Protected routes
 app.use('/dashboard', dashboardRoutes);

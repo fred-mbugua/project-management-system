@@ -1,66 +1,66 @@
 <!-- ═══════════════════════════════════════════════════════════════════
      Create Invoice Form View
+     Supports saved clients OR quick walk-in recipients, optional project
      ═══════════════════════════════════════════════════════════════════ -->
 
 <div class="new-invoice-page">
   <div class="page-header">
     <div class="page-title-group">
-      <h1 class="page-title">Generate Tax Invoice</h1>
-      <p class="page-subtitle">Creates eTIMS verification payload with automatic VAT 16% calculation.</p>
-    </div>
-    <div class="page-actions">
-      <a href="/invoices" class="btn btn-secondary">
+      <a href="/invoices" class="btn btn-sm btn-secondary mb-2">
         <i class="uil uil-arrow-left"></i>
-        <span>Cancel</span>
+        <span>Back to Invoices</span>
       </a>
+      <h1 class="page-title">New Invoice</h1>
+      <p class="page-subtitle">Create a standalone invoice in seconds — no pre-created client or project required.</p>
     </div>
   </div>
+
+  <% if (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) { %>
+    <div class="notice-banner notice-banner-info mb-4">
+      <i class="uil uil-receipt notice-banner-icon"></i>
+      <div class="notice-banner-content">
+        <strong class="notice-banner-title">Pay-Per-Document Mode (KES <%= typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10 %> / Invoice)</strong>
+        <p class="notice-banner-text">
+          Draft and preview your invoice for free. Pay KES <%= typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10 %> via M-Pesa when ready to download the PDF or share with your client. After payment, you can edit all contents except the automated invoice number.
+        </p>
+      </div>
+    </div>
+  <% } %>
 
   <div class="card max-w-wide">
     <div class="card-body">
       <form action="/invoices/new" method="POST" class="form-stack">
-        <div class="form-row-3">
-          <div class="form-group">
-            <label class="form-label" for="invoiceNumber">Invoice Number *</label>
-            <input type="text" class="form-input" id="invoiceNumber" name="invoiceNumber" value="<%= invoiceNumber %>" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="clientId">Client *</label>
-            <select class="form-select" id="clientId" name="clientId" required>
-              <option value="">-- Select Client --</option>
-              <% if (clients && clients.length > 0) { %>
-                <% clients.forEach(function(c) { %>
-                  <option value="<%= c.id %>"><%= c.name %> (<%= c.kra_pin || 'No PIN' %>)</option>
-                <% }); %>
-              <% } %>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="projectId">Associated Project</label>
-            <select class="form-select" id="projectId" name="projectId">
-              <option value="">-- None / General --</option>
-              <% if (projects && projects.length > 0) { %>
-                <% projects.forEach(function(p) { %>
-                  <option value="<%= p.id %>"><%= p.code %> - <%= p.name %></option>
-                <% }); %>
-              <% } %>
-            </select>
-          </div>
-        </div>
+        <%- include('../../partials/doc-recipient-project-fields', {
+          docNumberInputId: 'invoiceNumber',
+          docNumberFieldName: 'invoiceNumber',
+          docNumberLabel: 'Invoice Number *',
+          docNumberValue: invoiceNumber,
+          lockDocNumber: Boolean(typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode),
+          selectedClientId: '',
+          selectedProjectId: typeof preselectedProjectId !== 'undefined' ? preselectedProjectId : '',
+          initialRecipientName: '',
+          initialRecipientEmail: '',
+          initialRecipientPhone: '',
+          initialRecipientAddress: '',
+          initialRecipientKraPin: '',
+          clients,
+          projects,
+        }) %>
 
         <div class="form-row-2-1">
           <div class="form-group">
-            <label class="form-label" for="title">Invoice Description/Subject</label>
-            <input type="text" class="form-input" id="title" name="title" value="Professional Services & Equipment Delivery">
+            <label class="form-label" for="title">Invoice Subject</label>
+            <input type="text" class="form-input" id="title" name="title" placeholder="e.g. Network Installation &amp; Configuration">
           </div>
           <div class="form-group">
             <label class="form-label" for="dueDate">Due Date *</label>
-            <input type="date" class="form-input" id="dueDate" name="dueDate" placeholder="e.g. 2026-10-15" required>
+            <% const defaultDue = new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0]; %>
+            <input type="date" class="form-input" id="dueDate" name="dueDate" value="<%= defaultDue %>" placeholder="Select due date" required>
           </div>
         </div>
 
         <div class="mt-4 mb-2 flex items-center justify-between">
-          <h3 class="font-semibold text-primary">Billable Line Items</h3>
+          <h3 class="font-semibold text-primary">Line Items</h3>
           <button type="button" class="btn btn-sm btn-secondary" id="btn-add-line-item">
             <i class="uil uil-plus"></i>
             <span>Add Item</span>
@@ -72,47 +72,39 @@
             <div class="line-item-grid">
               <div class="form-group">
                 <label class="form-label">Item / Description *</label>
-                <input type="text" class="form-input" name="itemDescriptions" required placeholder="e.g. Fiber optic network installation" value="Fiber optic network installation">
+                <input type="text" class="form-input" name="itemDescriptions" required placeholder="e.g. Consulting services or hardware delivery">
               </div>
               <div class="form-group">
                 <label class="form-label">Quantity *</label>
-                <input type="number" step="1" min="1" class="form-input" name="itemQuantities" value="1" required>
+                <input type="number" step="any" min="1" class="form-input" name="itemQuantities" value="1" required>
               </div>
               <div class="form-group">
                 <label class="form-label">Unit Price (KES) *</label>
-                <input type="number" step="0.01" min="0" class="form-input" name="itemUnitPrices" required placeholder="50000" value="50000">
+                <input type="number" step="0.01" min="0" class="form-input" name="itemUnitPrices" required placeholder="0.00">
               </div>
               <div class="line-item-remove-wrapper">
                 <button type="button" class="btn btn-sm btn-ghost btn-remove-item" aria-label="Remove item" title="Remove item">
                   <i class="uil uil-trash-alt"></i>
                 </button>
               </div>
-
             </div>
           </div>
         </div>
 
         <!-- VAT Option Box -->
-        <div class="card p-4 mb-4 bg-surface-subtle vat-option-card" style="border: 1px solid var(--border-color); border-radius: 8px; background: rgba(79, 70, 229, 0.04); margin-top: 14px;">
-          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
-            <div style="display: flex; align-items: flex-start; gap: 12px;">
-              <div style="margin-top: 2px;">
-                <input type="checkbox" id="includeVat" name="includeVat" value="true" class="form-check-input" checked style="width: 20px; height: 20px; accent-color: var(--primary); cursor: pointer;">
-              </div>
-              <div>
-                <label for="includeVat" style="font-weight: 700; font-size: 0.95rem; cursor: pointer; color: var(--text-primary); display: block; margin-bottom: 2px;">
-                  Apply Kenya Value Added Tax (VAT 16%)
-                </label>
-                <p class="text-xs text-muted" style="margin: 0;">
-                  Uncheck this option to generate a tax-exempt or non-VAT invoice without 16% tax added.
-                </p>
-              </div>
+        <% const defaultVatOn = typeof tenantVatRegistered !== 'undefined' ? tenantVatRegistered : true; %>
+        <div class="vat-option-box">
+          <div class="vat-option-main">
+            <input type="checkbox" id="includeVat" name="includeVat" value="true" class="form-check-input" <%= defaultVatOn ? 'checked' : '' %>>
+            <div>
+              <label for="includeVat" class="vat-option-title">Apply Kenya VAT (16%)</label>
+              <p class="vat-option-desc">Uncheck for tax-exempt or zero-rated invoices.</p>
             </div>
-            <div id="vat-mode-badge">
-              <span class="badge badge-success" style="font-weight: 700; font-size: 0.8rem; padding: 4px 10px;">
-                <i class="uil uil-check-circle mr-1"></i> VAT Included (16%)
-              </span>
-            </div>
+          </div>
+          <div id="vat-mode-badge">
+            <span class="badge <%= defaultVatOn ? 'badge-success' : 'badge-subtle' %>">
+              <%= defaultVatOn ? 'VAT Included (16%)' : 'No VAT (0% Exempt)' %>
+            </span>
           </div>
         </div>
 
@@ -120,15 +112,15 @@
         <div class="invoice-live-summary">
           <div class="live-summary-row">
             <span>Subtotal (Net):</span>
-            <strong id="live-subtotal">KES 50,000.00</strong>
+            <strong id="live-subtotal">KES 0.00</strong>
           </div>
           <div class="live-summary-row" id="live-vat-row">
-            <span id="live-vat-label">VAT (16% Standard):</span>
-            <strong id="live-vat">KES 8,000.00</strong>
+            <span id="live-vat-label"><%= defaultVatOn ? 'VAT (16% Standard):' : 'VAT (0% Exempt / Zero-Rated):' %></span>
+            <strong id="live-vat">KES 0.00</strong>
           </div>
           <div class="live-summary-row live-summary-grand">
-            <span>Estimated Grand Total:</span>
-            <strong class="text-primary-color" id="live-grand-total">KES 58,000.00</strong>
+            <span>Estimated Total:</span>
+            <strong class="text-primary-color" id="live-grand-total">KES 0.00</strong>
           </div>
         </div>
 
@@ -139,7 +131,7 @@
           </div>
           <div class="form-group">
             <label class="form-label" for="terms">Payment Terms</label>
-            <textarea class="form-input" id="terms" name="terms" rows="2">Payment is due within 30 days. Late settlement attracts a 2% monthly interest.</textarea>
+            <textarea class="form-input" id="terms" name="terms" rows="2">Payment is due within 30 days.</textarea>
           </div>
         </div>
 
@@ -147,7 +139,7 @@
           <a href="/invoices" class="btn btn-secondary">Cancel</a>
           <button type="submit" class="btn btn-primary" id="btn-save-invoice">
             <i class="uil uil-check"></i>
-            <span>Generate & Send Invoice</span>
+            <span><%= (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) ? 'Continue to Preview & Unlock' : 'Create Invoice' %></span>
           </button>
         </div>
       </form>

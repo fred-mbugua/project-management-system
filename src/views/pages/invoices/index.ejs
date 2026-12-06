@@ -6,7 +6,7 @@
   <div class="page-header">
     <div class="page-title-group">
       <h1 class="page-title">Invoices</h1>
-      <p class="page-subtitle">Generate KRA/eTIMS compliant tax invoices and track payment collections.</p>
+      <p class="page-subtitle">Tax invoices, VAT breakdown, and payment tracking.</p>
     </div>
     <div class="page-actions">
       <a href="/invoices/new" class="btn btn-primary" id="btn-create-invoice">
@@ -64,32 +64,8 @@
   </div>
 
   <div class="card">
-    <div class="card-header">
-      <div class="card-title-group">
-        <div class="card-title-icon">
-          <i class="uil uil-bill"></i>
-        </div>
-        <div>
-          <div class="flex-align-center gap-2">
-            <h2 class="card-title">Commercial Invoices</h2>
-            <span class="badge badge-subtle"><%= invoices ? invoices.length : 0 %> Listed</span>
-          </div>
-          <p class="card-subtitle">Manage billing, payments, template designs, and eTIMS tax compliance</p>
-        </div>
-      </div>
-      <div class="flex-align-center gap-2">
-        <a href="/invoices/new" class="btn btn-sm btn-primary">
-          <i class="uil uil-plus"></i>
-          <span>New Invoice</span>
-        </a>
-      </div>
-    </div>
     <div class="card-body-table">
       <% if (invoices && invoices.length > 0) { %>
-        <div class="table-scroll-hint">
-          <i class="uil uil-arrows-h"></i>
-          <span>Swipe to view all</span>
-        </div>
         <div class="table-responsive">
           <table class="table">
             <thead>
@@ -109,40 +85,45 @@
             <tbody>
               <% invoices.forEach(function(inv) { %>
                 <tr>
-                  <td>
+                  <td data-label="Invoice #" class="cell-primary">
                     <a href="/invoices/<%= inv.id %>" class="font-bold text-primary">
                       <%= inv.invoice_number %>
                     </a>
+                    <% if (inv.requires_doc_payment && inv.doc_payment_status !== 'PAID') { %>
+                      <span class="badge badge-warning" style="margin-left: 4px; font-size: 0.68rem;">
+                        <i class="uil uil-lock"></i> Unlock
+                      </span>
+                    <% } %>
                   </td>
-                  <td><%= inv.client_name || '—' %></td>
-                  <td><%= inv.project_code || '—' %></td>
-                  <td><%= new Date(inv.issue_date).toLocaleDateString() %></td>
-                  <td><%= new Date(inv.due_date).toLocaleDateString() %></td>
-                  <td><strong><%= formatKES(parseFloat(inv.total_amount)) %></strong></td>
-                  <td class="text-success font-semibold"><%= formatKES(parseFloat(inv.amount_paid)) %></td>
-                  <td>
+                  <td data-label="Client"><%= inv.client_name || '—' %></td>
+                  <td data-label="Project"><%= inv.project_code || '—' %></td>
+                  <td data-label="Issue Date"><%= new Date(inv.issue_date).toLocaleDateString() %></td>
+                  <td data-label="Due Date"><%= new Date(inv.due_date).toLocaleDateString() %></td>
+                  <td data-label="Total"><strong><%= formatKES(parseFloat(inv.total_amount)) %></strong></td>
+                  <td data-label="Paid" class="text-success font-semibold"><%= formatKES(parseFloat(inv.amount_paid)) %></td>
+                  <td data-label="Balance Due">
                     <% const bal = parseFloat(inv.balance_due); %>
                     <strong class="<%= bal > 0 ? 'text-error' : 'text-muted' %>">
                       <%= formatKES(bal) %>
                     </strong>
                   </td>
-                  <td>
+                  <td data-label="Status">
                     <% if (inv.status === 'PAID') { %>
-                      <span class="badge badge-success"><span class="badge-dot"></span>Paid</span>
+                      <span class="badge badge-success">Paid</span>
                     <% } else if (inv.status === 'UNPAID') { %>
-                      <span class="badge badge-danger"><span class="badge-dot"></span>Unpaid</span>
+                      <span class="badge badge-danger">Unpaid</span>
                     <% } else if (inv.status === 'SENT') { %>
-                      <span class="badge badge-info"><span class="badge-dot"></span>Sent</span>
+                      <span class="badge badge-info">Sent</span>
                     <% } else if (inv.status === 'OVERDUE') { %>
-                      <span class="badge badge-danger"><span class="badge-dot"></span>Overdue</span>
+                      <span class="badge badge-danger">Overdue</span>
                     <% } else if (inv.status === 'PARTIALLY_PAID') { %>
-                      <span class="badge badge-warning"><span class="badge-dot"></span>Partially Paid</span>
+                      <span class="badge badge-warning">Partially Paid</span>
                     <% } else { %>
-                      <span class="badge badge-subtle"><%= inv.status %></span>
+                      <span class="badge badge-subtle"><%= inv.status.replace(/_/g, ' ') %></span>
                     <% } %>
                   </td>
-                  <td>
-                    <div class="btn-group-sm" style="display: flex; gap: 4px; align-items: center;">
+                  <td data-label="Actions">
+                    <div class="btn-group-sm">
                       <a href="/invoices/<%= inv.id %>" class="btn btn-sm btn-secondary" title="View details">
                         <i class="uil uil-eye"></i>
                       </a>
@@ -155,14 +136,25 @@
                           <i class="uil uil-edit"></i>
                         </a>
                       <% } %>
-                      <a href="/invoices/<%= inv.id %>/pdf" class="btn btn-sm btn-secondary" title="Download PDF" target="_blank">
-                        <i class="uil uil-file-download-alt"></i>
-                      </a>
-                      <form action="/invoices/<%= inv.id %>/delete" method="POST" style="display: inline-block; margin: 0;" onsubmit="return confirm('Are you sure you want to delete this invoice? Associated payment and tax records will be removed, and source quotation status will be reverted if linked.');">
-                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Invoice">
-                          <i class="uil uil-trash-alt"></i>
-                        </button>
-                      </form>
+                      <% if (inv.requires_doc_payment && inv.doc_payment_status !== 'PAID') { %>
+                        <a href="/invoices/<%= inv.id %>?unlock=1" class="btn btn-sm btn-primary" title="Unlock &amp; Download PDF">
+                          <i class="uil uil-lock-open-alt"></i>
+                        </a>
+                      <% } else { %>
+                        <a href="/invoices/<%= inv.id %>/pdf" class="btn btn-sm btn-secondary" title="Download PDF" target="_blank" rel="noopener noreferrer">
+                          <i class="uil uil-file-download-alt"></i>
+                        </a>
+                      <% } %>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline-danger"
+                        title="Delete Invoice"
+                        aria-label="Delete Invoice <%= inv.invoice_number %>"
+                        data-delete-action="/invoices/<%= inv.id %>/delete"
+                        data-delete-label="<%= inv.invoice_number %>"
+                        onclick="openIndexDeleteModal(this)">
+                        <i class="uil uil-trash-alt"></i>
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -180,9 +172,9 @@
           <p class="empty-state-title">No invoices found</p>
           <p class="empty-state-message">
             <% if (typeof filters !== 'undefined' && (filters.search || filters.startDate || filters.endDate || filters.status)) { %>
-              No invoices match your search/filter criteria. Try adjusting or clearing your filters.
+              No invoices match your active filters.
             <% } else { %>
-              Generate your first tax invoice and collect payments through M-Pesa or bank transfer.
+              Create an invoice to bill clients and record payments.
             <% } %>
           </p>
           <% if (typeof filters !== 'undefined' && (filters.search || filters.startDate || filters.endDate || filters.status)) { %>
@@ -193,7 +185,7 @@
           <% } else { %>
             <a href="/invoices/new" class="btn btn-primary btn-sm mt-3">
               <i class="uil uil-plus"></i>
-              <span>Create Invoice</span>
+              <span>New Invoice</span>
             </a>
           <% } %>
         </div>
@@ -201,3 +193,56 @@
     </div>
   </div>
 </div>
+
+<div id="modalIndexDelete" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="indexDeleteTitle">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h3 class="modal-title text-danger" id="indexDeleteTitle">Delete Invoice</h3>
+      <button type="button" class="modal-close" onclick="closeIndexDeleteModal()" aria-label="Close modal">
+        <i class="uil uil-times"></i>
+      </button>
+    </div>
+    <form id="indexDeleteForm" method="POST" action="">
+      <div class="modal-body">
+        <p class="text-sm m-0">
+          Delete invoice <strong id="indexDeleteLabel"></strong>? Associated payment records will be removed and any linked quotation reverted.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeIndexDeleteModal()">Cancel</button>
+        <button type="submit" class="btn btn-danger btn-sm">
+          <i class="uil uil-trash-alt"></i>
+          <span>Delete</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openIndexDeleteModal(btn) {
+    var modal = document.getElementById('modalIndexDelete');
+    var form = document.getElementById('indexDeleteForm');
+    var label = document.getElementById('indexDeleteLabel');
+    if (form) form.action = btn.getAttribute('data-delete-action') || '';
+    if (label) label.textContent = btn.getAttribute('data-delete-label') || 'this invoice';
+    if (modal) {
+      modal.classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
+  }
+  function closeIndexDeleteModal() {
+    var modal = document.getElementById('modalIndexDelete');
+    if (modal) {
+      modal.classList.remove('active');
+      document.body.style.overflow = '';
+    }
+  }
+  window.addEventListener('click', function (e) {
+    var modal = document.getElementById('modalIndexDelete');
+    if (modal && e.target === modal) closeIndexDeleteModal();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeIndexDeleteModal();
+  });
+</script>

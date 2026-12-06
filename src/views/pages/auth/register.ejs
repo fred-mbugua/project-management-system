@@ -1,18 +1,33 @@
-<!-- ═══════════════════════════════════════════════════════════════════
-     Registration Page - Enhanced Tenant Onboarding with Plan Selection
-     ═══════════════════════════════════════════════════════════════════ -->
-
+<!-- Registration Page -->
 <div class="auth-form-wrapper auth-form-wide">
   <div class="auth-form-header">
     <h1 class="auth-form-title">Create your workspace</h1>
-    <p class="auth-form-subtitle">Start managing projects, invoicing, and operations in minutes</p>
+    <p class="auth-form-subtitle">Generate invoices &amp; quotations in seconds or run full project operations</p>
   </div>
 
+  <div class="auth-oauth-row">
+    <a href="/auth/google" class="btn-google-oauth" id="btnGoogleSignUp">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+        <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+      </svg>
+      <span>Sign up with Google (Full Trial)</span>
+    </a>
+    <% if (typeof payPerDocEnabled === 'undefined' || payPerDocEnabled) { %>
+      <a href="/auth/google?mode=pay_per_doc" class="btn-google-oauth btn-google-paydoc" id="btnGooglePayPerDoc">
+        <i class="uil uil-receipt"></i>
+        <span>Google — Invoices &amp; Quotes Only (KES <%= typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10 %>/doc)</span>
+      </a>
+    <% } %>
+  </div>
+
+  <div class="auth-divider"><span>or register with email</span></div>
+
   <form class="auth-form" action="/auth/register" method="POST" id="registerForm">
-    <!-- Step 1: Workspace & Admin Details -->
     <div class="form-section-title">
-      <span class="step-badge">1</span>
-      <span>Organization & Account</span>
+      <span>Organization &amp; Admin Account</span>
     </div>
 
     <div class="form-group">
@@ -42,7 +57,7 @@
 
     <div class="form-row">
       <div class="form-group">
-        <label class="form-label" for="regEmail">Work Email Address</label>
+        <label class="form-label" for="regEmail">Work Email</label>
         <div class="input-wrapper">
           <i class="uil uil-envelope input-icon"></i>
           <input type="email" class="form-input" id="regEmail" name="email" placeholder="you@company.com" required autocomplete="email">
@@ -74,19 +89,16 @@
       </div>
     </div>
 
-    <!-- Step 2: Choose Subscription Tier -->
+    <!-- Subscription Tier -->
     <div class="form-section-title mt-4">
-      <span class="step-badge">2</span>
-      <span>Choose Your Preferred Subscription Plan</span>
+      <span>Subscription Plan</span>
     </div>
 
     <p class="plan-section-subtitle">
-      <i class="uil uil-gift" style="color: #e8650a;"></i>
-      <strong>30-Day Free Trial</strong> included with all plans. No credit card required to start.
+      Includes a 30-day free trial. You can change or cancel your plan later.
     </p>
 
-    <!-- Hidden input storing selected plan ID -->
-    <% 
+    <%
       const reqPlan = (typeof requestedPlan !== 'undefined' && requestedPlan) ? requestedPlan.toLowerCase() : '';
       let matchedPlan = null;
       if (reqPlan && plans && plans.length > 0) {
@@ -95,116 +107,119 @@
       const defaultPlan = matchedPlan || ((plans && plans.length > 0)
         ? (plans.find(p => p.tier === 'PROFESSIONAL') || plans.find(p => p.tier === 'STARTER') || plans[0])
         : null);
-      const defaultPlanId = defaultPlan ? defaultPlan.id : '';
+      const defaultPlanId = (reqPlan === 'pay_per_doc' || reqPlan === 'pay-as-you-go')
+        ? 'pay_per_doc'
+        : (defaultPlan ? defaultPlan.id : '');
     %>
     <input type="hidden" name="planId" id="selectedPlanId" value="<%= defaultPlanId %>">
     <input type="hidden" name="billingCycle" id="selectedBillingCycle" value="monthly">
 
     <div class="onboarding-plans-grid" id="plansSelector">
+      <% if (typeof payPerDocEnabled === 'undefined' || payPerDocEnabled) { %>
+        <% const isPayDocSelected = reqPlan === 'pay_per_doc' || reqPlan === 'pay-as-you-go'; %>
+        <div class="onboarding-plan-card<%= isPayDocSelected ? ' selected' : '' %>"
+             data-plan-id="pay_per_doc"
+             tabindex="0"
+             role="radio"
+             aria-checked="<%= isPayDocSelected ? 'true' : 'false' %>">
+          <div class="plan-card-header">
+            <div class="plan-check-icon">
+              <i class="uil uil-check-circle"></i>
+            </div>
+            <h3 class="plan-card-name">Pay-Per-Document</h3>
+            <p class="plan-card-desc">Invoices &amp; quotations only — no monthly fee</p>
+          </div>
+          <div class="plan-card-pricing">
+            <span class="plan-price-currency">KES</span>
+            <span class="plan-price-amount"><%= Number(typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10).toLocaleString() %></span>
+            <span class="plan-price-period">/ doc</span>
+          </div>
+          <ul class="plan-features-list">
+            <li><i class="uil uil-check text-success"></i><span>No monthly subscription</span></li>
+            <li><i class="uil uil-check text-success"></i><span>Create invoices &amp; quotes on the fly</span></li>
+            <li><i class="uil uil-check text-success"></i><span>Pay via M-Pesa before PDF download</span></li>
+            <li><i class="uil uil-check text-success"></i><span>Edit contents freely after payment</span></li>
+          </ul>
+        </div>
+      <% } %>
       <% if (plans && plans.length > 0) { %>
         <% plans.forEach(function(plan) { %>
-          <% const isSelected = defaultPlan && defaultPlan.id === plan.id; %>
-          <% const isPro = plan.tier === 'PROFESSIONAL'; %>
-          <div class="onboarding-plan-card<%= isSelected ? ' selected' : '' %><%= isPro ? ' is-popular' : '' %>"
+          <% const isSelected = (reqPlan !== 'pay_per_doc' && reqPlan !== 'pay-as-you-go') && defaultPlan && defaultPlan.id === plan.id; %>
+          <div class="onboarding-plan-card<%= isSelected ? ' selected' : '' %>"
                data-plan-id="<%= plan.id %>"
                tabindex="0"
                role="radio"
                aria-checked="<%= isSelected ? 'true' : 'false' %>">
-            
-            <% if (isPro) { %>
-              <div class="onboarding-plan-badge">
-                <i class="uil uil-star"></i> Most Popular
-              </div>
-            <% } %>
 
             <div class="plan-card-header">
               <div class="plan-check-icon">
                 <i class="uil uil-check-circle"></i>
               </div>
               <h3 class="plan-card-name"><%= plan.name %></h3>
-              <p class="plan-card-desc"><%= plan.description || 'Full-featured enterprise suite' %></p>
+              <% if (plan.description) { %>
+                <p class="plan-card-desc"><%= plan.description %></p>
+              <% } %>
             </div>
 
             <div class="plan-card-pricing">
               <span class="plan-price-currency">KES</span>
               <span class="plan-price-amount"><%= Number(plan.monthlyPrice).toLocaleString() %></span>
-              <span class="plan-price-period">/ month</span>
-            </div>
-
-            <div class="plan-trial-tag">
-              <i class="uil uil-check"></i> Free 30-Day Trial
+              <span class="plan-price-period">/ mo</span>
             </div>
 
             <ul class="plan-features-list">
               <li>
                 <i class="uil uil-check text-success"></i>
-                <span>Up to <strong><%= plan.maxUsers %></strong> Users</span>
+                <span>Up to <strong><%= plan.maxUsers %></strong> users</span>
               </li>
               <li>
                 <i class="uil uil-check text-success"></i>
-                <span>Up to <strong><%= plan.maxProjects %></strong> Projects</span>
+                <span>Up to <strong><%= plan.maxProjects %></strong> projects</span>
               </li>
               <li>
                 <i class="uil uil-check text-success"></i>
-                <span><strong><%= plan.maxStorageMb >= 1000 ? (plan.maxStorageMb/1000) + ' GB' : plan.maxStorageMb + ' MB' %></strong> Cloud Storage</span>
+                <span><strong><%= plan.maxStorageMb >= 1000 ? (plan.maxStorageMb/1000) + ' GB' : plan.maxStorageMb + ' MB' %></strong> storage</span>
               </li>
               <li>
                 <i class="uil uil-check text-success"></i>
-                <span>Invoicing & M-Pesa</span>
+                <span>Invoicing &amp; M-Pesa</span>
               </li>
               <% if (plan.features && plan.features.reports) { %>
               <li>
                 <i class="uil uil-check text-success"></i>
-                <span>Financial & Tax Reports</span>
+                <span>Financial &amp; tax reports</span>
               </li>
               <% } %>
               <% if (plan.features && plan.features.maintenance) { %>
               <li>
                 <i class="uil uil-check text-success"></i>
-                <span>Maintenance SLAs</span>
-              </li>
-              <% } %>
-              <% if (plan.features && (plan.features.api || plan.features.whitelabel)) { %>
-              <li>
-                <i class="uil uil-check text-success"></i>
-                <span>API & Whitelabel</span>
+                <span>Maintenance retainers</span>
               </li>
               <% } %>
             </ul>
           </div>
         <% }); %>
       <% } else { %>
-        <!-- Fallback Starter Card -->
         <div class="onboarding-plan-card selected" data-plan-id="default" role="radio" aria-checked="true">
           <div class="plan-card-header">
             <h3 class="plan-card-name">Starter Plan</h3>
-            <p class="plan-card-desc">Perfect for small businesses and growing teams</p>
+            <p class="plan-card-desc">Core projects and invoicing</p>
           </div>
           <div class="plan-card-pricing">
             <span class="plan-price-currency">KES</span>
             <span class="plan-price-amount">1,500</span>
-            <span class="plan-price-period">/ month</span>
+            <span class="plan-price-period">/ mo</span>
           </div>
-          <div class="plan-trial-tag">30-Day Free Trial</div>
         </div>
       <% } %>
     </div>
 
-    <!-- Submit Button -->
-    <button type="submit" class="btn btn-primary btn-block btn-lg" id="registerBtn">
-      <span class="btn-text">
-        <i class="uil uil-rocket" style="margin-right: 6px;"></i>
-        Start 30-Day Free Trial
-      </span>
+    <button type="submit" class="btn btn-primary btn-block btn-lg" id="registerBtn" data-loading-text="Creating workspace...">
+      <span class="btn-text">Create Workspace</span>
       <span class="btn-loader">
         <i class="uil uil-spinner-alt spinner"></i>
       </span>
     </button>
-
-    <div class="auth-guarantee-note">
-      <i class="uil uil-shield-check" style="color: #10b981; font-size: 1.15rem;"></i>
-      <span>Zero risk: No payment required upfront. Upgrade, change, or cancel anytime.</span>
-    </div>
   </form>
 
   <div class="auth-form-footer">
@@ -215,7 +230,6 @@
 <script>
   (function() {
     'use strict';
-    // Plan card selection interactions
     var planCards = document.querySelectorAll('.onboarding-plan-card');
     var planInput = document.getElementById('selectedPlanId');
 

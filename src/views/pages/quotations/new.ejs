@@ -1,5 +1,6 @@
 <!-- ═══════════════════════════════════════════════════════════════════
      Create Quotation Form View
+     Multi-line builder, standalone client/project optional, VAT toggle
      ═══════════════════════════════════════════════════════════════════ -->
 
 <div class="quotations-new-page">
@@ -9,89 +10,136 @@
         <i class="uil uil-arrow-left"></i>
         <span>Back to Quotations</span>
       </a>
-
-      <h1 class="page-title">Generate New Quotation</h1>
-      <p class="page-subtitle">Prepare an estimate or proposal for a client.</p>
+      <h1 class="page-title">New Quotation</h1>
+      <p class="page-subtitle">Prepare a professional price estimate — no pre-created client or project required.</p>
     </div>
   </div>
 
-  <div class="card max-w-form">
+  <% if (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) { %>
+    <div class="notice-banner notice-banner-info mb-4">
+      <i class="uil uil-file-alt notice-banner-icon"></i>
+      <div class="notice-banner-content">
+        <strong class="notice-banner-title">Pay-Per-Document Mode (KES <%= typeof payPerQuotationPrice !== 'undefined' ? payPerQuotationPrice : 10 %> / Quotation)</strong>
+        <p class="notice-banner-text">
+          Build and preview your quotation for free. Pay KES <%= typeof payPerQuotationPrice !== 'undefined' ? payPerQuotationPrice : 10 %> via M-Pesa to unlock PDF download &amp; printing. After payment, you can edit all contents except the automated quotation number.
+        </p>
+      </div>
+    </div>
+  <% } %>
+
+  <div class="card max-w-wide">
     <div class="card-body">
       <form action="/quotations/new" method="POST" class="form-stack">
+        <%- include('../../partials/doc-recipient-project-fields', {
+          docNumberInputId: 'quotationNumber',
+          docNumberFieldName: 'quotationNumber',
+          docNumberLabel: 'Quotation Number *',
+          docNumberValue: quotationNumber,
+          lockDocNumber: true,
+          selectedClientId: '',
+          selectedProjectId: typeof preselectedProjectId !== 'undefined' ? preselectedProjectId : '',
+          initialRecipientName: '',
+          initialRecipientEmail: '',
+          initialRecipientPhone: '',
+          initialRecipientAddress: '',
+          initialRecipientKraPin: '',
+          clients,
+          projects,
+        }) %>
+
+        <div class="form-row-2-1">
+          <div class="form-group">
+            <label for="title" class="form-label">Quotation Subject *</label>
+            <input type="text" id="title" name="title" class="form-input" placeholder="e.g. Website Redesign &amp; Maintenance Proposal" required>
+          </div>
+          <div class="form-group">
+            <label for="validUntil" class="form-label">Valid Until *</label>
+            <% const defaultValid = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0]; %>
+            <input type="date" id="validUntil" name="validUntil" class="form-input" value="<%= defaultValid %>" placeholder="Select validity date" required>
+          </div>
+        </div>
+
+        <div class="mt-4 mb-2 flex items-center justify-between">
+          <h3 class="font-semibold text-primary">Quotation Line Items</h3>
+          <button type="button" class="btn btn-sm btn-secondary" id="btn-add-line-item">
+            <i class="uil uil-plus"></i>
+            <span>Add Item</span>
+          </button>
+        </div>
+
+        <div id="line-items-container" class="line-item-builder">
+          <div class="line-item-row">
+            <div class="line-item-grid">
+              <div class="form-group">
+                <label class="form-label">Item / Scope Description *</label>
+                <input type="text" class="form-input" name="itemDescriptions" required placeholder="e.g. Phase 1 Architecture &amp; Implementation">
+              </div>
+              <div class="form-group">
+                <label class="form-label">Quantity *</label>
+                <input type="number" step="any" min="1" class="form-input" name="itemQuantities" value="1" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Unit Price (KES) *</label>
+                <input type="number" step="0.01" min="0" class="form-input" name="itemUnitPrices" required placeholder="0.00">
+              </div>
+              <div class="line-item-remove-wrapper">
+                <button type="button" class="btn btn-sm btn-ghost btn-remove-item" aria-label="Remove item" title="Remove item">
+                  <i class="uil uil-trash-alt"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VAT Option Box -->
+        <% const defaultQuoteVat = typeof tenantVatRegistered !== 'undefined' ? tenantVatRegistered : true; %>
+        <div class="vat-option-box">
+          <div class="vat-option-main">
+            <input type="checkbox" id="includeVat" name="includeVat" value="true" class="form-check-input" <%= defaultQuoteVat ? 'checked' : '' %>>
+            <div>
+              <label for="includeVat" class="vat-option-title">Apply Kenya VAT (16%)</label>
+              <p class="vat-option-desc">Uncheck for 0% tax-exempt quotations.</p>
+            </div>
+          </div>
+          <div id="vat-mode-badge">
+            <span class="badge <%= defaultQuoteVat ? 'badge-success' : 'badge-subtle' %>">
+              <%= defaultQuoteVat ? 'VAT Included (16%)' : 'No VAT (0% Exempt)' %>
+            </span>
+          </div>
+        </div>
+
+        <!-- Real-Time Calculation Preview -->
+        <div class="invoice-live-summary">
+          <div class="live-summary-row">
+            <span>Subtotal (Net):</span>
+            <strong id="live-subtotal">KES 0.00</strong>
+          </div>
+          <div class="live-summary-row" id="live-vat-row">
+            <span id="live-vat-label"><%= defaultQuoteVat ? 'VAT (16% Standard):' : 'VAT (0% Exempt / Zero-Rated):' %></span>
+            <strong id="live-vat">KES 0.00</strong>
+          </div>
+          <div class="live-summary-row live-summary-grand">
+            <span>Estimated Total:</span>
+            <strong class="text-primary-color" id="live-grand-total">KES 0.00</strong>
+          </div>
+        </div>
+
         <div class="form-row">
           <div class="form-group">
-            <label for="quotationNumber" class="form-label">Quotation Number *</label>
-            <input type="text" id="quotationNumber" name="quotationNumber" class="form-input" value="<%= quotationNumber %>" required readonly>
+            <label for="notes" class="form-label">Additional Client Notes</label>
+            <textarea id="notes" name="notes" class="form-input" rows="2" placeholder="Delivery schedule, validity notes, or special remarks..."></textarea>
           </div>
           <div class="form-group">
-            <label for="clientId" class="form-label">Client *</label>
-            <select id="clientId" name="clientId" class="form-select" required>
-              <option value="">Select a Client</option>
-              <% clients.forEach(function(c) { %>
-                <option value="<%= c.id %>"><%= c.name %></option>
-              <% }); %>
-            </select>
+            <label for="terms" class="form-label">Terms &amp; Conditions</label>
+            <textarea id="terms" name="terms" class="form-input" rows="2">Valid for 30 days. 50% deposit required upon commencement.</textarea>
           </div>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label for="title" class="form-label">Quotation Title / Subject</label>
-            <input type="text" id="title" name="title" class="form-input" placeholder="e.g. Website Redesign & Maintenance" required>
-          </div>
-          <div class="form-group">
-            <label for="projectId" class="form-label">Linked Project (Optional)</label>
-            <select id="projectId" name="projectId" class="form-select">
-              <option value="">None / General</option>
-              <% projects.forEach(function(p) { %>
-                <option value="<%= p.id %>"><%= p.name %> (<%= p.code %>)</option>
-              <% }); %>
-            </select>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="validUntil" class="form-label">Valid Until *</label>
-          <input type="date" id="validUntil" name="validUntil" class="form-input" placeholder="e.g. 2026-10-30" required>
-        </div>
-
-        <div class="line-item-row mt-4">
-          <h3 class="font-semibold text-primary mb-3">Initial Scope Item</h3>
-          <div class="form-group mb-3">
-            <label for="itemDescription" class="form-label">Item Description *</label>
-            <input type="text" id="itemDescription" name="itemDescription" class="form-input" placeholder="e.g. Phase 1 Architecture & Implementation" required>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label for="itemQty" class="form-label">Quantity *</label>
-              <input type="number" id="itemQty" name="itemQty" class="form-input" value="1" min="1" step="any" required>
-            </div>
-            <div class="form-group">
-              <label for="itemPrice" class="form-label">Unit Price (KES) *</label>
-              <input type="number" id="itemPrice" name="itemPrice" class="form-input" placeholder="0.00" min="0" step="any" required>
-            </div>
-          </div>
-          <div class="mt-3 flex items-center justify-between text-xs text-muted flex-wrap gap-2">
-            <span>Standard Kenya VAT (16%) is automatically added to the quote.</span>
-            <span class="font-semibold text-primary">Preview Total: <strong id="quote-preview-total">KES 0.00</strong></span>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="terms" class="form-label">Terms & Conditions</label>
-          <textarea id="terms" name="terms" class="form-input" rows="2">Valid for 30 days. 50% deposit required upon commencement.</textarea>
-        </div>
-
-        <div class="form-group">
-          <label for="notes" class="form-label">Additional Client Notes</label>
-          <textarea id="notes" name="notes" class="form-input" rows="2" placeholder="Any special remarks or delivery schedule..."></textarea>
         </div>
 
         <div class="form-actions">
           <a href="/quotations" class="btn btn-secondary">Cancel</a>
           <button type="submit" class="btn btn-primary" id="btn-submit-quotation">
             <i class="uil uil-check"></i>
-            <span>Create & Send Quotation</span>
+            <span><%= (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) ? 'Continue to Preview & Unlock' : 'Create Quotation' %></span>
           </button>
         </div>
       </form>

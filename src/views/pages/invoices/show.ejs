@@ -1,187 +1,252 @@
 <!-- ═══════════════════════════════════════════════════════════════════
-     Invoice Details & Print View
-     Compliant with KRA eTIMS Tax Invoice Standards
+     Invoice Details & Responsive Preview Workspace
+     Compliant with KRA eTIMS Tax Invoice Standards + Pay-Per-Doc Unlock
      ═══════════════════════════════════════════════════════════════════ -->
 
-<div class="invoice-detail-page">
-  <div class="page-header">
-    <div class="page-title-group">
-      <a href="/invoices" class="btn btn-sm btn-secondary mb-2">
-        <i class="uil uil-arrow-left"></i>
-        <span>Back to Invoices</span>
-      </a>
-      <h1 class="page-title">Invoice <%= invoice.invoice_number %></h1>
-      <p class="page-subtitle">Commercial Tax Invoice &bull; Client: <strong><%= invoice.client_name || 'Valued Client' %></strong></p>
-    </div>
-    <div class="page-actions" style="display: flex; gap: 8px; flex-wrap: wrap;">
-      <% if (typeof isSubscriptionCancelled !== 'undefined' && isSubscriptionCancelled) { %>
-        <button type="button" class="btn btn-secondary disabled" title="Subscription cancelled. Renew to download PDF." disabled style="opacity: 0.55; cursor: not-allowed;">
-          <i class="uil uil-lock"></i>
-          <span>Download PDF (Locked)</span>
-        </button>
-        <button type="button" class="btn btn-secondary disabled" title="Subscription cancelled. Renew to print." disabled style="opacity: 0.55; cursor: not-allowed;">
-          <i class="uil uil-lock"></i>
-          <span>Print (Locked)</span>
-        </button>
-        <button type="button" class="btn btn-secondary disabled" title="Subscription cancelled. Transactions are disabled." disabled style="opacity: 0.55; cursor: not-allowed;">
-          <i class="uil uil-lock"></i>
-          <span>Record Payment (Locked)</span>
-        </button>
-      <% } else { %>
-        <a href="/invoices/<%= invoice.id %>/pdf" class="btn btn-secondary" id="btn-download-pdf" target="_blank">
-          <i class="uil uil-file-download-alt"></i>
-          <span>Download PDF</span>
-        </a>
-        <button type="button" class="btn btn-secondary" id="btn-print-invoice" data-action="print">
-          <i class="uil uil-print"></i>
-          <span>Print</span>
-        </button>
+<%
+  const hasInvoiceVat = (invoice.include_vat !== false) && parseFloat(invoice.tax_amount || 0) > 0;
+  const isInvoicePaid = invoice.status === 'PAID';
+  const docLocked = Boolean(typeof isDocLocked !== 'undefined' && isDocLocked);
+  const subCancelled = Boolean(typeof isSubscriptionCancelled !== 'undefined' && isSubscriptionCancelled);
+  const canExport = !subCancelled && !docLocked;
+  const balanceNum = parseFloat(invoice.balance_due || 0);
+  const totalNum = parseFloat(invoice.total_amount || 0);
+  const paidNum = parseFloat(invoice.amount_paid || 0);
+  const effectiveDocPrice = typeof docUnlockPrice !== 'undefined' ? docUnlockPrice : 10;
+  const df = (typeof tenant !== 'undefined' && tenant && tenant.displayFields) ? tenant.displayFields : {};
+%>
 
-        <!-- Record Manual Payment -->
-        <button type="button" class="btn btn-success" onclick="openManualPaymentModal()">
-          <i class="uil uil-bill"></i>
-          <span>Record Manual Payment</span>
-        </button>
-      <% } %>
-
-      <!-- Edit Invoice -->
-      <% if (invoice.quotation_id) { %>
-        <a href="/quotations/<%= invoice.quotation_id %>/edit" class="btn btn-secondary" title="Invoice originated from Quotation. Editing updates both.">
-          <i class="uil uil-edit"></i>
-          <span>Edit Quotation</span>
-        </a>
-      <% } else { %>
-        <a href="/invoices/<%= invoice.id %>/edit" class="btn btn-secondary" title="Edit Invoice">
-          <i class="uil uil-edit"></i>
-          <span>Edit Invoice</span>
-        </a>
-      <% } %>
-
-      <!-- Delete Invoice -->
-      <form action="/invoices/<%= invoice.id %>/delete" method="POST" style="display: inline-block; margin: 0;" onsubmit="return confirm('Are you sure you want to delete this invoice? Associated payment and tax records will be removed, and source quotation status will be reverted if linked.');">
-        <button type="submit" class="btn btn-outline-danger" title="Delete Invoice">
-          <i class="uil uil-trash-alt"></i>
-          <span>Delete</span>
-        </button>
-      </form>
-
-      <!-- Manual Status Update -->
-      <button type="button" class="btn btn-secondary" onclick="openStatusModal()">
-        <i class="uil uil-exchange"></i>
-        <span>Status: <strong><%= invoice.status %></strong></span>
-      </button>
-
-      <% if (parseFloat(invoice.balance_due) > 0) { %>
-        <button type="button" class="btn btn-primary" id="btn-pay-mpesa" data-action="mpesa-pay" data-amount="<%= invoice.balance_due %>">
-          <i class="uil uil-mobile-android"></i>
-          <span>Pay via M-Pesa</span>
-        </button>
-      <% } %>
-    </div>
-  </div>
-
-  <% if (typeof isSubscriptionCancelled !== 'undefined' && isSubscriptionCancelled) { %>
-    <div class="alert alert-danger mb-4" style="border-left: 4px solid var(--danger); background: #fef2f2; padding: 14px 18px; border-radius: 8px;">
-      <div class="flex-between">
-        <div class="flex-align-center gap-2">
-          <i class="uil uil-lock text-danger" style="font-size: 1.4rem;"></i>
-          <div>
-            <strong style="color: #991b1b;">Document Access Restricted &bull; Subscription Cancelled</strong>
-            <div style="font-size: 0.85rem; color: #7f1d1d;">
-              Printing, PDF downloads, and transaction settlements are locked until your organization renews its subscription.
-            </div>
-          </div>
+<div class="invoice-detail-page doc-detail-page">
+  <!-- Unified Responsive Document Hero -->
+  <section class="card doc-hero mb-5">
+    <div class="doc-hero-top">
+      <div class="doc-hero-identity">
+        <div class="proj-breadcrumb">
+          <a href="/invoices" class="proj-back-link">
+            <i class="uil uil-arrow-left"></i>
+            <span>Invoices</span>
+          </a>
+          <span class="proj-crumb-sep" aria-hidden="true">/</span>
+          <span class="proj-code-chip"><%= invoice.invoice_number %></span>
         </div>
+
+        <div class="doc-hero-title-row">
+          <h1 class="doc-hero-title">Invoice <%= invoice.invoice_number %></h1>
+          <% if (isInvoicePaid) { %>
+            <span class="badge badge-success">Paid</span>
+          <% } else if (invoice.status === 'OVERDUE') { %>
+            <span class="badge badge-danger">Overdue</span>
+          <% } else if (invoice.status === 'PARTIALLY_PAID') { %>
+            <span class="badge badge-warning">Partially Paid</span>
+          <% } else if (invoice.status === 'SENT') { %>
+            <span class="badge badge-info">Sent</span>
+          <% } else { %>
+            <span class="badge badge-warning"><%= (invoice.status || 'UNPAID').replace(/_/g, ' ') %></span>
+          <% } %>
+
+          <% if (docLocked) { %>
+            <span class="badge badge-warning"><i class="uil uil-lock"></i> Unlock Required (KES <%= effectiveDocPrice %>)</span>
+          <% } else if (invoice.requires_doc_payment && invoice.doc_payment_status === 'PAID') { %>
+            <span class="badge badge-success"><i class="uil uil-check-circle"></i> Unlocked</span>
+          <% } %>
+        </div>
+
+        <div class="doc-hero-meta">
+          <span><i class="uil uil-user"></i> <strong><%= invoice.client_name || 'Valued Client' %></strong></span>
+          <% if (invoice.project_name) { %>
+            <span class="doc-meta-sep" aria-hidden="true">&bull;</span>
+            <span><i class="uil uil-folder"></i> <%= invoice.project_name %> (<%= invoice.project_code %>)</span>
+          <% } %>
+          <span class="doc-meta-sep" aria-hidden="true">&bull;</span>
+          <span>Due <%= new Date(invoice.due_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) %></span>
+        </div>
+      </div>
+
+      <div class="doc-hero-amount">
+        <span class="doc-hero-amount-label"><%= isInvoicePaid ? 'Total Settled' : 'Balance Due' %></span>
+        <strong class="doc-hero-amount-value <%= isInvoicePaid ? 'text-success' : 'text-primary' %>">
+          <%= formatKES(isInvoicePaid ? totalNum : balanceNum) %>
+        </strong>
+        <% if (!isInvoicePaid && paidNum > 0) { %>
+          <span class="text-xs text-muted">Paid <%= formatKES(paidNum) %> of <%= formatKES(totalNum) %></span>
+        <% } %>
+      </div>
+    </div>
+
+    <!-- Clean, Zero-Overflow Action Toolbar -->
+    <div class="doc-action-bar">
+      <div class="doc-action-group">
+        <% if (docLocked) { %>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openDocUnlockModal()">
+            <i class="uil uil-mobile-android"></i>
+            <span>Pay KES <%= effectiveDocPrice %> &amp; Download PDF</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openDocUnlockModal()" title="Pay KES <%= effectiveDocPrice %> to unlock printing">
+            <i class="uil uil-lock"></i>
+            <span>Print</span>
+          </button>
+        <% } else if (subCancelled) { %>
+          <button type="button" class="btn btn-secondary btn-sm" title="Renew subscription to download PDF." disabled>
+            <i class="uil uil-lock"></i>
+            <span>Download PDF</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" title="Renew subscription to print." disabled>
+            <i class="uil uil-lock"></i>
+            <span>Print</span>
+          </button>
+        <% } else { %>
+          <a href="/invoices/<%= invoice.id %>/pdf" class="btn btn-primary btn-sm" id="btn-download-pdf" target="_blank" rel="noopener noreferrer">
+            <i class="uil uil-file-download-alt"></i>
+            <span>Download PDF</span>
+          </a>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-print-invoice" data-action="print">
+            <i class="uil uil-print"></i>
+            <span>Print</span>
+          </button>
+          <% if (balanceNum > 0) { %>
+            <button type="button" class="btn btn-success btn-sm" onclick="openManualPaymentModal()">
+              <i class="uil uil-bill"></i>
+              <span>Record Payment</span>
+            </button>
+          <% } %>
+          <% if (invoice.public_token) { %>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              id="btnCopyClientPayLink"
+              data-pay-url="<%= appUrl.replace(/\/$/, '') %>/pay/<%= invoice.public_token %>"
+              title="Copy client online payment &amp; download link">
+              <i class="uil uil-link"></i>
+              <span>Copy Pay Link</span>
+            </button>
+          <% } %>
+        <% } %>
+      </div>
+
+      <div class="doc-action-group doc-action-group-end">
+        <% if (invoice.quotation_id) { %>
+          <a href="/quotations/<%= invoice.quotation_id %>/edit" class="btn btn-secondary btn-sm" title="Invoice originated from Quotation. Editing updates both.">
+            <i class="uil uil-edit"></i>
+            <span>Edit Quotation</span>
+          </a>
+        <% } else { %>
+          <a href="/invoices/<%= invoice.id %>/edit" class="btn btn-secondary btn-sm" title="Edit Invoice Contents">
+            <i class="uil uil-edit"></i>
+            <span>Edit</span>
+          </a>
+        <% } %>
+
+        <button type="button" class="btn btn-secondary btn-sm" onclick="openStatusModal()">
+          <i class="uil uil-exchange"></i>
+          <span>Status</span>
+        </button>
+
+        <form id="deleteInvoiceForm" action="/invoices/<%= invoice.id %>/delete" method="POST" class="inline-form">
+          <button
+            type="button"
+            class="btn btn-ghost-danger btn-sm proj-icon-btn"
+            title="Delete Invoice"
+            aria-label="Delete Invoice"
+            onclick="openInvoiceDeleteModal()">
+            <i class="uil uil-trash-alt"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <% if (subCancelled) { %>
+    <div class="notice-banner notice-banner-danger mb-5">
+      <i class="uil uil-lock notice-banner-icon"></i>
+      <div class="notice-banner-content">
+        <strong class="notice-banner-title">Subscription Cancelled</strong>
+        <p class="notice-banner-text">
+          Printing, PDF downloads, and payment recording are disabled until your subscription is renewed (or switch to Pay-Per-Document mode).
+        </p>
+      </div>
+      <div class="flex gap-2 flex-wrap">
         <a href="/subscription/pay" class="btn btn-sm btn-danger">
-          <i class="uil uil-sync"></i> Renew Subscription
+          <i class="uil uil-sync"></i>
+          <span>Renew Plan</span>
         </a>
+        <% if (typeof payPerDocEnabled === 'undefined' || payPerDocEnabled) { %>
+          <form action="/subscription/switch-pay-per-doc" method="POST" class="inline-form">
+            <button type="submit" class="btn btn-sm btn-secondary">Switch to KES <%= effectiveDocPrice %>/Doc</button>
+          </form>
+        <% } %>
       </div>
     </div>
   <% } %>
 
-  <% const hasInvoiceVat = (invoice.include_vat !== false) && parseFloat(invoice.tax_amount || 0) > 0; %>
+  <% if (docLocked) { %>
+    <%- include('../../partials/doc-unlock-modal', {
+      docKind: 'invoice',
+      docId: invoice.id,
+      docNumber: invoice.invoice_number,
+      docUnlockPrice: effectiveDocPrice,
+      autoOpenUnlock: Boolean(typeof autoOpenUnlock !== 'undefined' && autoOpenUnlock),
+      platformMpesa: typeof platformMpesa !== 'undefined' ? platformMpesa : null,
+    }) %>
+  <% } %>
 
   <!-- Document Customization Toolbar -->
   <div class="doc-customizer-bar">
     <div class="doc-customizer-section">
-      <span class="doc-customizer-label">Design Template:</span>
+      <span class="doc-customizer-label">Template:</span>
       <div class="template-selector-group">
-        <button type="button" class="template-btn active" data-template="modern">
-          <i class="uil uil-layer-group"></i>
-          <span>Modern</span>
-        </button>
-        <button type="button" class="template-btn" data-template="corporate">
-          <i class="uil uil-building"></i>
-          <span>Corporate</span>
-        </button>
-        <button type="button" class="template-btn" data-template="classic">
-          <i class="uil uil-file-alt"></i>
-          <span>Classic</span>
-        </button>
-        <button type="button" class="template-btn" data-template="creative">
-          <i class="uil uil-palette"></i>
-          <span>Creative</span>
-        </button>
-        <button type="button" class="template-btn" data-template="executive">
-          <i class="uil uil-award"></i>
-          <span>Executive</span>
-        </button>
-        <button type="button" class="template-btn" data-template="compact">
-          <i class="uil uil-table"></i>
-          <span>Compact</span>
-        </button>
-        <button type="button" class="template-btn" data-template="minimal">
-          <i class="uil uil-minus"></i>
-          <span>Minimal</span>
-        </button>
-        <button type="button" class="template-btn" data-template="bold">
-          <i class="uil uil-brush-alt"></i>
-          <span>Bold Banner</span>
-        </button>
+        <button type="button" class="template-btn active" data-template="modern"><i class="uil uil-layer-group"></i><span>Modern</span></button>
+        <button type="button" class="template-btn" data-template="corporate"><i class="uil uil-building"></i><span>Corporate</span></button>
+        <button type="button" class="template-btn" data-template="classic"><i class="uil uil-file-alt"></i><span>Classic</span></button>
+        <button type="button" class="template-btn" data-template="creative"><i class="uil uil-palette"></i><span>Creative</span></button>
+        <button type="button" class="template-btn" data-template="executive"><i class="uil uil-award"></i><span>Executive</span></button>
+        <button type="button" class="template-btn" data-template="compact"><i class="uil uil-table"></i><span>Compact</span></button>
+        <button type="button" class="template-btn" data-template="minimal"><i class="uil uil-minus"></i><span>Minimal</span></button>
+        <button type="button" class="template-btn" data-template="bold"><i class="uil uil-brush-alt"></i><span>Bold Banner</span></button>
       </div>
     </div>
 
-    <div class="doc-customizer-section">
-      <span class="doc-customizer-label">Brand Color:</span>
-      <div class="color-swatches-group">
-        <button type="button" class="color-swatch active" data-color="#4F46E5" title="Indigo" aria-label="Indigo"></button>
-        <button type="button" class="color-swatch" data-color="#059669" title="Emerald" aria-label="Emerald"></button>
-        <button type="button" class="color-swatch" data-color="#2563EB" title="Sapphire" aria-label="Sapphire"></button>
-        <button type="button" class="color-swatch" data-color="#DC2626" title="Ruby" aria-label="Ruby"></button>
-        <button type="button" class="color-swatch" data-color="#D97706" title="Amber" aria-label="Amber"></button>
-        <button type="button" class="color-swatch" data-color="#475569" title="Slate" aria-label="Slate"></button>
-        <button type="button" class="color-swatch" data-color="#9333EA" title="Purple" aria-label="Purple"></button>
-        <button type="button" class="color-swatch" data-color="#0891B2" title="Teal" aria-label="Teal"></button>
-        <div class="color-picker-wrapper" title="Pick Custom Color">
-          <input type="color" class="color-picker-input" value="#4F46E5" aria-label="Custom brand color">
+    <div class="doc-customizer-row-bottom">
+      <div class="doc-customizer-section">
+        <span class="doc-customizer-label">Color:</span>
+        <div class="color-swatches-group">
+          <button type="button" class="color-swatch" data-color="#e8650a" title="Brand Orange" aria-label="Brand Orange"></button>
+          <button type="button" class="color-swatch active" data-color="#4F46E5" title="Indigo" aria-label="Indigo"></button>
+          <button type="button" class="color-swatch" data-color="#059669" title="Emerald" aria-label="Emerald"></button>
+          <button type="button" class="color-swatch" data-color="#2563EB" title="Sapphire" aria-label="Sapphire"></button>
+          <button type="button" class="color-swatch" data-color="#DC2626" title="Ruby" aria-label="Ruby"></button>
+          <button type="button" class="color-swatch" data-color="#D97706" title="Amber" aria-label="Amber"></button>
+          <button type="button" class="color-swatch" data-color="#475569" title="Slate" aria-label="Slate"></button>
+          <button type="button" class="color-swatch" data-color="#9333EA" title="Purple" aria-label="Purple"></button>
+          <button type="button" class="color-swatch" data-color="#0891B2" title="Teal" aria-label="Teal"></button>
+          <div class="color-picker-wrapper" title="Pick Custom Color">
+            <input type="color" class="color-picker-input" value="#e8650a" aria-label="Custom brand color">
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- VAT Option Toggle -->
-    <div class="doc-customizer-section">
-      <span class="doc-customizer-label">VAT Option:</span>
-      <form action="/invoices/<%= invoice.id %>/toggle-vat" method="POST" style="display: inline-block; margin: 0;">
-        <button type="submit" class="btn btn-sm <%= hasInvoiceVat ? 'btn-primary' : 'btn-secondary' %>" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600;" title="Click to <%= hasInvoiceVat ? 'remove VAT (0% Exempt)' : 'apply 16% Standard VAT' %>">
-          <i class="uil <%= hasInvoiceVat ? 'uil-check-circle' : 'uil-minus-circle' %>"></i>
-          <span><%= hasInvoiceVat ? '16% VAT Active' : '0% Exempt (No VAT)' %></span>
-          <span style="font-size: 0.72rem; opacity: 0.85; text-decoration: underline; margin-left: 2px;">(Toggle)</span>
-        </button>
-      </form>
+      <!-- VAT Option Toggle -->
+      <div class="doc-customizer-section">
+        <span class="doc-customizer-label">VAT:</span>
+        <form action="/invoices/<%= invoice.id %>/toggle-vat" method="POST" class="inline-form">
+          <button type="submit" class="btn btn-xs <%= hasInvoiceVat ? 'btn-primary' : 'btn-secondary' %>" title="Switch VAT mode">
+            <i class="uil <%= hasInvoiceVat ? 'uil-check-circle' : 'uil-minus-circle' %>"></i>
+            <span><%= hasInvoiceVat ? '16% VAT Active' : '0% Exempt' %></span>
+          </button>
+        </form>
+      </div>
     </div>
   </div>
 
-  <% const df = (typeof tenant !== 'undefined' && tenant && tenant.displayFields) ? tenant.displayFields : {}; %>
-
+  <!-- Document Preview Sheet -->
   <div class="invoice-sheet document-sheet template-modern"
-       data-default-template="<%= (typeof tenant !== 'undefined' && tenant && tenant.invoiceTemplate) ? tenant.invoiceTemplate : 'modern' %>"
-       data-default-color="<%= (typeof invoice !== 'undefined' && invoice.custom_color) ? invoice.custom_color : ((typeof invoice !== 'undefined' && invoice.tenant_primary_color) ? invoice.tenant_primary_color : ((typeof tenant !== 'undefined' && tenant && tenant.primaryColor) ? tenant.primaryColor : '#4F46E5')) %>">
+       data-default-template="<%= (typeof invoice !== 'undefined' && invoice.template) ? invoice.template : ((typeof tenant !== 'undefined' && tenant && tenant.invoiceTemplate) ? tenant.invoiceTemplate : 'modern') %>"
+       data-default-color="<%= (typeof invoice !== 'undefined' && invoice.custom_color) ? invoice.custom_color : ((typeof invoice !== 'undefined' && invoice.tenant_primary_color) ? invoice.tenant_primary_color : ((typeof tenant !== 'undefined' && tenant && tenant.primaryColor) ? tenant.primaryColor : '#e8650a')) %>">
     <!-- Invoice Header Row -->
     <div class="invoice-header-row">
       <div class="invoice-brand-block">
-        <% const effectiveLogo = invoice.tenant_logo_url || (typeof tenant !== 'undefined' && tenant && tenant.logoUrl) ? (invoice.tenant_logo_url || tenant.logoUrl) : '/icons/icon-96x96.png'; %>
+        <% const effectiveLogo = invoice.tenant_logo_url || ((typeof tenant !== 'undefined' && tenant && tenant.logoUrl) ? tenant.logoUrl : '/icons/icon-96x96.png'); %>
         <div class="doc-logo-wrapper">
-          <img src="<%= effectiveLogo %>" alt="<%= invoice.tenant_name || (typeof tenant !== 'undefined' && tenant ? tenant.name : appName) %> Logo" class="doc-brand-logo">
+          <img src="<%= effectiveLogo %>" alt="<%= invoice.tenant_name || ((typeof tenant !== 'undefined' && tenant) ? tenant.name : appName) %> Logo" class="doc-brand-logo">
         </div>
         <h2><%= invoice.tenant_name || ((typeof tenant !== 'undefined' && tenant) ? tenant.name : appName) %></h2>
         <div>
@@ -194,15 +259,13 @@
           <% if (df.showTenantPhone !== false && (invoice.tenant_phone || (typeof tenant !== 'undefined' && tenant && tenant.phone))) { %>
             <p>Phone: <%= invoice.tenant_phone || ((typeof tenant !== 'undefined' && tenant) ? tenant.phone : '') %></p>
           <% } %>
-          <% if (df.showTenantKraPin !== false) { %>
-            <p><strong>KRA PIN:</strong> <%= invoice.tenant_kra_pin || invoice.tenantKraPin || ((typeof tenant !== 'undefined' && tenant) ? tenant.kraPin : 'P000000000X') %></p>
+          <% if (df.showTenantKraPin !== false && (invoice.tenant_kra_pin || invoice.tenantKraPin || (typeof tenant !== 'undefined' && tenant && tenant.kraPin))) { %>
+            <p><strong>KRA PIN:</strong> <%= invoice.tenant_kra_pin || invoice.tenantKraPin || tenant.kraPin %></p>
           <% } %>
         </div>
       </div>
       <div class="invoice-meta-block">
-        <% const isInvoicePaid = invoice.status === 'PAID'; %>
         <span class="badge <%= isInvoicePaid ? 'badge-success invoice-status-paid' : 'badge-danger invoice-status-unpaid' %> invoice-status-badge">
-          <span class="badge-dot"></span>
           <%= isInvoicePaid ? 'PAID' : 'UNPAID' %>
         </span>
         <% if (!isInvoicePaid && invoice.status && invoice.status !== 'UNPAID' && invoice.status !== 'DRAFT') { %>
@@ -244,10 +307,6 @@
 
     <!-- Items Table -->
     <div class="table-responsive invoice-table-wrapper mb-6">
-      <div class="table-scroll-hint">
-        <i class="uil uil-arrows-h"></i>
-        <span>Swipe horizontally to view all</span>
-      </div>
       <table class="invoice-table">
         <thead>
           <tr>
@@ -320,15 +379,15 @@
         <% } %>
         <div class="invoice-total-line invoice-total-line-grand">
           <span>Grand Total:</span>
-          <span><%= formatKES(parseFloat(invoice.total_amount)) %></span>
+          <span><%= formatKES(totalNum) %></span>
         </div>
         <div class="invoice-total-line text-success font-medium">
           <span>Amount Paid:</span>
-          <span><%= formatKES(parseFloat(invoice.amount_paid)) %></span>
+          <span><%= formatKES(paidNum) %></span>
         </div>
         <div class="invoice-total-line invoice-total-line-balance">
           <span>Balance Due:</span>
-          <span><%= formatKES(parseFloat(invoice.balance_due)) %></span>
+          <span><%= formatKES(balanceNum) %></span>
         </div>
       </div>
     </div>
@@ -340,7 +399,7 @@
       <div class="invoice-settlement-card mb-6">
         <h4 class="invoice-settlement-title">
           <i class="uil uil-credit-card text-primary"></i>
-          <span>Payment & Settlement Details</span>
+          <span>Payment &amp; Settlement Details</span>
         </h4>
         <div class="invoice-settlement-grid">
           <% if (hasBank) { %>
@@ -395,23 +454,21 @@
   <!-- Complete Invoice History & Payment Log -->
   <div class="card mt-6">
     <div class="card-header">
-      <h3 class="card-title">
-        <i class="uil uil-history text-primary"></i>
-        <span>Complete Document History & Ledger</span>
-      </h3>
-      <p class="text-xs text-muted">Chronological timeline of creation, disbursements, and Safaricom M-Pesa receipts</p>
+      <h2 class="card-title">Invoice Activity &amp; Payments</h2>
     </div>
     <div class="card-body">
       <div class="timeline-feed">
         <div class="timeline-entry">
-          <div class="timeline-dot bg-primary"></div>
+          <div class="timeline-marker">
+            <i class="uil uil-file-plus-alt"></i>
+          </div>
           <div class="timeline-content">
-            <div class="timeline-heading">Invoice Generated & Issued</div>
+            <div class="timeline-heading">Invoice Issued</div>
             <div class="timeline-meta">
-              <%= new Date(invoice.created_at || invoice.issue_date).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %> &bull; Status: <span class="badge badge-sm badge-info"><%= invoice.status %></span>
+              <%= new Date(invoice.created_at || invoice.issue_date).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %> &bull; <span class="badge badge-info"><%= invoice.status.replace(/_/g, ' ') %></span>
             </div>
             <div class="text-xs text-muted mt-1">
-              Invoice <%= invoice.invoice_number %> initialized for <%= invoice.client_name %> with total amount of <%= formatKES(parseFloat(invoice.total_amount)) %>.
+              <%= invoice.invoice_number %> issued to <%= invoice.client_name %> for <%= formatKES(totalNum) %>.
               <% if (invoice.quotation_id) { %>
                 <span class="text-primary font-medium">Converted from Quotation #<%= invoice.quotation_id.slice(0, 8) %></span>
               <% } %>
@@ -422,38 +479,39 @@
         <% if (typeof payments !== 'undefined' && payments && payments.length > 0) { %>
           <% payments.forEach(function(pay) { %>
             <div class="timeline-entry">
-              <div class="timeline-dot bg-success"></div>
+              <div class="timeline-marker timeline-marker-success">
+                <i class="uil uil-check-circle"></i>
+              </div>
               <div class="timeline-content">
-                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                <div class="flex-between flex-wrap gap-2">
                   <div class="timeline-heading">
                     Payment Received &bull; <span class="text-success"><%= formatKES(parseFloat(pay.amount)) %></span>
                   </div>
                   <span class="badge badge-success"><%= pay.receipt_number || 'RECEIPT' %></span>
                 </div>
-                <div class="timeline-meta" style="margin-top: 4px;">
-                  <%= new Date(pay.payment_date || pay.created_at).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %> &bull; Method: <strong><%= pay.payment_method %></strong>
+                <div class="timeline-meta mt-1">
+                  <%= new Date(pay.payment_date || pay.created_at).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %> &bull; <strong><%= pay.payment_method %></strong>
                 </div>
                 <div class="text-xs text-muted mt-1">
                   <% if (pay.mpesa_receipt_number) { %>
                     M-Pesa Receipt: <strong><%= pay.mpesa_receipt_number %></strong> &bull; Phone: <%= pay.mpesa_phone_number || 'N/A' %>
                   <% } %>
                   <% if (pay.reference_number) { %>
-                    <span> &bull; Ref / Code: <strong><%= pay.reference_number %></strong></span>
+                    <span>Ref: <strong><%= pay.reference_number %></strong></span>
                   <% } %>
                   <% if (pay.notes) { %>
-                    <div style="margin-top: 4px; color: var(--text-primary); font-style: italic;">
+                    <div class="mt-1 text-primary">
                       <i class="uil uil-comment-alt-notes"></i> <%= pay.notes %>
                     </div>
                   <% } %>
                 </div>
 
-                <!-- Proof of Payment Document Link -->
                 <% if (pay.proof_url) { %>
-                  <div style="margin-top: 8px;">
-                    <a href="<%= pay.proof_url %>" target="_blank" class="btn btn-xs btn-outline-primary" style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; font-size: 0.8rem; border-radius: 6px; text-decoration: none; border: 1px solid var(--primary); color: var(--primary);">
+                  <div class="mt-2">
+                    <a href="<%= pay.proof_url %>" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-outline-primary">
                       <i class="uil uil-paperclip"></i>
                       <span>View Payment Proof (<%= pay.proof_filename || 'Attachment' %>)</span>
-                      <i class="uil uil-external-link-alt" style="font-size: 0.75rem;"></i>
+                      <i class="uil uil-external-link-alt"></i>
                     </a>
                   </div>
                 <% } %>
@@ -466,120 +524,113 @@
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════════════════════════════════
-     Record Manual Payment Modal (with Proof Upload & Note)
-     ═══════════════════════════════════════════════════════════════════ -->
-<div id="modalManualPayment" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); z-index: 1050; align-items: center; justify-content: center; padding: 20px;">
-  <div class="card" style="width: 100%; max-width: 540px; margin: auto; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow-xl); border: 1px solid var(--border-color); animation: fadeIn 0.15s ease-out;">
-    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding: 18px 24px;">
+<!-- Record Manual Payment Modal -->
+<div id="modalManualPayment" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="manualPaymentModalTitle">
+  <div class="modal">
+    <div class="modal-header">
       <div>
-        <h3 class="card-title" style="margin: 0; display: flex; align-items: center; gap: 8px;">
-          <i class="uil uil-bill" style="color: var(--success); font-size: 1.3rem;"></i>
-          <span>Record Manual Payment</span>
-        </h3>
-        <p class="text-xs text-muted" style="margin: 4px 0 0 0;">Record cash, bank wire, or manual M-Pesa settlement for Invoice <%= invoice.invoice_number %></p>
+        <h3 class="modal-title" id="manualPaymentModalTitle">Record Manual Payment</h3>
+        <p class="text-xs text-muted m-0">Cash, bank wire, or manual M-Pesa for <%= invoice.invoice_number %></p>
       </div>
-      <button type="button" class="btn btn-sm btn-subtle" onclick="closeManualPaymentModal()" style="border: none; background: transparent; font-size: 1.2rem; cursor: pointer;">
+      <button type="button" class="modal-close" onclick="closeManualPaymentModal()" aria-label="Close modal">
         <i class="uil uil-times"></i>
       </button>
     </div>
 
-    <form action="/invoices/<%= invoice.id %>/payments/manual" method="POST" enctype="multipart/form-data" style="padding: 24px;">
-      <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: var(--border-radius-md); padding: 12px 16px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
-        <span style="font-size: 0.9rem; color: var(--text-secondary);">Current Balance Due:</span>
-        <strong style="font-size: 1.15rem; color: var(--success);"><%= formatKES(parseFloat(invoice.balance_due)) %></strong>
-      </div>
-
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
-        <div class="form-group" style="margin-bottom: 0;">
-          <label for="manualPaymentAmount" class="form-label" style="font-weight: 600;">Amount Received (KES) *</label>
-          <input type="number" step="any" min="1" id="manualPaymentAmount" name="amount" class="form-input" value="<%= invoice.balance_due %>" required style="font-weight: 700; font-size: 1rem;">
+    <form action="/invoices/<%= invoice.id %>/payments/manual" method="POST" enctype="multipart/form-data">
+      <div class="modal-body form-stack">
+        <div class="surface-inset flex-between">
+          <span class="text-sm text-secondary">Balance Due</span>
+          <strong class="text-success"><%= formatKES(balanceNum) %></strong>
         </div>
 
-        <div class="form-group" style="margin-bottom: 0;">
-          <label for="manualPaymentDate" class="form-label" style="font-weight: 600;">Payment Date *</label>
-          <input type="date" id="manualPaymentDate" name="paymentDate" class="form-input flatpickr-date" placeholder="e.g. 2026-09-28" value="<%= new Date().toISOString().split('T')[0] %>" required>
+        <div class="form-group">
+          <label for="manualPaymentAmount" class="form-label">Amount Received (KES) *</label>
+          <input type="number" step="any" min="1" id="manualPaymentAmount" name="amount" class="form-input" value="<%= invoice.balance_due %>" required>
+        </div>
+
+        <div class="form-group">
+          <label for="manualPaymentDateDate" class="form-label">Payment Date &amp; Time *</label>
+          <% const todayIsoDate = new Date().toISOString().split('T')[0]; %>
+          <div class="fb-datetime-pair" data-datetime-pair>
+            <input type="hidden" id="manualPaymentDate" name="paymentDate" value="<%= todayIsoDate %>" data-dt-hidden>
+            <input type="date" id="manualPaymentDateDate" class="form-input" value="<%= todayIsoDate %>" data-dt-date required>
+            <input type="time" id="manualPaymentDateTime" class="form-input" data-dt-time placeholder="Time">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="manualPaymentMethod" class="form-label">Payment Method *</label>
+            <select id="manualPaymentMethod" name="paymentMethod" class="form-select" required>
+              <option value="BANK_TRANSFER">Bank Wire / Transfer</option>
+              <option value="CASH">Cash Deposit / Cash</option>
+              <option value="MPESA_C2B">Manual M-Pesa (Till / Paybill)</option>
+              <option value="CARD">Debit / Credit Card</option>
+              <option value="CHEQUE">Cheque</option>
+              <option value="MANUAL" selected>Other Manual Payment</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="manualReference" class="form-label">Transaction Reference</label>
+            <input type="text" id="manualReference" name="referenceNumber" class="form-input" placeholder="e.g. QK847HD892 or Slip #8492">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="proofDocument" class="form-label">Payment Proof (Optional)</label>
+          <input type="file" id="proofDocument" name="proofDocument" class="form-input" accept=".pdf,image/png,image/jpeg,image/webp">
+          <small class="text-xs text-muted">Bank slip, M-Pesa screenshot, or receipt (PDF/Image, max 15 MB).</small>
+        </div>
+
+        <div class="form-group">
+          <label for="manualNotes" class="form-label">Notes</label>
+          <textarea id="manualNotes" name="notes" class="form-input" rows="2" placeholder="Optional reference note..."></textarea>
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
-        <div class="form-group" style="margin-bottom: 0;">
-          <label for="manualPaymentMethod" class="form-label" style="font-weight: 600;">Payment Method *</label>
-          <select id="manualPaymentMethod" name="paymentMethod" class="form-select" required>
-            <option value="BANK_TRANSFER">Bank Wire / Transfer</option>
-            <option value="CASH">Cash Deposit / Cash</option>
-            <option value="MPESA_C2B">Manual M-Pesa (Till / Paybill)</option>
-            <option value="CARD">Debit / Credit Card</option>
-            <option value="CHEQUE">Cheque</option>
-            <option value="MANUAL" selected>Other Manual Payment</option>
-          </select>
-        </div>
-
-        <div class="form-group" style="margin-bottom: 0;">
-          <label for="manualReference" class="form-label" style="font-weight: 600;">Transaction Ref / Code</label>
-          <input type="text" id="manualReference" name="referenceNumber" class="form-input" placeholder="e.g. QK847HD892, Slip #8492">
-        </div>
-      </div>
-
-      <!-- Payment Proof Document Upload -->
-      <div class="form-group" style="margin-bottom: 16px;">
-        <label for="proofDocument" class="form-label" style="font-weight: 600;">
-          <i class="uil uil-paperclip text-primary"></i> Upload Payment Proof (Document / Slip / Receipt)
-        </label>
-        <input type="file" id="proofDocument" name="proofDocument" class="form-input" accept=".pdf,image/png,image/jpeg,image/webp" style="padding: 8px;">
-        <small class="text-xs text-muted" style="display: block; margin-top: 4px;">Attach bank deposit slip, M-Pesa screenshot, or signed delivery receipt (PDF or Image, max 15MB).</small>
-      </div>
-
-      <!-- Payment Notes / Memo -->
-      <div class="form-group" style="margin-bottom: 24px;">
-        <label for="manualNotes" class="form-label" style="font-weight: 600;">Payment Note / Remarks (For Future Reference)</label>
-        <textarea id="manualNotes" name="notes" class="form-input" rows="2" placeholder="e.g. Received via Equity Bank Westlands branch; verified by accountant."></textarea>
-      </div>
-
-      <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border-color); padding-top: 18px;">
+      <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeManualPaymentModal()">Cancel</button>
-        <button type="submit" class="btn btn-success" style="display: inline-flex; align-items: center; gap: 6px;">
-          <i class="uil uil-check-circle"></i>
-          <span>Save Payment & Update Invoice</span>
+        <button type="submit" class="btn btn-success">
+          <i class="uil uil-check"></i>
+          <span>Save Payment</span>
         </button>
       </div>
     </form>
   </div>
 </div>
 
-<!-- ═══════════════════════════════════════════════════════════════════
-     Update Invoice Status Modal
-     ═══════════════════════════════════════════════════════════════════ -->
-<div id="modalUpdateStatus" class="modal-backdrop" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); z-index: 1050; align-items: center; justify-content: center; padding: 20px;">
-  <div class="card" style="width: 100%; max-width: 440px; margin: auto; box-shadow: var(--shadow-xl); border: 1px solid var(--border-color);">
-    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding: 18px 22px;">
-      <h3 class="card-title" style="margin: 0; display: flex; align-items: center; gap: 8px;">
-        <i class="uil uil-exchange text-primary"></i>
-        <span>Change Invoice Status</span>
-      </h3>
-      <button type="button" class="btn btn-sm btn-subtle" onclick="closeStatusModal()" style="border: none; background: transparent; font-size: 1.2rem; cursor: pointer;">
+<!-- Update Invoice Status Modal -->
+<div id="modalUpdateStatus" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="updateStatusModalTitle">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h3 class="modal-title" id="updateStatusModalTitle">Update Invoice Status</h3>
+      <button type="button" class="modal-close" onclick="closeStatusModal()" aria-label="Close modal">
         <i class="uil uil-times"></i>
       </button>
     </div>
 
-    <form action="/invoices/<%= invoice.id %>/status" method="POST" style="padding: 22px;">
-      <div class="form-group" style="margin-bottom: 16px;">
-        <label for="statusSelect" class="form-label" style="font-weight: 600;">Select New Status *</label>
-        <select id="statusSelect" name="status" class="form-select" required>
-          <option value="UNPAID" <%= invoice.status === 'UNPAID' ? 'selected' : '' %>>UNPAID (Pending Payment)</option>
-          <option value="PAID" <%= invoice.status === 'PAID' ? 'selected' : '' %>>PAID (Fully Settled - Clears Remaining Balance)</option>
-          <option value="PARTIALLY_PAID" <%= invoice.status === 'PARTIALLY_PAID' ? 'selected' : '' %>>PARTIALLY_PAID</option>
-          <option value="SENT" <%= invoice.status === 'SENT' ? 'selected' : '' %>>SENT (Awaiting Client Payment)</option>
-          <option value="OVERDUE" <%= invoice.status === 'OVERDUE' ? 'selected' : '' %>>OVERDUE</option>
-          <option value="CANCELLED" <%= invoice.status === 'CANCELLED' ? 'selected' : '' %>>CANCELLED</option>
-          <option value="DRAFT" <%= invoice.status === 'DRAFT' ? 'selected' : '' %>>DRAFT</option>
-        </select>
-        <small class="text-xs text-muted" style="display: block; margin-top: 6px;">
-          Note: Selecting <strong>PAID</strong> will mark the balance due as KES 0.00 and log the manual settlement. Selecting <strong>UNPAID</strong> restores outstanding balance.
-        </small>
+    <form action="/invoices/<%= invoice.id %>/status" method="POST">
+      <div class="modal-body form-stack">
+        <div class="form-group">
+          <label for="statusSelect" class="form-label">Invoice Status *</label>
+          <select id="statusSelect" name="status" class="form-select" required>
+            <option value="UNPAID" <%= invoice.status === 'UNPAID' ? 'selected' : '' %>>Unpaid</option>
+            <option value="PAID" <%= invoice.status === 'PAID' ? 'selected' : '' %>>Paid (Clears Remaining Balance)</option>
+            <option value="PARTIALLY_PAID" <%= invoice.status === 'PARTIALLY_PAID' ? 'selected' : '' %>>Partially Paid</option>
+            <option value="SENT" <%= invoice.status === 'SENT' ? 'selected' : '' %>>Sent</option>
+            <option value="OVERDUE" <%= invoice.status === 'OVERDUE' ? 'selected' : '' %>>Overdue</option>
+            <option value="CANCELLED" <%= invoice.status === 'CANCELLED' ? 'selected' : '' %>>Cancelled</option>
+            <option value="DRAFT" <%= invoice.status === 'DRAFT' ? 'selected' : '' %>>Draft</option>
+          </select>
+          <small class="text-xs text-muted">
+            Setting Paid clears the remaining balance and logs settlement; setting Unpaid restores the outstanding balance.
+          </small>
+        </div>
       </div>
 
-      <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border-color); padding-top: 16px;">
+      <div class="modal-footer">
         <button type="button" class="btn btn-secondary" onclick="closeStatusModal()">Cancel</button>
         <button type="submit" class="btn btn-primary">Update Status</button>
       </div>
@@ -587,37 +638,82 @@
   </div>
 </div>
 
+<!-- Delete Invoice Confirmation Modal -->
+<div id="modalDeleteInvoice" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="deleteInvoiceModalTitle">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h3 class="modal-title" id="deleteInvoiceModalTitle">Delete Invoice</h3>
+      <button type="button" class="modal-close" onclick="closeInvoiceDeleteModal()" aria-label="Close modal">
+        <i class="uil uil-times"></i>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="m-0 text-sm text-secondary">
+        Delete invoice <strong><%= invoice.invoice_number %></strong>? Associated payment records will be removed and any linked quotation reverted.
+      </p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeInvoiceDeleteModal()">Cancel</button>
+      <button type="button" class="btn btn-danger" onclick="document.getElementById('deleteInvoiceForm').submit()">Delete Invoice</button>
+    </div>
+  </div>
+</div>
+
 <script>
   function openManualPaymentModal() {
-    const modal = document.getElementById('modalManualPayment');
-    modal.style.display = 'flex';
+    var modal = document.getElementById('modalManualPayment');
+    if (modal) { modal.classList.add('active'); document.body.style.overflow = 'hidden'; }
   }
   function closeManualPaymentModal() {
-    const modal = document.getElementById('modalManualPayment');
-    modal.style.display = 'none';
+    var modal = document.getElementById('modalManualPayment');
+    if (modal) { modal.classList.remove('active'); if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = ''; }
   }
   function openStatusModal() {
-    const modal = document.getElementById('modalUpdateStatus');
-    modal.style.display = 'flex';
+    var modal = document.getElementById('modalUpdateStatus');
+    if (modal) { modal.classList.add('active'); document.body.style.overflow = 'hidden'; }
   }
   function closeStatusModal() {
-    const modal = document.getElementById('modalUpdateStatus');
-    modal.style.display = 'none';
+    var modal = document.getElementById('modalUpdateStatus');
+    if (modal) { modal.classList.remove('active'); if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = ''; }
+  }
+  function openInvoiceDeleteModal() {
+    var modal = document.getElementById('modalDeleteInvoice');
+    if (modal) { modal.classList.add('active'); document.body.style.overflow = 'hidden'; }
+  }
+  function closeInvoiceDeleteModal() {
+    var modal = document.getElementById('modalDeleteInvoice');
+    if (modal) { modal.classList.remove('active'); if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = ''; }
   }
 
   document.addEventListener('DOMContentLoaded', function() {
-    if (window.location.search.includes('print=1')) {
-      setTimeout(function() {
-        window.print();
-      }, 500);
+    if (window.location.search.includes('print=1') && <%= canExport ? 'true' : 'false' %>) {
+      setTimeout(function() { window.print(); }, 500);
     }
 
-    // Close modals on clicking backdrop
+    var copyBtn = document.getElementById('btnCopyClientPayLink');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', function () {
+        var url = copyBtn.getAttribute('data-pay-url') || '';
+        if (url && navigator.clipboard) {
+          navigator.clipboard.writeText(url).then(function () {
+            if (window.PlatformUI) window.PlatformUI.toast('Client payment link copied to clipboard.', 'success');
+          }).catch(function () {});
+        }
+      });
+    }
+
     window.addEventListener('click', function(e) {
-      const modalPay = document.getElementById('modalManualPayment');
-      const modalStatus = document.getElementById('modalUpdateStatus');
-      if (e.target === modalPay) closeManualPaymentModal();
-      if (e.target === modalStatus) closeStatusModal();
+      if (e.target === document.getElementById('modalManualPayment')) closeManualPaymentModal();
+      if (e.target === document.getElementById('modalUpdateStatus')) closeStatusModal();
+      if (e.target === document.getElementById('modalDeleteInvoice')) closeInvoiceDeleteModal();
+    });
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        closeManualPaymentModal();
+        closeStatusModal();
+        closeInvoiceDeleteModal();
+      }
     });
   });
 </script>

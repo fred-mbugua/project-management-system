@@ -7,8 +7,8 @@
   <!-- Page Header -->
   <div class="page-header">
     <div class="page-title-group">
-      <h1 class="page-title">Welcome back, <%= currentUser ? currentUser.firstName : 'User' %>!</h1>
-      <p class="page-subtitle">Here is the latest operational snapshot for <strong><%= tenant ? tenant.name : 'your organization' %></strong>.</p>
+      <h1 class="page-title"><%= tenant ? tenant.name : 'Workspace' %> Overview</h1>
+      <p class="page-subtitle">Projects, billing, and team deliverables.</p>
     </div>
     <div class="page-actions">
       <% if (hasModuleAccess('projects', 'manage')) { %>
@@ -29,43 +29,43 @@
   <!-- KPI Cards Grid -->
   <div class="kpi-grid">
     <!-- Active Projects -->
-    <div class="kpi-card kpi-card-indigo">
+    <div class="kpi-card">
       <div class="kpi-icon kpi-icon-indigo">
         <i class="uil uil-folder"></i>
       </div>
       <div class="kpi-info">
         <span class="kpi-label">Active Projects</span>
         <span class="kpi-value"><%= stats.activeProjects %></span>
-        <span class="kpi-change"><%= stats.totalProjects %> total projects</span>
+        <span class="kpi-change"><%= stats.totalProjects %> total</span>
       </div>
     </div>
 
     <!-- Revenue Collected -->
-    <div class="kpi-card kpi-card-emerald">
+    <div class="kpi-card">
       <div class="kpi-icon kpi-icon-emerald">
         <i class="uil uil-money-withdraw"></i>
       </div>
       <div class="kpi-info">
         <span class="kpi-label">Revenue Collected</span>
         <span class="kpi-value"><%= stats.formattedReceived %></span>
-        <span class="kpi-change kpi-change-up">From paid invoices</span>
+        <span class="kpi-change kpi-change-up">Paid invoices</span>
       </div>
     </div>
 
     <!-- Outstanding Due -->
-    <div class="kpi-card kpi-card-amber">
+    <div class="kpi-card">
       <div class="kpi-icon kpi-icon-amber">
         <i class="uil uil-clock"></i>
       </div>
       <div class="kpi-info">
         <span class="kpi-label">Outstanding Balance</span>
         <span class="kpi-value"><%= stats.formattedDue %></span>
-        <span class="kpi-change">Pending settlement</span>
+        <span class="kpi-change">Unpaid invoices</span>
       </div>
     </div>
 
     <!-- Tasks In Progress -->
-    <div class="kpi-card kpi-card-cyan">
+    <div class="kpi-card">
       <div class="kpi-icon kpi-icon-cyan">
         <i class="uil uil-check-square"></i>
       </div>
@@ -82,15 +82,7 @@
     <!-- Recent Projects Card -->
     <div class="card">
       <div class="card-header">
-        <div class="card-title-group">
-          <div class="card-title-icon">
-            <i class="uil uil-folder"></i>
-          </div>
-          <div>
-            <h2 class="card-title">Recent Projects</h2>
-            <p class="card-subtitle">Active deliverables and milestones</p>
-          </div>
-        </div>
+        <h2 class="card-title">Recent Projects</h2>
         <a href="/projects" class="card-action-link">
           <span>View All</span>
           <i class="uil uil-arrow-right"></i>
@@ -98,10 +90,6 @@
       </div>
       <div class="card-body-table">
         <% if (recentProjects && recentProjects.length > 0) { %>
-          <div class="table-scroll-hint dashboard-table-scroll-hint">
-            <i class="uil uil-arrows-h"></i>
-            <span>Swipe to view all</span>
-          </div>
           <div class="table-responsive">
             <table class="table dashboard-table">
               <thead>
@@ -124,11 +112,11 @@
                     <td data-label="Client"><%= proj.client_name || 'Internal' %></td>
                     <td data-label="Status">
                       <% if (proj.status === 'IN_PROGRESS') { %>
-                        <span class="badge badge-info"><span class="badge-dot"></span>In Progress</span>
+                        <span class="badge badge-info">In Progress</span>
                       <% } else if (proj.status === 'COMPLETED') { %>
-                        <span class="badge badge-success"><span class="badge-dot"></span>Completed</span>
+                        <span class="badge badge-success">Completed</span>
                       <% } else { %>
-                        <span class="badge badge-warning"><span class="badge-dot"></span><%= proj.status %></span>
+                        <span class="badge badge-warning"><%= proj.status.replace(/_/g, ' ') %></span>
                       <% } %>
                     </td>
                   </tr>
@@ -140,7 +128,7 @@
           <div class="empty-state">
             <div class="empty-state-icon"><i class="uil uil-folder"></i></div>
             <p class="empty-state-title">No projects yet</p>
-            <p class="empty-state-message">Create your first project to begin tracking milestones and tasks.</p>
+            <p class="empty-state-message">Create a project to track milestones and tasks.</p>
           </div>
         <% } %>
       </div>
@@ -149,15 +137,7 @@
     <!-- Recent Invoices Card -->
     <div class="card">
       <div class="card-header">
-        <div class="card-title-group">
-          <div class="card-title-icon">
-            <i class="uil uil-bill"></i>
-          </div>
-          <div>
-            <h2 class="card-title">Recent Invoices</h2>
-            <p class="card-subtitle">Latest billings and payment settlements</p>
-          </div>
-        </div>
+        <h2 class="card-title">Recent Invoices</h2>
         <a href="/invoices" class="card-action-link">
           <span>View All</span>
           <i class="uil uil-arrow-right"></i>
@@ -165,10 +145,6 @@
       </div>
       <div class="card-body-table">
         <% if (recentInvoices && recentInvoices.length > 0) { %>
-          <div class="table-scroll-hint dashboard-table-scroll-hint">
-            <i class="uil uil-arrows-h"></i>
-            <span>Swipe to view all</span>
-          </div>
           <div class="table-responsive">
             <table class="table dashboard-table">
               <thead>
@@ -191,13 +167,13 @@
                     <td data-label="Amount"><strong><%= formatKES(parseFloat(inv.total_amount)) %></strong></td>
                     <td data-label="Status">
                       <% if (inv.status === 'PAID') { %>
-                        <span class="badge badge-success"><span class="badge-dot"></span>Paid</span>
+                        <span class="badge badge-success">Paid</span>
                       <% } else if (inv.status === 'SENT') { %>
-                        <span class="badge badge-info"><span class="badge-dot"></span>Sent</span>
+                        <span class="badge badge-info">Sent</span>
                       <% } else if (inv.status === 'OVERDUE') { %>
-                        <span class="badge badge-danger"><span class="badge-dot"></span>Overdue</span>
+                        <span class="badge badge-danger">Overdue</span>
                       <% } else { %>
-                        <span class="badge badge-secondary"><span class="badge-dot"></span><%= inv.status %></span>
+                        <span class="badge badge-secondary"><%= inv.status.replace(/_/g, ' ') %></span>
                       <% } %>
                     </td>
                   </tr>
@@ -209,7 +185,7 @@
           <div class="empty-state">
             <div class="empty-state-icon"><i class="uil uil-receipt"></i></div>
             <p class="empty-state-title">No invoices yet</p>
-            <p class="empty-state-message">Bill clients and record payments by generating your first invoice.</p>
+            <p class="empty-state-message">Create an invoice to bill clients and record payments.</p>
           </div>
         <% } %>
       </div>
@@ -220,17 +196,13 @@
   <div class="card mt-6">
     <div class="card-header">
       <h2 class="card-title">Active Team Tasks</h2>
-      <a href="/projects" class="text-sm text-primary font-medium flex items-center gap-1">
+      <a href="/projects" class="card-action-link">
         <span>View All</span>
         <i class="uil uil-arrow-right"></i>
       </a>
     </div>
     <div class="card-body-table">
       <% if (recentTasks && recentTasks.length > 0) { %>
-        <div class="table-scroll-hint dashboard-table-scroll-hint">
-          <i class="uil uil-arrows-h"></i>
-          <span>Swipe to view all</span>
-        </div>
         <div class="table-responsive">
           <table class="table dashboard-table">
             <thead>
@@ -259,11 +231,11 @@
                   </td>
                   <td data-label="Status">
                     <% if (task.status === 'COMPLETED') { %>
-                      <span class="badge badge-success"><span class="badge-dot"></span>Done</span>
+                      <span class="badge badge-success">Done</span>
                     <% } else if (task.status === 'IN_PROGRESS') { %>
-                      <span class="badge badge-info"><span class="badge-dot"></span>In Progress</span>
+                      <span class="badge badge-info">In Progress</span>
                     <% } else { %>
-                      <span class="badge badge-secondary"><%= task.status %></span>
+                      <span class="badge badge-secondary"><%= task.status.replace(/_/g, ' ') %></span>
                     <% } %>
                   </td>
                 </tr>
@@ -275,7 +247,7 @@
         <div class="empty-state">
           <div class="empty-state-icon"><i class="uil uil-check-square"></i></div>
           <p class="empty-state-title">No active tasks</p>
-          <p class="empty-state-message">All tasks are currently completed or none have been assigned.</p>
+          <p class="empty-state-message">All assigned tasks are completed.</p>
         </div>
       <% } %>
     </div>

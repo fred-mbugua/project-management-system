@@ -272,6 +272,7 @@ export interface Tenant {
   invoiceNotes?: string | null;
   paymentTerms?: string | null;
   bankDetails?: string | null;
+  paymentOptions?: import('../utils/paymentOptions').PaymentOption[] | null;
   darajaConsumerKey?: string | null;
   darajaConsumerSecret?: string | null;
   darajaPasskey?: string | null;

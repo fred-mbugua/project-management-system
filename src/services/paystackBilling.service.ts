@@ -114,11 +114,14 @@ async function sendSubscriptionPaidEmail(params: {
       portalUrl: `${appConfig.appUrl}/dashboard`,
     });
 
-    await emailService.sendEmail({
-      to: ownerEmail,
-      subject: `Payment Confirmed: Subscription Activated for ${params.tenantName}`,
-      html: emailHtml,
-    });
+    emailService.queueEmail(
+      {
+        to: ownerEmail,
+        subject: `Payment Confirmed: Subscription Activated for ${params.tenantName}`,
+        html: emailHtml,
+      },
+      `subscription-paid:${params.reference}`
+    );
   } catch (err: any) {
     psLogger.warn('Failed to send Paystack confirmation email', { error: err?.message });
   }

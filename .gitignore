@@ -4,8 +4,10 @@ node_modules/
 # Build output
 dist/
 
-# Environment
+# Environment (never commit real secrets)
 .env
+.env.*
+!.env.example
 
 # Uploads
 public/uploads/*

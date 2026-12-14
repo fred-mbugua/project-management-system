@@ -1,0 +1,44 @@
+<%#
+  Payment & settlement block for invoices and quotations.
+  Params: doc (invoice/quotation row with tenant_* joins), df (display fields),
+          reference (document number), referenceLabel ('Account' | 'Reference').
+  Option HTML is sanitised on save and again by resolveDocumentPaymentOptions.
+%>
+<%
+  const _options = resolveDocumentPaymentOptions({
+    paymentOptions: doc.tenant_payment_options,
+    bankDetails: doc.tenant_bank_details,
+    showPaymentOptions: df.showBankDetails !== false,
+  });
+  const _mpesa = buildMpesaPaymentLine({
+    shortcode: doc.tenant_daraja_shortcode,
+    shortcodeType: doc.tenant_daraja_shortcode_type,
+    reference: reference,
+    referenceLabel: referenceLabel,
+    show: df.showMpesaDetails !== false,
+  });
+%>
+<% if (_options.length || _mpesa) { %>
+  <div class="invoice-settlement-card mb-6">
+    <h4 class="invoice-settlement-title">
+      <i class="uil uil-credit-card text-primary"></i>
+      <span>Payment &amp; settlement details</span>
+    </h4>
+    <div class="invoice-settlement-grid">
+      <% if (_mpesa) { %>
+        <div class="settlement-grid-item">
+          <span class="settlement-label"><%= _mpesa.title %></span>
+          <div class="settlement-value settlement-rich">
+            <% _mpesa.parts.forEach(function (part) { %><p><%= part.label %>: <strong style="white-space: nowrap;"><%= part.value %></strong></p><% }) %>
+          </div>
+        </div>
+      <% } %>
+      <% _options.forEach(function (opt) { %>
+        <div class="settlement-grid-item">
+          <% if (opt.title) { %><span class="settlement-label"><%= opt.title %></span><% } %>
+          <div class="settlement-value settlement-rich"><%- opt.html %></div>
+        </div>
+      <% }) %>
+    </div>
+  </div>
+<% } %>

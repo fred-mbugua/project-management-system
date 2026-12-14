@@ -519,6 +519,34 @@
               <i class="uil uil-expand-arrows-alt"></i>
               <span>Full view</span>
             </button>
+            <div class="dropdown gantt-export" id="ganttExportMenu" data-export-url="/projects/<%= project.id %>/gantt/export">
+              <button type="button" class="btn btn-secondary btn-xs" id="btnGanttExport" aria-haspopup="true" aria-expanded="false" title="Download this Gantt chart">
+                <i class="uil uil-import"></i>
+                <span>Download</span>
+              </button>
+              <div class="dropdown-menu gantt-export-menu" role="menu" aria-labelledby="btnGanttExport">
+                <div class="gantt-export-group">Visual</div>
+                <button type="button" class="dropdown-item" role="menuitem" data-gantt-export="pdf"><i class="uil uil-file-alt"></i><span>PDF</span><small>auto paper size, landscape</small></button>
+                <button type="button" class="dropdown-item" role="menuitem" data-gantt-export="pdf" data-paper="a3"><i class="uil uil-file-alt"></i><span>PDF · A3</span><small>large-format print</small></button>
+                <button type="button" class="dropdown-item" role="menuitem" data-gantt-export="pdf" data-paper="fit"><i class="uil uil-file-alt"></i><span>PDF · single page</span><small>entire chart, no breaks</small></button>
+                <button type="button" class="dropdown-item" role="menuitem" data-gantt-export="png"><i class="uil uil-image"></i><span>PNG image</span><small>high resolution</small></button>
+                <button type="button" class="dropdown-item" role="menuitem" data-gantt-export="jpeg"><i class="uil uil-image"></i><span>JPEG image</span><small>smaller file</small></button>
+                <button type="button" class="dropdown-item" role="menuitem" data-gantt-export="svg"><i class="uil uil-vector-square"></i><span>SVG</span><small>scalable vector</small></button>
+                <div class="dropdown-divider"></div>
+                <div class="gantt-export-group">Data</div>
+                <button type="button" class="dropdown-item" role="menuitem" data-gantt-export="xlsx"><i class="uil uil-table"></i><span>Excel (.xlsx)</span></button>
+                <button type="button" class="dropdown-item" role="menuitem" data-gantt-export="csv"><i class="uil uil-file-blank"></i><span>CSV</span></button>
+                <button type="button" class="dropdown-item" role="menuitem" data-gantt-export="json"><i class="uil uil-brackets-curly"></i><span>JSON</span></button>
+                <div class="dropdown-divider"></div>
+                <div class="gantt-export-group">Scheduling tools</div>
+                <button type="button" class="dropdown-item" role="menuitem" data-gantt-export="mspdi"><i class="uil uil-sitemap"></i><span>Microsoft Project (.xml)</span><small>also ProjectLibre, GanttProject</small></button>
+                <div class="dropdown-divider"></div>
+                <label class="gantt-export-scope">
+                  <input type="checkbox" id="ganttExportUseFilters" checked>
+                  <span>Use current zoom &amp; filters</span>
+                </label>
+              </div>
+            </div>
             <% if (allowTaskEdits) { %>
               <button type="button" class="btn btn-primary btn-xs" data-open-modal="modalAddTask">
                 <i class="uil uil-plus"></i>

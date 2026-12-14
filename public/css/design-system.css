@@ -1339,3 +1339,105 @@ td.cell-actions .table-actions { white-space: nowrap; flex-wrap: nowrap; }
 #etimsResult.hidden { display: none; }
 .einvoicing-status strong { font-size: var(--text-sm); font-weight: 600; }
 .display-field-item.is-disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ==========================================================================
+   26. Payment options editor (Settings)
+   ========================================================================== */
+.pay-options { display: flex; flex-direction: column; gap: var(--space-3); }
+.pay-options-list { display: flex; flex-direction: column; gap: var(--space-3); }
+.pay-options-empty { margin: 0; font-size: var(--text-sm); }
+
+.pay-option {
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md);
+  background: var(--bg-primary);
+}
+.pay-option.is-off .pay-option-body { opacity: 0.55; }
+.pay-option-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border-color);
+}
+.pay-option-title { flex: 1 1 auto; min-width: 0; font-weight: 600; }
+.pay-option-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+  margin: 0;
+}
+.pay-option-actions { display: inline-flex; gap: 2px; }
+.pay-option-body { padding: var(--space-3); }
+
+.pay-option-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-bottom: var(--space-2);
+}
+.pay-option-tool {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--border-radius-sm, 6px);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 16px;
+  cursor: pointer;
+}
+.pay-option-tool:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+.pay-option-tool:focus-visible { outline: 2px solid var(--primary-500, currentColor); outline-offset: 1px; }
+
+.pay-option-editor {
+  min-height: 96px;
+  height: auto;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.pay-option-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.pay-option-editor p { margin: 0; }
+.pay-option-editor ul,
+.pay-option-editor ol { margin: 2px 0; padding-left: 1.4em; }
+.pay-option-editor ul { list-style: disc; }
+.pay-option-editor ol { list-style: decimal; }
+
+.pay-option--builtin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3);
+  background: var(--bg-tertiary);
+}
+.pay-option-builtin-text { display: flex; flex-direction: column; gap: 2px; font-size: var(--text-sm); }
+.pay-option-builtin-title { font-weight: 600; color: var(--text-primary); }
+.pay-option-builtin-hint { font-size: var(--text-xs); color: var(--text-muted); }
+
+.pay-options-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.pay-options-add-label { font-size: var(--text-sm); color: var(--text-muted); margin-right: var(--space-1); }
+
+@media (max-width: 640px) {
+  .pay-option-head { flex-wrap: wrap; }
+  .pay-option-title { flex-basis: 100%; }
+  .pay-option-actions { margin-left: auto; }
+}

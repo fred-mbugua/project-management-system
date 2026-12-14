@@ -10,6 +10,13 @@ import { extractPaginationParams, calculatePagination } from '../utils/paginatio
 import ActionLogService from '../services/actionLog.service';
 import { formatKES } from '../utils/taxCalculator';
 import logger from '../utils/logger';
+import {
+  exportGantt,
+  GANTT_EXPORT_FORMATS,
+  GanttExportFormat,
+  GanttExportUnavailableError,
+} from '../services/ganttExport.service';
+import { buildContentDisposition } from '../utils/filePreview';
 
 const projectLogger = logger.child('ProjectController');
 
@@ -436,6 +443,64 @@ export class ProjectController {
     } catch (error) {
       projectLogger.error('Failed to update task status', { error: String(error) });
       next(error);
+    }
+  };
+
+  /**
+   * Download the project's Gantt chart (PDF, PNG, JPEG, SVG, XLSX, CSV, JSON, MS Project XML)
+   */
+  exportGantt = async (req: Request, res: Response): Promise<void> => {
+    const projectId = String(req.params.id);
+    const format = String(req.query.format || 'pdf').toLowerCase() as GanttExportFormat;
+    if (!GANTT_EXPORT_FORMATS.includes(format)) {
+      res.status(400).json({ success: false, error: 'Unsupported export format.' });
+      return;
+    }
+
+    try {
+      const outcome = await ProjectService.getShowData({ user: req.user, tenantId: req.tenantId, projectId });
+      if (outcome.status !== 'OK') {
+        res.status(outcome.status === 'LOGIN_REQUIRED' ? 401 : 404).json({
+          success: false,
+          error: outcome.status === 'NOT_FOUND' ? outcome.error : 'Please sign in again.',
+        });
+        return;
+      }
+
+      const q = req.query;
+      const str = (v: unknown) => (typeof v === 'string' ? v : '');
+      const tz = parseInt(str(q.tz), 10);
+      const file = await exportGantt(outcome.project, outcome.tasks, format, {
+        zoom: str(q.zoom),
+        status: str(q.status),
+        assignee: str(q.assignee),
+        search: str(q.q),
+        showDeps: str(q.deps) !== '0',
+        tzOffsetMin: Number.isFinite(tz) ? tz : 0,
+        paper: str(q.paper),
+      });
+
+      await ActionLogService.record(req, {
+        action: AuditAction.EXPORT,
+        entityType: 'PROJECT',
+        entityId: projectId,
+        description: `Exported Gantt chart (${format.toUpperCase()}) for project "${outcome.project.name}"`,
+        metadata: { projectId, format },
+      }).catch(() => undefined);
+
+      res.setHeader('Content-Type', file.mime);
+      res.setHeader('Content-Disposition', buildContentDisposition('attachment', file.filename));
+      res.setHeader('Content-Length', String(file.buffer.length));
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.end(file.buffer);
+    } catch (error: any) {
+      if (error instanceof GanttExportUnavailableError) {
+        res.status(503).json({ success: false, error: error.message + ' Try SVG, Excel or CSV instead.' });
+        return;
+      }
+      projectLogger.error('Failed to export Gantt chart', { error: String(error), projectId, format });
+      res.status(500).json({ success: false, error: 'Could not generate the Gantt export. Please try again.' });
     }
   };
 

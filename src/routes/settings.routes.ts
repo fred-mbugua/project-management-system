@@ -5,6 +5,7 @@ import { requireAuth } from '../middleware/auth';
 import { resolveTenant } from '../middleware/tenant';
 import { requireModuleAccess } from '../middleware/rbac';
 import { uploadLogo } from '../middleware/upload';
+import { limiters } from '../middleware/rateLimit';
 
 const router = Router();
 
@@ -39,8 +40,8 @@ router.post('/test-payment', requireModuleAccess('settings', 'manage'), settings
 router.post('/register-c2b', requireModuleAccess('settings', 'manage'), settingsController.registerC2bUrls);
 router.post('/etims/activate', requireModuleAccess('settings', 'manage'), settingsController.activateEtims);
 router.post('/etims/disconnect', requireModuleAccess('settings', 'manage'), settingsController.disconnectEtims);
-router.post('/test-email', requireModuleAccess('settings', 'manage'), settingsController.testEmailConfig);
-router.post('/test-whatsapp', requireModuleAccess('settings', 'manage'), settingsController.testWhatsappConfig);
+router.post('/test-email', limiters.outboundMessaging, requireModuleAccess('settings', 'manage'), settingsController.testEmailConfig);
+router.post('/test-whatsapp', limiters.outboundMessaging, requireModuleAccess('settings', 'manage'), settingsController.testWhatsappConfig);
 // TODO(security): Enforce CSRF synchronizer token when global CSRF middleware is enabled
 router.post('/whatsapp-webhook/rotate', requireModuleAccess('settings', 'manage'), settingsController.rotateWhatsappWebhook);
 

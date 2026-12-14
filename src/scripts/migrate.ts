@@ -13,6 +13,12 @@ import { runMigration as runUserPermissionsMigration } from './migrate_user_perm
 import { runMigration as runSubscriptionManagementMigration } from './migrate_subscription_management';
 import { runMigration as runPayPalMigration } from './migrate_paypal_settings';
 import { runMigration as runWhitelistMigration } from './migrate_whitelist_and_cancellation';
+import { runStandalonePayPerDocGoogleMigration } from './migrate_standalone_payperdoc_google';
+import { runMpesaC2bMigration } from './migrate_mpesa_c2b';
+import { runPlatformMpesaC2bMigration } from './migrate_platform_mpesa_c2b';
+import { runPlatformC2bExtraMigration } from './migrate_platform_c2b_extra';
+import { runPaystackCardsMigration } from './migrate_paystack_cards';
+import { runTaskGanttMigration } from './migrate_task_gantt';
 import { runTaxClassificationMigration } from './migrate_tax_classification_and_pricing_mode';
 import { runCalendarWhatsappEmailMigration } from './migrate_calendar_whatsapp_email';
 import { runWhatsappWebhooksMigration } from './migrate_whatsapp_webhooks';
@@ -20,6 +26,10 @@ import { runReceiptsAndCurrenciesMigration } from './migrate_receipts_and_curren
 import { runGlobalUsdPricingMigration } from './migrate_global_usd_pricing';
 import { runTaxEinvoicingMigration } from './migrate_tax_einvoicing';
 import { runEncryptTenantCredentialsMigration } from './migrate_encrypt_tenant_credentials';
+import { runPaymentOptionsMigration } from './migrate_payment_options';
+import { runPushNotificationsMigration } from './migrate_push_notifications';
+import { runAnalyticsMigration } from './migrate_analytics';
+import { runBackgroundJobsMigration } from './migrate_background_jobs';
 
 const migrateLogger = logger.child('Migrate');
 
@@ -39,6 +49,13 @@ export async function runMigration(closePool: boolean = true): Promise<void> {
     await runSubscriptionManagementMigration();
     await runPayPalMigration();
     await runWhitelistMigration();
+    // Must precede the tax migration, which backfills from quotations/invoices.include_vat
+    await runStandalonePayPerDocGoogleMigration();
+    await runMpesaC2bMigration();
+    await runPlatformMpesaC2bMigration();
+    await runPlatformC2bExtraMigration();
+    await runPaystackCardsMigration();
+    await runTaskGanttMigration();
     await runTaxClassificationMigration();
     await runCalendarWhatsappEmailMigration();
     await runWhatsappWebhooksMigration();
@@ -46,6 +63,10 @@ export async function runMigration(closePool: boolean = true): Promise<void> {
     await runGlobalUsdPricingMigration();
     await runTaxEinvoicingMigration();
     await runEncryptTenantCredentialsMigration();
+    await runPaymentOptionsMigration();
+    await runPushNotificationsMigration();
+    await runAnalyticsMigration();
+    await runBackgroundJobsMigration();
 
     migrateLogger.info('✅ All database migrations completed successfully!');
   } catch (error: any) {

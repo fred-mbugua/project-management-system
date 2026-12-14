@@ -4,7 +4,7 @@
 
 import { query, pool } from '../config/database';
 
-async function runMigration() {
+export async function runPlatformC2bExtraMigration() {
   await query(`
     ALTER TABLE platform_payment_settings
       ADD COLUMN IF NOT EXISTS mpesa_c2b_environment VARCHAR(20) DEFAULT '',
@@ -13,11 +13,12 @@ async function runMigration() {
   console.log('✅ Platform C2B environment & shortcode type columns ready.');
 }
 
-runMigration()
-  .catch((err) => {
-    console.error('❌ Migration failed:', err);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await pool.end();
-  });
+if (require.main === module) {
+  runPlatformC2bExtraMigration()
+    .then(() => pool.end())
+    .catch(async (err) => {
+      console.error('❌ Migration failed:', err);
+      await pool.end();
+      process.exit(1);
+    });
+}

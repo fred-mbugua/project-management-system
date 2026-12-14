@@ -18,6 +18,7 @@ router.post('/:id/edit', requireModuleAccess('projects', 'manage'), projectContr
 router.post('/:id/tasks', requireModuleAccess('projects', 'view'), projectController.addTask);
 router.post('/:id/tasks/:taskId/edit', requireModuleAccess('projects', 'view'), projectController.updateTask);
 router.post('/:id/tasks/:taskId/status', requireModuleAccess('projects', 'view'), projectController.updateTaskStatus);
+router.get('/:id/gantt/export', requireModuleAccess('projects', 'view'), projectController.exportGantt);
 router.post('/:id/tasks/:taskId/schedule', requireModuleAccess('projects', 'view'), projectController.updateTaskSchedule);
 router.get('/:id/documents/:docId/preview', requireModuleAccess('projects', 'view'), projectController.previewDocument);
 router.get('/:id/documents/:docId/preview-data', requireModuleAccess('projects', 'view'), projectController.previewDocumentData);

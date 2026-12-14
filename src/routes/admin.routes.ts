@@ -6,8 +6,11 @@
 import { Router } from 'express';
 import adminController from '../controllers/AdminController';
 import auditController from '../controllers/AuditController';
+import analyticsController from '../controllers/AnalyticsController';
 import { requireAuth } from '../middleware/auth';
 import { requireSuperAdmin } from '../middleware/rbac';
+import { limiters } from '../middleware/rateLimit';
+import { queueController } from '../controllers/QueueController';
 
 const router = Router();
 
@@ -24,6 +27,10 @@ router.post('/tenants/:id/toggle-whitelist', adminController.toggleTenantWhiteli
 router.post('/tenants/:id/subscription', adminController.updateTenantSubscription);
 router.post('/tenants/scan-subscriptions', adminController.scanSubscriptions);
 
+// Background job queue monitoring (JSON)
+router.get('/queue', queueController.stats);
+router.post('/queue/retry', queueController.retry);
+
 // Subscription Plans Management
 router.get('/plans', adminController.listPlans);
 router.post('/plans', adminController.createPlan);
@@ -38,10 +45,14 @@ router.post('/payment-settings/register-c2b', adminController.registerPlatformC2
 // Platform Email (SMTP) & WhatsApp Business API Configuration
 router.get('/notifications', adminController.getNotificationSettings);
 router.post('/notifications', adminController.updateNotificationSettings);
-router.post('/notifications/test-email', adminController.testPlatformEmail);
-router.post('/notifications/test-whatsapp', adminController.testPlatformWhatsapp);
+router.post('/notifications/test-email', limiters.outboundMessaging, adminController.testPlatformEmail);
+router.post('/notifications/test-whatsapp', limiters.outboundMessaging, adminController.testPlatformWhatsapp);
 // TODO(security): Enforce CSRF synchronizer token when global CSRF middleware is enabled
 router.post('/notifications/whatsapp-webhook/rotate', adminController.rotatePlatformWhatsappWebhook);
+
+// Platform Analytics (traffic, tenant usage, billing & payment exports)
+router.get('/analytics', analyticsController.index);
+router.get('/analytics/export', analyticsController.export);
 
 // System Error Diagnostics
 router.get('/error-logs', auditController.errorLogs);

@@ -6,7 +6,7 @@
 
 import { query, pool } from '../config/database';
 
-async function runMigration() {
+export async function runPaystackCardsMigration() {
   console.log('Running Paystack saved cards & automated billing migration...');
 
   // 1. Add Paystack currency option on platform_payment_settings
@@ -100,11 +100,12 @@ async function runMigration() {
   console.log('✅ Paystack saved cards & automated billing migration complete.');
 }
 
-runMigration()
-  .catch((err) => {
-    console.error('❌ Migration failed:', err);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await pool.end();
-  });
+if (require.main === module) {
+  runPaystackCardsMigration()
+    .then(() => pool.end())
+    .catch(async (err) => {
+      console.error('❌ Migration failed:', err);
+      await pool.end();
+      process.exit(1);
+    });
+}

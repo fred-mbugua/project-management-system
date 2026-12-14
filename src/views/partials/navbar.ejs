@@ -16,6 +16,37 @@
   </div>
 
   <div class="navbar-right">
+    <% if (typeof isAuthenticated !== 'undefined' && isAuthenticated) { %>
+    <!-- Notifications Bell -->
+    <div class="notif-menu" id="notifMenu">
+      <button class="navbar-icon-btn notif-bell-btn" id="notifBellBtn" type="button" aria-label="Notifications" aria-haspopup="true" aria-expanded="false" title="Notifications">
+        <i class="uil uil-bell"></i>
+        <span class="notif-bell-count hidden" id="notifBellCount" aria-live="polite"></span>
+      </button>
+      <div class="notif-dropdown" id="notifDropdown" role="menu" aria-label="Notifications">
+        <div class="notif-dropdown-header">
+          <span class="notif-dropdown-title">Notifications</span>
+          <button type="button" class="notif-link-btn" id="notifMarkAllBtn">Mark all as read</button>
+        </div>
+        <div class="notif-push-cta hidden" id="notifPushCta">
+          <i class="uil uil-mobile-vibrate"></i>
+          <div class="notif-push-cta-text">
+            <strong>Get alerts on this device</strong>
+            <span id="notifPushCtaDesc">Payments, deadlines and task assignments, even when the app is closed.</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="notifPushCtaBtn">Turn on</button>
+        </div>
+        <div class="notif-dropdown-list" id="notifDropdownList">
+          <div class="notif-empty">Loading…</div>
+        </div>
+        <div class="notif-dropdown-footer">
+          <a href="/notifications">View all</a>
+          <a href="/notifications?tab=settings"><i class="uil uil-setting"></i> Settings</a>
+        </div>
+      </div>
+    </div>
+    <% } %>
+
     <!-- Theme Toggle -->
     <button class="navbar-icon-btn" id="themeToggle" aria-label="Toggle theme" title="Toggle dark mode">
       <i class="uil uil-sun icon-sun"></i>
@@ -45,6 +76,10 @@
         <a href="/profile" class="dropdown-item" id="dropdown-profile">
           <i class="uil uil-user"></i>
           <span>My profile</span>
+        </a>
+        <a href="/notifications?tab=settings" class="dropdown-item" id="dropdown-notification-settings">
+          <i class="uil uil-bell"></i>
+          <span>Notification settings</span>
         </a>
         <a href="/settings" class="dropdown-item" id="dropdown-settings">
           <i class="uil uil-setting"></i>

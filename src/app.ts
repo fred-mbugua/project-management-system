@@ -3,7 +3,7 @@
 // Multi-Tenant Project Management, Invoicing & ERP System
 // ══════════════════════════════════════════════════════════════════════
 
-import { EtimsService } from './services/etims.service';
+import { resolveDocumentPaymentOptions, buildMpesaPaymentLine } from './utils/paymentOptions';
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
@@ -38,6 +38,7 @@ import settingsRoutes from './routes/settings.routes';
 import auditRoutes from './routes/audit.routes';
 import profileRoutes from './routes/profile.routes';
 import paymentPortalRoutes from './routes/paymentPortal.routes';
+import notificationRoutes from './routes/notification.routes';
 import { handleDarajaDocUnlockCallback } from './services/docUnlock.service';
 import {
   handleDarajaC2bValidation,
@@ -60,8 +61,6 @@ import {
 } from './services/whatsappWebhook.service';
 import subscriptionRoutes from './routes/subscription.routes';
 import marketingRoutes from './routes/marketing.routes';
-import { recurringBillingService } from './services/recurringBilling.service';
-import { subscriptionBillingService } from './services/subscriptionBilling.service';
 import { registerStaticAssetMiddleware } from './utils/staticAssets';
 import {
   formatCurrency,
@@ -69,6 +68,14 @@ import {
   OTHER_WORLD_CURRENCIES,
 } from './utils/currencies';
 import { pricingCurrencyMiddleware } from './utils/pricingCurrency';
+import { analyticsTrackerMiddleware, handleConsent, flushAnalyticsBuffer } from './services/analyticsTracker.service';
+import { crossSiteRequestGuard } from './middleware/requestOrigin';
+import { limiters } from './middleware/rateLimit';
+import { runSecurityConfigChecks } from './config/securityChecks';
+import { ensureBackgroundJobsSchema } from './scripts/migrate_background_jobs';
+import type { StartedWorker } from './worker';
+
+runSecurityConfigChecks();
 
 const app = express();
 const PgSession = connectPgSimple(session);
@@ -117,6 +124,7 @@ app.use(
           'https://js.paystack.co',
           'https://static.cloudflareinsights.com',
           'https://*.cloudflareinsights.com',
+          'https://www.gstatic.com',
         ],
         scriptSrcAttr: ["'none'"],
         imgSrc: ["'self'", 'data:', 'blob:', 'https:', 'https://*.paypalobjects.com', 'https://*.paypal.com'],
@@ -130,6 +138,10 @@ app.use(
           'https://checkout.paystack.com',
           'https://cloudflareinsights.com',
           'https://*.cloudflareinsights.com',
+          'https://www.gstatic.com',
+          'https://fcm.googleapis.com',
+          'https://fcmregistrations.googleapis.com',
+          'https://firebaseinstallations.googleapis.com',
         ],
         frameSrc: [
           "'self'",
@@ -173,6 +185,18 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Cookie parsing
 app.use(cookieParser(appConfig.sessionSecret));
+
+// Reject state-changing requests coming from other sites (CSRF), before any handler runs
+app.use(crossSiteRequestGuard);
+
+// Coarse flood guard on writes (per instance). Provider webhooks under /api/ have their own checks.
+app.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS' || req.path.startsWith('/api/')) {
+    next();
+    return;
+  }
+  limiters.globalWrites(req, res, next);
+});
 
 // Geo-aware global pricing display currency (KES for Kenya, USD outside Kenya)
 app.use(pricingCurrencyMiddleware(appConfig.nodeEnv === 'production'));
@@ -230,6 +254,8 @@ app.use((req, res, next) => {
 
   // Currency helpers available in all templates
   res.locals.formatCurrency = formatCurrency;
+  res.locals.resolveDocumentPaymentOptions = resolveDocumentPaymentOptions;
+  res.locals.buildMpesaPaymentLine = buildMpesaPaymentLine;
   // Turns enum values such as IN_PROGRESS or TENANT_ADMIN into "In progress" / "Tenant admin"
   res.locals.humanize = (value: unknown): string => {
     const text = String(value ?? '').replace(/_/g, ' ').trim().toLowerCase();
@@ -250,6 +276,11 @@ app.use((req, res, next) => {
 // ──────────────────────────────────────────────
 // Route Registration
 // ──────────────────────────────────────────────
+
+// Privacy-aware page view tracking (records after the response finishes)
+app.use(analyticsTrackerMiddleware);
+// Cookie notice choice (accept / decline analytics cookies)
+app.post('/analytics/consent', handleConsent);
 
 // Public routes (no auth required)
 app.use('/', marketingRoutes);
@@ -295,6 +326,7 @@ app.use('/settings', settingsRoutes);
 app.use('/profile', profileRoutes);
 app.use('/subscription', subscriptionRoutes);
 app.use('/audit-logs', auditRoutes);
+app.use('/notifications', notificationRoutes);
 
 // Health check
 app.get('/health', (_req, res) => {
@@ -332,15 +364,54 @@ app.use(globalErrorHandler);
 
 const PORT = appConfig.port;
 
-app.listen(PORT, () => {
+// Background jobs (emails, WhatsApp, receipt PDFs, push, scheduled billing) are processed by a
+// worker. By default one runs inside this process so nothing is ever left unprocessed; the PM2
+// config sets START_EMBEDDED_WORKER=false on the web app and runs dist/worker.js separately,
+// which keeps PDF rendering and slow provider APIs off the web servers. Running several
+// embedded workers is safe: jobs are claimed with SKIP LOCKED and cron slots are deduplicated.
+const startEmbeddedWorker = process.env.START_EMBEDDED_WORKER !== 'false';
+let embeddedWorker: StartedWorker | null = null;
+
+const server = app.listen(PORT, () => {
   logger.info(`🚀 ${appConfig.appName} is running`, {
     port: PORT,
     env: appConfig.nodeEnv,
     url: `http://localhost:${PORT}`,
+    embeddedWorker: startEmbeddedWorker,
   });
-  recurringBillingService.initCron();
-  subscriptionBillingService.startScheduledChecker();
-  EtimsService.startScheduler();
+
+  ensureBackgroundJobsSchema().catch((err) =>
+    logger.error('Could not prepare background job tables', { error: err?.message })
+  );
+
+  if (startEmbeddedWorker) {
+    // Lazy import keeps worker-only code (cron, handlers) out of web-only processes.
+    import('./worker')
+      .then(({ startWorker }) => startWorker({ embedded: true }))
+      .then((w) => {
+        embeddedWorker = w;
+      })
+      .catch((err) => logger.error('Embedded background worker failed to start', { error: err?.message }));
+  }
 });
+
+// Graceful shutdown: stop taking connections, let in-flight requests and jobs finish.
+let shuttingDown = false;
+async function shutdown(signal: string): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  logger.info(`Received ${signal}, shutting down gracefully`);
+  const forceExit = setTimeout(() => process.exit(1), 30_000);
+  forceExit.unref();
+  server.close();
+  try {
+    await Promise.allSettled([embeddedWorker?.stop(), flushAnalyticsBuffer()]);
+    await pool.end();
+  } finally {
+    process.exit(0);
+  }
+}
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));
 
 export default app;

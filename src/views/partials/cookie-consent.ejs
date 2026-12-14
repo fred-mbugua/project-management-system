@@ -1,0 +1,18 @@
+<!-- Cookie notice: rendered hidden; cookie-consent.js shows it only when no choice is stored -->
+<link rel="stylesheet" href="/css/cookie-consent.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+<section class="cookie-consent" id="cookieConsent" role="dialog" aria-live="polite" aria-labelledby="cookieConsentTitle" aria-describedby="cookieConsentText" hidden>
+  <p class="cookie-consent-title" id="cookieConsentTitle">
+    <i class="uil uil-shield-check" aria-hidden="true"></i>
+    Cookies on <%= typeof appName !== 'undefined' ? appName : 'this site' %>
+  </p>
+  <p class="cookie-consent-text" id="cookieConsentText">
+    We use essential cookies to keep you signed in and secure. With your permission we also set one
+    analytics cookie to count returning visitors so we can improve the product. We never sell this data
+    or use it for advertising. See our <a href="/privacy-policy#cookies">Privacy Policy</a>.
+  </p>
+  <div class="cookie-consent-actions">
+    <button type="button" class="cookie-decline" data-cookie-choice="declined">Essential only</button>
+    <button type="button" class="cookie-accept" data-cookie-choice="accepted">Accept analytics</button>
+  </div>
+</section>
+<script src="/js/cookie-consent.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>" defer></script>

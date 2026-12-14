@@ -160,6 +160,10 @@
     <% if (typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'SUPER_ADMIN') { %>
     <div class="sidebar-section">
       <span class="sidebar-section-title">Platform</span>
+      <a href="/admin/analytics" class="sidebar-link<%= currentPath.startsWith('/admin/analytics') ? ' active' : '' %>" id="nav-admin-analytics">
+        <i class="uil uil-chart-line sidebar-icon"></i>
+        <span>Analytics</span>
+      </a>
       <a href="/admin/tenants" class="sidebar-link<%= currentPath.startsWith('/admin/tenants') ? ' active' : '' %>" id="nav-admin">
         <i class="uil uil-shield-check sidebar-icon"></i>
         <span>Organizations</span>

@@ -4,7 +4,6 @@
 // advances cadences, and dispatches email with online payment links
 // ══════════════════════════════════════════════════════════════════════
 
-import cron from 'node-cron';
 import { InvoiceModel } from '../models/invoice.model';
 import { MaintenanceModel } from '../models/maintenance.model';
 import { TenantModel } from '../models/tenant.model';
@@ -29,6 +28,7 @@ import {
   parseCalendarDate,
 } from '../utils/billingSchedule';
 import logger from '../utils/logger';
+import { JobQueue } from '../queue/jobQueue';
 
 export { BillingCycleInfo };
 
@@ -44,37 +44,8 @@ export interface AutoBillingResult {
 }
 
 export class RecurringBillingService {
-  private isCronInitialized: boolean = false;
-
-  /**
-   * Initialize automated daily midnight cron runner
-   */
-  initCron(): void {
-    if (this.isCronInitialized) return;
-
-    // Run every day at 00:05
-    cron.schedule('5 0 * * *', async () => {
-      billingLogger.info('⏰ Scheduled recurring billing job triggered');
-      try {
-        await this.runAutoBilling();
-      } catch (err: any) {
-        billingLogger.error('Scheduled recurring billing job failed', { error: err?.message });
-      }
-    });
-
-    // Run due automated invoice reminders daily at 08:30
-    cron.schedule('30 8 * * *', async () => {
-      billingLogger.info('⏰ Scheduled due invoice reminders job triggered');
-      try {
-        await this.runDueInvoiceReminders();
-      } catch (err: any) {
-        billingLogger.error('Scheduled due invoice reminders job failed', { error: err?.message });
-      }
-    });
-
-    this.isCronInitialized = true;
-    billingLogger.info('✅ Recurring billing & due reminder cron runners registered (00:05 & 08:30 daily)');
-  }
+  // Scheduling lives in the background worker (src/workers/scheduler.ts):
+  // runAutoBilling at 00:05 and runDueInvoiceReminders at 08:30 daily.
 
   /**
    * Calculate next due date from a given base date and frequency using UTC anchor-day calendar math
@@ -236,6 +207,18 @@ export class RecurringBillingService {
           if (delivery.emailSent) result.emailsSent++;
           if (delivery.whatsappSent) result.whatsappSent++;
 
+          JobQueue.dispatch('notify.recurringInvoiceSent', {
+            tenantId: schedule.tenant_id,
+            invoiceId: createdInvoice.id,
+            invoiceNumber,
+            clientName: schedule.client_name,
+            totalAmount,
+            currency: createdInvoice.currency || schedule.tenant_default_currency,
+            dueDate: new Date(dueDate).toISOString(),
+            emailSent: delivery.emailSent,
+            whatsappSent: delivery.whatsappSent,
+          });
+
           billingLogger.info(`Successfully generated recurring invoice ${invoiceNumber} for ${schedule.client_name}`);
         } catch (itemErr: any) {
           const msg = `Schedule ${schedule.id} (${schedule.title}) failed: ${itemErr?.message}`;
@@ -348,6 +331,7 @@ export class RecurringBillingService {
             logoUrl: schedule.tenant_logo_url,
             primaryColor: schedule.tenant_primary_color,
             bankDetails: schedule.tenant_bank_details,
+            paymentOptions: schedule.tenant_payment_options,
             darajaShortcode: schedule.tenant_daraja_shortcode,
             darajaShortcodeType: schedule.tenant_daraja_shortcode_type,
           },
@@ -652,6 +636,18 @@ export class RecurringBillingService {
       });
       emailSent = delivery.emailSent;
       whatsappSent = delivery.whatsappSent;
+
+      JobQueue.dispatch('notify.recurringInvoiceSent', {
+        tenantId: schedule.tenant_id,
+        invoiceId: createdInvoice.id,
+        invoiceNumber,
+        clientName: schedule.client_name,
+        totalAmount,
+        currency: createdInvoice.currency || schedule.tenant_default_currency,
+        dueDate: new Date(dueDate).toISOString(),
+        emailSent,
+        whatsappSent,
+      });
 
       return {
         success: true,

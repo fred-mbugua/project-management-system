@@ -365,33 +365,8 @@
       </div>
     </div>
 
-    <!-- Settlement Details -->
-    <% const hasBank = df.showBankDetails !== false && (quotation.tenant_bank_details); %>
-    <% const hasMpesa = df.showMpesaDetails !== false && (quotation.tenant_daraja_shortcode); %>
-    <% if (hasBank || hasMpesa) { %>
-      <div class="invoice-settlement-card mb-6">
-        <h4 class="invoice-settlement-title">
-          <i class="uil uil-credit-card text-primary"></i>
-          <span>Settlement &amp; payment details</span>
-        </h4>
-        <div class="invoice-settlement-grid">
-          <% if (hasBank) { %>
-            <div class="settlement-grid-item">
-              <span class="settlement-label">Bank Settlement Account:</span>
-              <p class="settlement-value"><%= quotation.tenant_bank_details %></p>
-            </div>
-          <% } %>
-          <% if (hasMpesa) { %>
-            <div class="settlement-grid-item">
-              <span class="settlement-label">Safaricom M-Pesa <%= (quotation.tenant_daraja_shortcode_type || 'PAYBILL') %>:</span>
-              <p class="settlement-value">
-                Shortcode: <strong><%= quotation.tenant_daraja_shortcode %></strong> &bull; Reference: <strong><%= quotation.quotation_number %></strong>
-              </p>
-            </div>
-          <% } %>
-        </div>
-      </div>
-    <% } %>
+    <!-- Payment & settlement details -->
+    <%- include('../../partials/document-payment-details', { doc: quotation, df: df, reference: quotation.quotation_number, referenceLabel: 'Reference' }) %>
 
     <!-- Notes & Terms -->
     <% const hasNotes = df.showNotes !== false && quotation.notes; %>

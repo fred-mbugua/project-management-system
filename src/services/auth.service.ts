@@ -37,6 +37,9 @@ const registerSchema = z
     path: ['confirmPassword'],
   });
 
+// bcrypt hash (cost 12) of a random string, used to equalise timing for unknown accounts.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 12);
+
 export class AuthService {
   static async getLoginViewData() {
     const platformSettings = await PlatformPaymentSettingsModel.getSettings();
@@ -78,7 +81,10 @@ export class AuthService {
     const { email, password } = validation.data;
     const user = await UserModel.findByEmail(email);
 
-    if (!user || !user.isActive) {
+    if (!user || !user.isActive || !user.passwordHash) {
+      // Spend the same bcrypt time as a real check so response timing does not reveal
+      // which email addresses have accounts.
+      await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
       return { success: false, error: 'Invalid email or password.' };
     }
 

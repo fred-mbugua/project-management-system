@@ -493,33 +493,8 @@
       </div>
     </div>
 
-    <!-- Settlement Details (Bank & M-Pesa) -->
-    <% const hasBank = df.showBankDetails !== false && (invoice.tenant_bank_details); %>
-    <% const hasMpesa = df.showMpesaDetails !== false && (invoice.tenant_daraja_shortcode); %>
-    <% if (hasBank || hasMpesa) { %>
-      <div class="invoice-settlement-card mb-6">
-        <h4 class="invoice-settlement-title">
-          <i class="uil uil-credit-card text-primary"></i>
-          <span>Payment &amp; settlement details</span>
-        </h4>
-        <div class="invoice-settlement-grid">
-          <% if (hasBank) { %>
-            <div class="settlement-grid-item">
-              <span class="settlement-label">Bank Settlement Account:</span>
-              <p class="settlement-value"><%= invoice.tenant_bank_details %></p>
-            </div>
-          <% } %>
-          <% if (hasMpesa) { %>
-            <div class="settlement-grid-item">
-              <span class="settlement-label">Safaricom M-Pesa <%= (invoice.tenant_daraja_shortcode_type || 'PAYBILL') %>:</span>
-              <p class="settlement-value">
-                Shortcode: <strong><%= invoice.tenant_daraja_shortcode %></strong> &bull; Account: <strong><%= invoice.invoice_number %></strong>
-              </p>
-            </div>
-          <% } %>
-        </div>
-      </div>
-    <% } %>
+    <!-- Payment & settlement details -->
+    <%- include('../../partials/document-payment-details', { doc: invoice, df: df, reference: invoice.invoice_number, referenceLabel: 'Account' }) %>
 
     <!-- Tax verification Banner -->
     <% if (df.showEtimsQr !== false && typeof etims !== 'undefined' && etims) { %>

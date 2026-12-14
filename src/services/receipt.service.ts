@@ -7,6 +7,7 @@
 //  - Automatic & manual dispatch over Email, WhatsApp, or Both
 // ══════════════════════════════════════════════════════════════════════
 
+import { JobQueue } from '../queue/jobQueue';
 import { InvoiceModel } from '../models/invoice.model';
 import { PaymentModel } from '../models/payment.model';
 import { TenantModel } from '../models/tenant.model';
@@ -303,6 +304,7 @@ export class ReceiptService {
         secondaryColor: invoice.tenant_secondary_color,
         accentColor: invoice.tenant_accent_color,
         bankDetails: invoice.tenant_bank_details,
+        paymentOptions: invoice.tenant_payment_options,
         darajaShortcode: invoice.tenant_daraja_shortcode || invoice.daraja_shortcode,
         darajaShortcodeType: invoice.tenant_daraja_shortcode_type || invoice.daraja_shortcode_type,
       },
@@ -446,6 +448,7 @@ export class ReceiptService {
         secondaryColor: invoice.tenant_secondary_color,
         accentColor: invoice.tenant_accent_color,
         bankDetails: invoice.tenant_bank_details,
+        paymentOptions: invoice.tenant_payment_options,
         darajaShortcode: invoice.tenant_daraja_shortcode || invoice.daraja_shortcode,
         darajaShortcodeType: invoice.tenant_daraja_shortcode_type || invoice.daraja_shortcode_type,
       },
@@ -673,8 +676,78 @@ export class ReceiptService {
     invoiceIsNowPaid: boolean;
     overrideSend?: boolean;
     overrideChannel?: ReceiptChannel;
+  }): Promise<{ dispatched: boolean; queued: boolean; outcomes: ReceiptDispatchOutcome[] }> {
+    // Every payment path (manual, STK, C2B, card, PayPal, marked paid) passes through here.
+    // PDF rendering and delivery run on the background worker so payment callbacks and
+    // HTTP requests return immediately and nothing is lost if this process restarts.
+    const eventKey = params.paymentId ? `payment:${params.paymentId}` : `invoice-paid:${params.invoiceId}`;
+
+    JobQueue.dispatch(
+      'notify.paymentReceived',
+      {
+        tenantId: params.tenantId,
+        invoiceId: params.invoiceId,
+        paymentId: params.paymentId || null,
+        trigger: params.trigger,
+      },
+      { dedupeKey: `notify-payment:${eventKey}` }
+    );
+
+    let willSend = true;
+    try {
+      const tenant = await TenantModel.findById(params.tenantId);
+      if (!tenant) return { dispatched: false, queued: false, outcomes: [] };
+      if (params.overrideSend !== undefined) {
+        willSend = params.overrideSend;
+      } else if (params.trigger === 'MARKED_PAID') {
+        willSend = tenant.autoSendFinalReceipt !== false;
+      } else {
+        willSend = tenant.autoSendPaymentReceipt !== false || (params.invoiceIsNowPaid && tenant.autoSendFinalReceipt !== false);
+      }
+    } catch {
+      // Let the worker make the final decision.
+    }
+    if (!willSend) return { dispatched: false, queued: false, outcomes: [] };
+
+    try {
+      const jobId = await JobQueue.enqueue(
+        'receipt.auto',
+        {
+          invoiceId: params.invoiceId,
+          tenantId: params.tenantId,
+          trigger: params.trigger,
+          paymentId: params.paymentId,
+          invoiceIsNowPaid: params.invoiceIsNowPaid,
+          overrideSend: params.overrideSend,
+          overrideChannel: params.overrideChannel,
+        },
+        { dedupeKey: `receipt-auto:${params.trigger}:${eventKey}` }
+      );
+      return { dispatched: false, queued: Boolean(jobId), outcomes: [] };
+    } catch (err: any) {
+      receiptLogger.error('Could not queue automatic receipt dispatch', {
+        invoiceId: params.invoiceId,
+        error: err?.message,
+      });
+      return { dispatched: false, queued: false, outcomes: [] };
+    }
+  }
+
+  /**
+   * Worker side of handleAutomaticReceiptDispatch: builds the receipt PDF(s) and delivers
+   * them according to the tenant's receipt settings. Runs on the background worker.
+   */
+  static async processAutomaticReceiptDispatch(params: {
+    invoiceId: string;
+    tenantId: string;
+    trigger: 'PAYMENT_RECEIVED' | 'MARKED_PAID';
+    paymentId?: string;
+    invoiceIsNowPaid: boolean;
+    overrideSend?: boolean;
+    overrideChannel?: ReceiptChannel;
   }): Promise<{ dispatched: boolean; outcomes: ReceiptDispatchOutcome[] }> {
     const outcomes: ReceiptDispatchOutcome[] = [];
+
     try {
       const tenant = await TenantModel.findById(params.tenantId);
       if (!tenant) return { dispatched: false, outcomes };

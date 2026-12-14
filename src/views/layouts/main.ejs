@@ -38,6 +38,7 @@
   <link rel="stylesheet" href="/css/dashboard.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
   <link rel="stylesheet" href="/css/pickers-and-selects.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
   <link rel="stylesheet" href="/css/design-system.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+  <link rel="stylesheet" href="/css/notifications.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
 
   <%- style %>
 </head>
@@ -113,6 +114,9 @@
   <!-- PWA Install Prompt Banner -->
   <%- include('../partials/pwa-install') %>
 
+  <!-- Cookie notice -->
+  <%- include('../partials/cookie-consent') %>
+
   <!-- Flowbite Datepicker, Platform UI Components & Application Scripts -->
   <script src="/vendor/flowbite-datepicker/datepicker-full.min.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
   <script src="/js/ui-components.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
@@ -120,6 +124,10 @@
 
   <!-- PWA Lifecycle, Service Worker & Install Prompt -->
   <script src="/js/pwa.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
+  <% if (typeof isAuthenticated !== 'undefined' && isAuthenticated) { %>
+  <!-- In-app notifications & Firebase push registration -->
+  <script src="/js/notifications.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
+  <% } %>
 
   <%- script %>
 </body>

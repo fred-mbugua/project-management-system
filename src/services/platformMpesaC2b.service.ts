@@ -325,11 +325,14 @@ async function settleSubscriptionAndEmail(params: {
         newExpiryDateFormatted: newExpiryDate.toLocaleDateString('en-KE', { dateStyle: 'full' }),
         portalUrl: `${appConfig.appUrl}/dashboard`,
       });
-      await emailService.sendEmail({
-        to: ownerEmail,
-        subject: `Payment Confirmed: Subscription Activated for ${params.invoice.tenant_name}`,
-        html: emailHtml,
-      });
+      emailService.queueEmail(
+        {
+          to: ownerEmail,
+          subject: `Payment Confirmed: Subscription Activated for ${params.invoice.tenant_name}`,
+          html: emailHtml,
+        },
+        `subscription-paid:${params.invoice.invoice_number}:${params.cleanRef}`
+      );
     })
     .catch((err) => platC2bLogger.warn('Subscription confirmation email failed', { error: String(err) }));
 

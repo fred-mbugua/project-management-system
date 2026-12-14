@@ -421,6 +421,7 @@ export class PaymentPortalService {
         secondaryColor: invoice.tenant_secondary_color,
         accentColor: invoice.tenant_accent_color,
         bankDetails: invoice.tenant_bank_details,
+        paymentOptions: invoice.tenant_payment_options,
         darajaShortcode: invoice.daraja_shortcode,
         darajaShortcodeType: invoice.daraja_shortcode_type,
       },

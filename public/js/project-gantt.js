@@ -1097,6 +1097,86 @@
       });
     }
 
+    // ── Downloads (rendered server-side so every format is print-accurate) ──
+    var exportWrap = document.getElementById('ganttExportMenu');
+    var exportBtn = document.getElementById('btnGanttExport');
+    if (exportWrap && exportBtn) {
+      var exportMenu = exportWrap.querySelector('.dropdown-menu');
+      var exportBusy = false;
+
+      function setMenuOpen(open) {
+        exportMenu.classList.toggle('active', open);
+        exportBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+
+      exportBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        setMenuOpen(!exportMenu.classList.contains('active'));
+      });
+      exportMenu.addEventListener('click', function (e) { e.stopPropagation(); });
+      document.addEventListener('click', function () { setMenuOpen(false); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenuOpen(false); });
+
+      function filenameFrom(res, fallback) {
+        var cd = res.headers.get('Content-Disposition') || '';
+        var star = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+        if (star) { try { return decodeURIComponent(star[1]); } catch (_e) { /* fall through */ } }
+        var plain = /filename="?([^";]+)"?/i.exec(cd);
+        return plain ? plain[1] : fallback;
+      }
+
+      exportMenu.querySelectorAll('[data-gantt-export]').forEach(function (item) {
+        item.addEventListener('click', async function () {
+          if (exportBusy) return;
+          var format = item.getAttribute('data-gantt-export');
+          var params = new URLSearchParams();
+          params.set('format', format);
+          params.set('tz', String(new Date().getTimezoneOffset()));
+          var paper = item.getAttribute('data-paper');
+          if (paper) params.set('paper', paper);
+          var useFilters = document.getElementById('ganttExportUseFilters');
+          if (!useFilters || useFilters.checked) {
+            params.set('zoom', state.zoom);
+            params.set('status', state.statusFilter);
+            params.set('assignee', state.assigneeFilter);
+            if (state.search.trim()) params.set('q', state.search.trim());
+            params.set('deps', state.showDeps ? '1' : '0');
+          }
+
+          exportBusy = true;
+          setMenuOpen(false);
+          exportBtn.disabled = true;
+          exportBtn.classList.add('is-loading');
+          notify('Preparing your ' + item.querySelector('span').textContent + ' download…', 'info');
+          try {
+            var res = await fetch(exportWrap.getAttribute('data-export-url') + '?' + params.toString(), {
+              credentials: 'same-origin',
+            });
+            if (!res.ok) {
+              var msg = 'Export failed. Please try again.';
+              try { msg = (await res.json()).error || msg; } catch (_e) { /* not JSON */ }
+              throw new Error(msg);
+            }
+            var blob = await res.blob();
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = filenameFrom(res, 'gantt-chart');
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+          } catch (err) {
+            notify((err && err.message) || 'Export failed.', 'error');
+          } finally {
+            exportBusy = false;
+            exportBtn.disabled = false;
+            exportBtn.classList.remove('is-loading');
+          }
+        });
+      });
+    }
+
     // Initial auto-fit render
     var initialSpan = getProjectSummarySpan(state.tasks);
     if (initialSpan) {

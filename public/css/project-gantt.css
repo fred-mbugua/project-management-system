@@ -875,3 +875,56 @@
     display: none;
   }
 }
+
+/* ── Gantt download menu ─────────────────────────────── */
+.gantt-export .gantt-export-menu {
+  min-width: 270px;
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+}
+
+.gantt-export-group {
+  padding: 6px 12px 2px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.gantt-export-menu .dropdown-item small {
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: 0.7rem;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.gantt-export-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 8px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.gantt-export-scope input {
+  accent-color: var(--primary-600);
+}
+
+#btnGanttExport.is-loading {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+@media (max-width: 768px) {
+  .gantt-export .gantt-export-menu { right: auto; left: 0; }
+  .gantt-export-menu .dropdown-item small { display: none; }
+}
+
+/* Let the download menu escape the card's clipping while it is open */
+.gantt-card:has(.gantt-export-menu.active) {
+  overflow: visible;
+}

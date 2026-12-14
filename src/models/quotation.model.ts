@@ -309,7 +309,7 @@ export class QuotationModel {
     const extraTenantCols = includePdfBranding
       ? `, t.secondary_color as tenant_secondary_color,
            t.accent_color as tenant_accent_color,
-           t.bank_details as tenant_bank_details,
+           t.bank_details as tenant_bank_details, t.payment_options as tenant_payment_options,
            t.invoice_template as tenant_invoice_template,
            t.display_fields as tenant_display_fields,
            t.daraja_shortcode as tenant_daraja_shortcode,

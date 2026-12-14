@@ -248,6 +248,8 @@
         <a href="/privacy-policy" class="footer-credit-link">Privacy Policy</a>
         <span class="footer-legal-sep">&middot;</span>
         <a href="/terms-of-service" class="footer-credit-link">Terms of Service</a>
+        <span class="footer-legal-sep">&middot;</span>
+        <button type="button" class="footer-credit-link cookie-settings-link" data-cookie-settings>Cookie settings</button>
       </div>
       <div>
         Platform developed and maintained by <a href="https://freestylecodetechnologies.com" target="_blank"
@@ -256,6 +258,9 @@
       </div>
     </div>
   </footer>
+
+  <!-- Cookie notice -->
+  <%- include('../partials/cookie-consent') %>
 
   <!-- Mobile Navigation & FAQ Accordion Script -->
   <script src="/js/landing.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

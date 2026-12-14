@@ -5,9 +5,9 @@
  * ══════════════════════════════════════════════════════════════════════
  */
 
-const CACHE_NAME = 'pm-erp-v15';
-const STATIC_CACHE = 'pm-erp-static-v15';
-const DYNAMIC_CACHE = 'pm-erp-dynamic-v15';
+const CACHE_NAME = 'pm-erp-v16';
+const STATIC_CACHE = 'pm-erp-static-v16';
+const DYNAMIC_CACHE = 'pm-erp-dynamic-v16';
 
 // Static assets to pre-cache on install
 const PRECACHE_ASSETS = [
@@ -84,6 +84,7 @@ self.addEventListener('fetch', (event) => {
       url.pathname.startsWith('/login') ||
       url.pathname.startsWith('/logout') ||
       url.pathname.startsWith('/register') ||
+      url.pathname.startsWith('/notifications/') ||
       url.pathname.includes('/documents/')) {
     return;
   }
@@ -279,7 +280,106 @@ function getOfflineFallbackHTML() {
 }
 
 // ────────────────────────────────────────────────
-// Background Sync (future enhancement placeholder)
+// Push Notifications (Firebase Cloud Messaging over Web Push)
+// The server sends data-only FCM messages for web devices, so this worker
+// decides how they look on every browser, desktop PWA and iOS home-screen app.
+// iOS requires every push to show a visible notification, so we always do.
+// ────────────────────────────────────────────────
+function parsePushPayload(event) {
+  var raw = {};
+  try {
+    raw = event.data ? event.data.json() : {};
+  } catch (e) {
+    raw = { data: { title: 'New notification', body: event.data ? event.data.text() : '' } };
+  }
+  var data = raw.data || {};
+  var notification = raw.notification || {};
+  return {
+    id: data.notificationId || '',
+    type: data.type || 'SYSTEM',
+    title: data.title || notification.title || 'New notification',
+    body: data.body || notification.body || '',
+    url: data.url || (raw.fcmOptions && raw.fcmOptions.link) || '/notifications',
+    tag: data.tag || data.type || 'pm-erp',
+    icon: data.icon || notification.icon || '/icons/icon-192x192.png',
+    badge: data.badge || '/icons/icon-96x96.png',
+  };
+}
+
+self.addEventListener('push', function (event) {
+  var payload = parsePushPayload(event);
+
+  var relay = self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
+    clientList.forEach(function (client) {
+      client.postMessage({ type: 'PUSH_RECEIVED', payload: payload });
+    });
+  });
+
+  var show = self.registration.showNotification(payload.title, {
+    body: payload.body,
+    icon: payload.icon,
+    badge: payload.badge,
+    tag: payload.tag,
+    renotify: true,
+    timestamp: Date.now(),
+    data: { url: payload.url, id: payload.id },
+  });
+
+  // Mirror the unread count on the installed app icon where supported (Chromium desktop/Android, iOS 16.4+)
+  var badge = fetch('/notifications/unread-count', { credentials: 'include' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (json) {
+      if (json && typeof json.unreadCount === 'number' && self.navigator && self.navigator.setAppBadge) {
+        return json.unreadCount > 0 ? self.navigator.setAppBadge(json.unreadCount) : self.navigator.clearAppBadge();
+      }
+    })
+    .catch(function () {});
+
+  event.waitUntil(Promise.all([show, relay, badge]));
+});
+
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  var data = event.notification.data || {};
+  var targetUrl = new URL(data.url || '/notifications', self.location.origin);
+  // Never navigate off-site from a notification
+  if (targetUrl.origin !== self.location.origin) {
+    targetUrl = new URL('/notifications', self.location.origin);
+  }
+
+  var markRead = data.id
+    ? fetch('/notifications/' + encodeURIComponent(data.id) + '/read', { method: 'POST', credentials: 'include' }).catch(function () {})
+    : Promise.resolve();
+
+  var focus = self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
+    for (var i = 0; i < clientList.length; i++) {
+      var client = clientList[i];
+      if (new URL(client.url).origin === self.location.origin && 'focus' in client) {
+        return client.focus().then(function (focused) {
+          if (focused && 'navigate' in focused) return focused.navigate(targetUrl.href);
+          return focused;
+        });
+      }
+    }
+    return self.clients.openWindow ? self.clients.openWindow(targetUrl.href) : null;
+  });
+
+  event.waitUntil(Promise.all([markRead, focus]));
+});
+
+// Browser rotated the push subscription: ask open pages to re-register their FCM token.
+self.addEventListener('pushsubscriptionchange', function (event) {
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
+      clientList.forEach(function (client) {
+        client.postMessage({ type: 'PUSH_SUBSCRIPTION_CHANGED' });
+      });
+    })
+  );
+});
+
+// ────────────────────────────────────────────────
+// Messages from pages
 // ────────────────────────────────────────────────
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {

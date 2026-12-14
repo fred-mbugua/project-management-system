@@ -8,6 +8,7 @@ import { requireAuth } from '../middleware/auth';
 import { resolveTenant } from '../middleware/tenant';
 import { uploadDocument } from '../middleware/upload';
 import { requireModuleAccess } from '../middleware/rbac';
+import { limiters } from '../middleware/rateLimit';
 
 const router = Router();
 
@@ -22,9 +23,9 @@ router.post('/:id/toggle-vat', requireModuleAccess('invoices', 'manage'), invoic
 router.get('/:id/pdf', requireModuleAccess('invoices', 'view'), invoiceController.downloadPdf);
 router.get('/:id/receipt', requireModuleAccess('invoices', 'view'), invoiceController.downloadFullReceipt);
 router.get('/:id/payments/:paymentId/receipt', requireModuleAccess('invoices', 'view'), invoiceController.downloadPaymentReceipt);
-router.post('/:id/send-receipt', requireModuleAccess('invoices', 'manage'), invoiceController.sendFullReceipt);
-router.post('/:id/payments/:paymentId/send-receipt', requireModuleAccess('invoices', 'manage'), invoiceController.sendPaymentReceipt);
-router.post('/:id/unlock/mpesa-stk', requireModuleAccess('invoices', 'view'), invoiceController.initiateDocUnlockStk);
+router.post('/:id/send-receipt', limiters.outboundMessaging, requireModuleAccess('invoices', 'manage'), invoiceController.sendFullReceipt);
+router.post('/:id/payments/:paymentId/send-receipt', limiters.outboundMessaging, requireModuleAccess('invoices', 'manage'), invoiceController.sendPaymentReceipt);
+router.post('/:id/unlock/mpesa-stk', limiters.paymentInitiation, requireModuleAccess('invoices', 'view'), invoiceController.initiateDocUnlockStk);
 router.get('/:id/unlock/status', requireModuleAccess('invoices', 'view'), invoiceController.checkDocUnlockStatus);
 router.post('/:id/unlock/confirm', requireModuleAccess('invoices', 'view'), invoiceController.confirmDocUnlock);
 router.post('/:id/status', requireModuleAccess('invoices', 'manage'), invoiceController.updateStatus);
@@ -32,7 +33,7 @@ router.get('/:id/edit', requireModuleAccess('invoices', 'manage'), invoiceContro
 router.post('/:id/edit', requireModuleAccess('invoices', 'manage'), invoiceController.update);
 router.post('/:id/delete', requireModuleAccess('invoices', 'manage'), invoiceController.deleteInvoice);
 router.post('/:id/payments/manual', requireModuleAccess('invoices', 'manage'), uploadDocument.single('proofDocument'), invoiceController.recordManualPayment);
-router.post('/:id/send-reminder', requireModuleAccess('invoices', 'manage'), invoiceController.sendReminder);
+router.post('/:id/send-reminder', limiters.outboundMessaging, requireModuleAccess('invoices', 'manage'), invoiceController.sendReminder);
 router.post('/:id/etims/retry', requireModuleAccess('invoices', 'manage'), invoiceController.retryEtims);
 
 export default router;

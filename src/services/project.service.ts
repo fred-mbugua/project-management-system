@@ -16,6 +16,7 @@ import {
 } from '../models';
 import { SubscriptionModel } from '../models/subscription.model';
 import storageService from './storage.service';
+import { JobQueue } from '../queue/jobQueue';
 import { isAssignedProjectsOnly, hasModulePermission } from '../middleware/rbac';
 import {
   classifyFile,
@@ -470,6 +471,13 @@ export class ProjectService {
       dependsOnTaskId: cleanDependsOn,
     });
 
+    if (createdTask.assignedToId) {
+      JobQueue.dispatch('notify.taskAssigned', {
+        taskId: createdTask.id,
+        assignedById: params.user?.id || null,
+      });
+    }
+
     return { status: 'OK' as const, project: access.project, task: createdTask };
   }
 
@@ -634,6 +642,13 @@ export class ProjectService {
 
     if (!updatedTask) {
       return { status: 'UPDATE_FAILED' as const, error: 'Failed to update task.' };
+    }
+
+    if (updatedTask.assignedToId && updatedTask.assignedToId !== existingTask.assignedToId) {
+      JobQueue.dispatch('notify.taskAssigned', {
+        taskId: updatedTask.id,
+        assignedById: params.user?.id || null,
+      });
     }
 
     return {

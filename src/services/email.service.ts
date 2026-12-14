@@ -10,6 +10,8 @@ import { NotificationModel, getCurrentUsageMonth } from '../models/notification.
 import { NotificationQuotaService } from './notificationQuota.service';
 import { decryptSecret } from '../utils/crypto';
 import logger from '../utils/logger';
+import crypto from 'crypto';
+import { JobQueue } from '../queue/jobQueue';
 
 const emailLogger = logger.child('EmailService');
 
@@ -125,6 +127,9 @@ export class EmailService {
       const dnsTimeout = parsePositiveInt(process.env.SMTP_DNS_TIMEOUT, 10000);
 
       this.transporter = nodemailer.createTransport({
+        pool: true,
+        maxConnections: parsePositiveInt(process.env.SMTP_POOL_MAX_CONNECTIONS, 3),
+        maxMessages: 100,
         host,
         port,
         secure,
@@ -140,7 +145,7 @@ export class EmailService {
         },
       });
       this.isConfigured = true;
-      emailLogger.info('SMTP transporter configured successfully', { host, port, secure, user });
+      emailLogger.info('SMTP transporter configured successfully', { host, port, secure });
     } else {
       this.isConfigured = false;
       emailLogger.info('SMTP not configured in .env. Outbound emails will be logged for development review.');
@@ -158,19 +163,53 @@ export class EmailService {
     };
   }
 
+  /**
+   * Pooled SMTP transports, cached per host/user/password fingerprint so repeated sends reuse
+   * open connections. Entries idle for 10 minutes are closed.
+   */
+  private transportCache = new Map<string, { transporter: Transporter; lastUsed: number }>();
+
+  private getPooledTransport(cfg: { host: string; port: number; secure: boolean; user: string; pass: string }): Transporter {
+    const key = crypto
+      .createHash('sha256')
+      .update(`${cfg.host}|${cfg.port}|${cfg.secure}|${cfg.user}|${cfg.pass}`)
+      .digest('hex');
+    const now = Date.now();
+    for (const [k, entry] of this.transportCache) {
+      if (now - entry.lastUsed > 10 * 60 * 1000) {
+        entry.transporter.close();
+        this.transportCache.delete(k);
+      }
+    }
+    const cached = this.transportCache.get(key);
+    if (cached) {
+      cached.lastUsed = now;
+      return cached.transporter;
+    }
+    if (this.transportCache.size >= 500) {
+      const oldest = [...this.transportCache.entries()].sort((a, b) => a[1].lastUsed - b[1].lastUsed)[0];
+      oldest[1].transporter.close();
+      this.transportCache.delete(oldest[0]);
+    }
+    const transporter = this.createTransportFromConfig(cfg, true);
+    this.transportCache.set(key, { transporter, lastUsed: now });
+    return transporter;
+  }
+
   private createTransportFromConfig(cfg: {
     host: string;
     port: number;
     secure: boolean;
     user: string;
     pass: string;
-  }): Transporter {
+  }, pooled = false): Transporter {
     const connectionTimeout = parsePositiveInt(process.env.SMTP_CONNECTION_TIMEOUT, 15000);
     const greetingTimeout = parsePositiveInt(process.env.SMTP_GREETING_TIMEOUT, 15000);
     const socketTimeout = parsePositiveInt(process.env.SMTP_SOCKET_TIMEOUT, 30000);
     const dnsTimeout = parsePositiveInt(process.env.SMTP_DNS_TIMEOUT, 10000);
 
     return nodemailer.createTransport({
+      ...(pooled ? { pool: true, maxConnections: parsePositiveInt(process.env.SMTP_POOL_MAX_CONNECTIONS, 3), maxMessages: 100 } : {}),
       host: cfg.host,
       port: cfg.port,
       secure: cfg.secure,
@@ -207,7 +246,7 @@ export class EmailService {
         const port = settings.platformSmtpPort || 587;
         const secure = settings.platformSmtpSecure || port === 465;
         return {
-          transporter: this.createTransportFromConfig({
+          transporter: this.getPooledTransport({
             host: dbHost,
             port,
             secure,
@@ -256,7 +295,7 @@ export class EmailService {
       html: string;
       attachments?: EmailAttachment[];
     }
-  ): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  ): Promise<{ ok: boolean; messageId?: string; error?: string; transient?: boolean }> {
     const totalAttempts = this.maxRetries + 1;
 
     for (let attempt = 1; attempt <= totalAttempts; attempt++) {
@@ -293,11 +332,11 @@ export class EmailService {
           code: error?.code,
           error: error?.message || String(error),
         });
-        return { ok: false, error: error?.message || String(error) };
+        return { ok: false, error: error?.message || String(error), transient: isTransientEmailError(error) };
       }
     }
 
-    return { ok: false, error: 'Email delivery failed after retries.' };
+    return { ok: false, error: 'Email delivery failed after retries.', transient: true };
   }
 
   /**
@@ -305,6 +344,33 @@ export class EmailService {
    * Does not count against tenant client-notification quotas.
    */
   async sendEmail(options: SendEmailOptions): Promise<boolean> {
+    const res = await this.deliverPlatformEmail(options);
+    return res.ok;
+  }
+
+  /**
+   * Queue a platform email for the background worker (preferred from request handlers and
+   * payment callbacks). Attachments are not supported here: queue payloads are stored as JSON.
+   */
+  queueEmail(options: Omit<SendEmailOptions, 'attachments'>, dedupeKey?: string): void {
+    JobQueue.dispatch(
+      'email.platform',
+      {
+        to: options.to,
+        subject: options.subject,
+        html: options.html,
+        text: options.text,
+        fromName: options.fromName,
+        replyTo: options.replyTo,
+      },
+      dedupeKey ? { dedupeKey } : {}
+    );
+  }
+
+  /** Send a platform email now and report whether a failure is worth retrying. */
+  async deliverPlatformEmail(
+    options: SendEmailOptions
+  ): Promise<{ ok: boolean; transient?: boolean; error?: string; simulated?: boolean }> {
     const platformSmtp = await this.resolvePlatformSmtp();
     const displayName = sanitizeHeaderValue(options.fromName || platformSmtp.fromName).replace(/"/g, '');
     const address = extractEmailAddress(platformSmtp.fromEmail);
@@ -321,7 +387,7 @@ export class EmailService {
         attachmentsCount: options.attachments?.length || 0,
         attachmentNames: options.attachments?.map((a) => a.filename) || [],
       });
-      return true;
+      return { ok: true, simulated: true };
     }
 
     const res = await this.dispatchWithRetry(platformSmtp.transporter, {
@@ -333,7 +399,7 @@ export class EmailService {
       html: options.html,
       attachments: options.attachments,
     });
-    return res.ok;
+    return { ok: res.ok, transient: res.transient, error: res.error };
   }
 
   /**
@@ -379,7 +445,7 @@ export class EmailService {
         return { sent: false, providerMode: 'TENANT_CUSTOM', error: errMsg };
       }
 
-      const customTransporter = this.createTransportFromConfig({ host, port, secure, user, pass });
+      const customTransporter = this.getPooledTransport({ host, port, secure, user, pass });
       const fromAddress = extractEmailAddress(tenant.customSmtpFromEmail || user);
       const fromDisplay = sanitizeHeaderValue(
         options.fromName || tenant.customSmtpFromName || tenant.name

@@ -850,13 +850,16 @@ export class SubscriptionService {
         portalUrl,
       });
 
-      await emailService.sendEmail({
-        to: ownerEmail,
-        subject: `Payment Confirmed: Subscription Activated for ${tenantName}`,
-        html: emailHtml,
-      });
+      emailService.queueEmail(
+        {
+          to: ownerEmail,
+          subject: `Payment Confirmed: Subscription Activated for ${tenantName}`,
+          html: emailHtml,
+        },
+        `subscription-paid:${invoice.invoice_number}:${cleanRef}`
+      );
 
-      subLogger.info(`📧 Dispatched payment confirmation email to ${ownerEmail} for ${tenantName}`);
+      subLogger.info(`📧 Queued payment confirmation email for ${tenantName}`);
     }
 
     return {

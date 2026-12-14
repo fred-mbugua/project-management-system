@@ -1,6 +1,6 @@
 import { pool, query } from '../config/database';
 
-async function runMigration() {
+export async function runPlatformMpesaC2bMigration() {
   console.log('Running Platform M-Pesa C2B configuration & reconciliation ledger migration...');
 
   await query(`
@@ -62,10 +62,12 @@ async function runMigration() {
   console.log('✅ Platform M-Pesa C2B migration completed successfully.');
 }
 
-runMigration()
-  .then(() => pool.end())
-  .catch(async (err) => {
-    console.error('❌ Migration failed:', err);
-    await pool.end();
-    process.exit(1);
-  });
+if (require.main === module) {
+  runPlatformMpesaC2bMigration()
+    .then(() => pool.end())
+    .catch(async (err) => {
+      console.error('❌ Migration failed:', err);
+      await pool.end();
+      process.exit(1);
+    });
+}

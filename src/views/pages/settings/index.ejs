@@ -344,14 +344,56 @@
           <input type="text" id="paymentTerms" name="paymentTerms" class="form-input" value="<%= tenant.paymentTerms || 'Payment due within 30 days from invoice issue date.' %>">
         </div>
 
-        <div class="form-group mb-4">
-          <label for="bankDetails" class="form-label">Bank settlement account details</label>
-          <textarea id="bankDetails" name="bankDetails" class="form-input" rows="2"><%= tenant.bankDetails || '' %></textarea>
-        </div>
-
         <div class="form-group">
           <label for="invoiceNotes" class="form-label">Standard footer notes</label>
           <textarea id="invoiceNotes" name="invoiceNotes" class="form-input" rows="2"><%= tenant.invoiceNotes || '' %></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Payment options shown on invoices & quotations -->
+    <%
+      const _payOptions = Array.isArray(tenant.paymentOptions) ? tenant.paymentOptions : null;
+      const _payOptionsJson = JSON.stringify(_payOptions).replace(/</g, '\\u003c');
+    %>
+    <div class="card mb-6" id="payment-options-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Payment options</h2>
+          <p class="card-subtitle">How clients can pay you. Each option you switch on prints under "Payment &amp; settlement details" on invoices and quotations.</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <input type="hidden" name="has_payment_options" value="1">
+        <input type="hidden" name="paymentOptionsJson" id="paymentOptionsJson" value="">
+        <script type="application/json" id="paymentOptionsData"><%- _payOptionsJson %></script>
+        <div id="paymentOptionsEditor"
+             class="pay-options"
+             data-legacy-bank-details="<%= _payOptions === null ? (tenant.bankDetails || '') : '' %>">
+          <% if (tenant.darajaShortcode) { %>
+            <div class="pay-option pay-option--builtin">
+              <div class="pay-option-builtin-text">
+                <span class="pay-option-builtin-title"><%= String(tenant.darajaShortcodeType || '').toUpperCase() === 'TILL' ? 'M-Pesa till' : 'M-Pesa paybill' %></span>
+                <span class="text-muted">
+                  <% if (String(tenant.darajaShortcodeType || '').toUpperCase() === 'TILL') { %>
+                    Till number <strong><%= tenant.darajaShortcode %></strong>. No account number is printed.
+                  <% } else { %>
+                    Paybill <strong><%= tenant.darajaShortcode %></strong>, with the invoice number as the account.
+                  <% } %>
+                </span>
+              </div>
+              <span class="pay-option-builtin-hint">From your M-Pesa settings. Show or hide it under Document display fields.</span>
+            </div>
+          <% } %>
+          <div class="pay-options-list" data-pay-options-list></div>
+          <p class="pay-options-empty text-muted" data-pay-options-empty hidden>No payment options yet. Add your bank account, a bank paybill or anything else clients should know.</p>
+        </div>
+        <div class="pay-options-add">
+          <span class="pay-options-add-label">Add</span>
+          <button type="button" class="btn btn-secondary btn-sm" data-pay-add="bank"><i class="uil uil-university"></i> Bank transfer</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-pay-add="bankPaybill"><i class="uil uil-mobile-android"></i> Bank paybill</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-pay-add="till"><i class="uil uil-store"></i> M-Pesa till</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-pay-add="blank"><i class="uil uil-plus"></i> Other</button>
         </div>
       </div>
     </div>
@@ -458,8 +500,8 @@
               <label class="form-check display-field-item">
                 <input type="checkbox" name="showBankDetails" value="1" class="form-check-input" <%= df.showBankDetails !== false ? 'checked' : '' %>>
                 <div class="display-field-info">
-                  <span class="display-field-label">Bank Settlement Details</span>
-                  <span class="display-field-desc">Display bank name, account & branch</span>
+                  <span class="display-field-label">Payment options</span>
+                  <span class="display-field-desc">Show the payment options you switched on above</span>
                 </div>
               </label>
 
@@ -474,8 +516,8 @@
               <label class="form-check display-field-item">
                 <input type="checkbox" name="showMpesaDetails" value="1" class="form-check-input" <%= df.showMpesaDetails !== false ? 'checked' : '' %>>
                 <div class="display-field-info">
-                  <span class="display-field-label">Safaricom M-Pesa Paybill / Till</span>
-                  <span class="display-field-desc">Display M-Pesa Paybill / Till shortcode</span>
+                  <span class="display-field-label">M-Pesa paybill or till</span>
+                  <span class="display-field-desc">Paybill with the invoice number as account, or till number only</span>
                 </div>
               </label>
             </div>
@@ -997,8 +1039,8 @@
               <label class="form-check display-field-item">
                 <input type="checkbox" name="rec_showBankDetails" value="1" class="form-check-input" <%= rf.showBankDetails !== false ? 'checked' : '' %>>
                 <div class="display-field-info">
-                  <span class="display-field-label">Bank / Settlement Info</span>
-                  <span class="display-field-desc">Display verified receiving account info</span>
+                  <span class="display-field-label">Payment options</span>
+                  <span class="display-field-desc">Show the payment options you switched on</span>
                 </div>
               </label>
 
@@ -1756,6 +1798,7 @@ Thank you for your business. Please contact our accounts desk if you have any qu
 </div>
 
 <script src="/js/settings.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
+<script src="/js/payment-options-editor.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
 <% if (typeof isSuperAdmin !== 'undefined' && isSuperAdmin) { %>
   <script src="/js/admin-notifications.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
 <% } %>

@@ -5,7 +5,7 @@
 
 import { pool } from '../config/database';
 
-async function migrate(): Promise<void> {
+export async function runTaskGanttMigration(): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -80,12 +80,19 @@ async function migrate(): Promise<void> {
     console.log('Task Gantt scheduling migration completed successfully.');
   } catch (err) {
     await client.query('ROLLBACK');
-    console.error('Task Gantt scheduling migration failed:', err);
-    process.exitCode = 1;
+    throw err;
   } finally {
     client.release();
-    await pool.end();
   }
 }
 
-migrate();
+if (require.main === module) {
+  runTaskGanttMigration()
+    .then(() => pool.end())
+    .catch(async (err) => {
+      console.error('❌ Migration failed:', err);
+      await pool.end();
+      process.exit(1);
+    });
+}
+

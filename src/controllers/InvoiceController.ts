@@ -396,12 +396,12 @@ export class InvoiceController {
         metadata: {
           status: outcome.newStatus,
           previousStatus: outcome.invoice.status,
-          finalReceiptDispatched: Boolean(outcome.receiptDispatch?.dispatched),
+          finalReceiptQueued: Boolean(outcome.receiptDispatch?.queued),
         },
       });
 
-      const receiptNote = outcome.receiptDispatch?.dispatched
-        ? ' Final payment receipt sent automatically.'
+      const receiptNote = outcome.receiptDispatch?.queued
+        ? ' The final payment receipt is being sent to the client.'
         : '';
       req.flash('success', `Invoice status updated to ${outcome.newStatus}.${receiptNote}`);
       res.redirect(`/invoices/${invoiceId}`);
@@ -455,12 +455,12 @@ export class InvoiceController {
           proofUrl: outcome.proofUrl,
           newStatus: outcome.newStatus,
           notes: outcome.notes,
-          receiptDispatched: Boolean(outcome.receiptDispatch?.dispatched),
+          receiptQueued: Boolean(outcome.receiptDispatch?.queued),
         },
       });
 
-      const autoSentNotice = outcome.receiptDispatch?.dispatched
-        ? ' Receipt sent automatically.'
+      const autoSentNotice = outcome.receiptDispatch?.queued
+        ? ' The receipt is being sent to the client.'
         : '';
       req.flash(
         'success',

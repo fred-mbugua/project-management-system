@@ -47,7 +47,6 @@ export interface RemindersCheckResult {
 }
 
 export class SubscriptionBillingService {
-  private timer: NodeJS.Timeout | null = null;
   private isRunning: boolean = false;
 
   /**
@@ -396,40 +395,7 @@ export class SubscriptionBillingService {
     }
   }
 
-  /**
-   * Start recurring background timer (checks every 1 hour)
-   */
-  startScheduledChecker(intervalMs: number = 60 * 60 * 1000): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-    }
-
-    billingLogger.info('⏰ Subscription billing & 3-day reminder scheduled background service activated.');
-
-    // Initial check after 15 seconds
-    setTimeout(() => {
-      this.runAllSubscriptionJobs().catch((err) => {
-        billingLogger.warn('Initial subscription job error:', { error: err.message });
-      });
-    }, 15000);
-
-    // Periodic interval (every 1 hour)
-    this.timer = setInterval(() => {
-      this.runAllSubscriptionJobs().catch((err) => {
-        billingLogger.error('Scheduled subscription job error:', { error: err.message });
-      });
-    }, intervalMs);
-  }
-
-  /**
-   * Stop scheduled timer
-   */
-  stopScheduledChecker(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
-  }
+  // Scheduling lives in the background worker (src/workers/scheduler.ts): hourly.
 
   private escapeHtml(str: unknown): string {
     if (!str) return '';

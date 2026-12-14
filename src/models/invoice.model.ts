@@ -332,7 +332,7 @@ export class InvoiceModel {
         t.address as tenant_address, t.city as tenant_city, t.country as tenant_country, t.kra_pin as tenant_kra_pin,
         t.logo_url as tenant_logo_url, t.primary_color as tenant_primary_color,
         t.secondary_color as tenant_secondary_color, t.accent_color as tenant_accent_color,
-        t.bank_details as tenant_bank_details, t.display_fields as tenant_display_fields,
+        t.bank_details as tenant_bank_details, t.payment_options as tenant_payment_options, t.display_fields as tenant_display_fields,
         t.default_currency as tenant_default_currency,
         ${TENANT_EINVOICING_STATUS_SQL},
         t.daraja_consumer_key, t.daraja_consumer_secret, t.daraja_passkey,
@@ -670,7 +670,7 @@ export class InvoiceModel {
     const runner = client ? client.query.bind(client) : query;
     const extraTenantCols = includePdfBranding
       ? `, t.secondary_color as tenant_secondary_color, t.accent_color as tenant_accent_color,
-           t.bank_details as tenant_bank_details, t.invoice_template as tenant_invoice_template,
+           t.bank_details as tenant_bank_details, t.payment_options as tenant_payment_options, t.invoice_template as tenant_invoice_template,
            t.display_fields as tenant_display_fields, t.receipt_fields as tenant_receipt_fields,
            t.daraja_shortcode as tenant_daraja_shortcode, t.daraja_shortcode_type as tenant_daraja_shortcode_type,
            t.default_currency as tenant_default_currency,

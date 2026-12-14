@@ -11,7 +11,6 @@
 //      KRA receipt signature, verification URL and QR.
 // ══════════════════════════════════════════════════════════════════════
 
-import cron from 'node-cron';
 import { PoolClient } from 'pg';
 import { query, withTransaction } from '../config/database';
 import { encryptSecret, decryptSecret } from '../utils/crypto';
@@ -94,7 +93,6 @@ function itemCodeFor(seq: number): string {
 }
 
 export class EtimsService {
-  private static cronStarted = false;
 
   // ── Activation ──────────────────────────────────────────────────────
 
@@ -423,21 +421,7 @@ export class EtimsService {
     return sent;
   }
 
-  static startScheduler(): void {
-    if (this.cronStarted) return;
-    cron.schedule('*/5 * * * *', async () => {
-      try {
-        const sent = await this.runQueue();
-        if (sent > 0) etimsLogger.info('eTIMS queue run', { sent });
-      } catch (err: any) {
-        // Before the migration runs the eTIMS columns are absent; stay quiet until then.
-        if (!/column .* does not exist/i.test(String(err?.message))) {
-          etimsLogger.error('eTIMS queue run failed', { error: err?.message });
-        }
-      }
-    });
-    this.cronStarted = true;
-  }
+  // Scheduling lives in the background worker (src/workers/scheduler.ts): every 5 minutes.
 }
 
 export default EtimsService;

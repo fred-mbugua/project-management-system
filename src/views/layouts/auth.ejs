@@ -118,6 +118,7 @@
             <p class="auth-footer-attribution">
               <a href="/privacy-policy">Privacy policy</a> &middot;
               <a href="/terms-of-service">Terms of service</a> &middot;
+              <button type="button" class="cookie-settings-link" data-cookie-settings>Cookie settings</button> &middot;
               Developed by
               <a href="https://freestylecodetechnologies.com" target="_blank" rel="noopener noreferrer">Free Style Code
                 Technologies</a>
@@ -128,6 +129,9 @@
 
   <!-- PWA Install Prompt Banner -->
   <%- include('../partials/pwa-install') %>
+
+  <!-- Cookie notice -->
+  <%- include('../partials/cookie-consent') %>
 
     <!-- Scripts -->
     <script src="/js/ui-components.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

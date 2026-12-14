@@ -36,6 +36,9 @@ export const appConfig = {
 
   // Database
   databaseUrl: process.env.DATABASE_URL || '',
+  // Direct PostgreSQL connection (bypassing PgBouncer) for features that need a session:
+  // the job worker's LISTEN connection. Defaults to DATABASE_URL.
+  databaseDirectUrl: process.env.DATABASE_DIRECT_URL || process.env.DATABASE_URL || '',
 
   // Daraja (Platform-Level)
   daraja: {
@@ -108,6 +111,27 @@ export const appConfig = {
     clientId: cleanEnvString(process.env.GOOGLE_CLIENT_ID),
     clientSecret: cleanEnvString(process.env.GOOGLE_CLIENT_SECRET),
     callbackUrl: cleanEnvString(process.env.GOOGLE_CALLBACK_URL),
+  },
+
+  // Firebase Cloud Messaging (push notifications for web, PWA, Android, iOS & desktop)
+  firebase: {
+    // Server side: either the whole service-account JSON (raw or base64), a path to it,
+    // or the three separate fields below.
+    serviceAccountJson: cleanEnvString(process.env.FIREBASE_SERVICE_ACCOUNT_JSON),
+    serviceAccountPath: cleanEnvString(process.env.FIREBASE_SERVICE_ACCOUNT_PATH),
+    projectId: cleanEnvString(process.env.FIREBASE_PROJECT_ID),
+    clientEmail: cleanEnvString(process.env.FIREBASE_CLIENT_EMAIL),
+    privateKey: cleanEnvString(process.env.FIREBASE_PRIVATE_KEY).replace(/\\n/g, '\n'),
+    // Browser side (public web-app config from Firebase console > Project settings > General)
+    web: {
+      apiKey: cleanEnvString(process.env.FIREBASE_WEB_API_KEY),
+      authDomain: cleanEnvString(process.env.FIREBASE_WEB_AUTH_DOMAIN),
+      projectId: cleanEnvString(process.env.FIREBASE_WEB_PROJECT_ID || process.env.FIREBASE_PROJECT_ID),
+      messagingSenderId: cleanEnvString(process.env.FIREBASE_WEB_MESSAGING_SENDER_ID),
+      appId: cleanEnvString(process.env.FIREBASE_WEB_APP_ID),
+      // Cloud Messaging > Web Push certificates > Key pair
+      vapidKey: cleanEnvString(process.env.FIREBASE_WEB_VAPID_KEY),
+    },
   },
 
   // Encryption (for tenant Daraja credentials)

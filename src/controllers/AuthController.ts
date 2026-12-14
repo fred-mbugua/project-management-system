@@ -7,8 +7,27 @@ import { AuditAction } from '../models/types';
 import { AuthService } from '../services/auth.service';
 import ActionLogService from '../services/actionLog.service';
 import logger from '../utils/logger';
+import { resetRateLimit } from '../middleware/rateLimit';
 
 const authLogger = logger.child('AuthController');
+
+/**
+ * Issue a fresh session id when a visitor becomes authenticated (prevents session fixation).
+ * Keeps the post-login redirect target across the regeneration.
+ */
+function regenerateSession(req: Request): Promise<void> {
+  const returnTo = req.session?.returnTo;
+  return new Promise((resolve, reject) => {
+    req.session.regenerate((err) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+      if (returnTo) req.session.returnTo = returnTo;
+      resolve();
+    });
+  });
+}
 
 export class AuthController {
   showLogin = async (_req: Request, res: Response): Promise<void> => {
@@ -30,13 +49,14 @@ export class AuthController {
       }
 
       const { user, isSubscriptionExpired } = result;
+      await resetRateLimit('login-account', String(req.body?.email || '').trim().toLowerCase());
+      await regenerateSession(req);
       req.session.userId = user.id;
       req.session.tenantId = user.tenantId ?? null;
       req.session.role = user.role;
 
       authLogger.info('User logged in', {
         userId: user.id,
-        email: user.email,
         role: user.role,
       });
 
@@ -110,6 +130,7 @@ export class AuthController {
         planName: result.planName,
       });
 
+      await regenerateSession(req);
       req.session.userId = result.user.id;
       req.session.tenantId = result.tenant.id;
       req.session.role = result.user.role;
@@ -181,6 +202,7 @@ export class AuthController {
       }
 
       if (!result.isNewWorkspace) {
+        await regenerateSession(req);
         req.session.userId = result.user.id;
         req.session.tenantId = result.user.tenantId ?? null;
         req.session.role = result.user.role;
@@ -200,6 +222,7 @@ export class AuthController {
         return;
       }
 
+      await regenerateSession(req);
       req.session.userId = result.user.id;
       req.session.tenantId = result.tenant.id;
       req.session.role = result.user.role;

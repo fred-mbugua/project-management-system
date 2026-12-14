@@ -39,6 +39,8 @@ import { NotificationQuotaService } from './notificationQuota.service';
 import { NotificationModel } from '../models/notification.model';
 import { TenantModel } from '../models/tenant.model';
 import appConfig from '../config/app';
+import { JobQueue } from '../queue/jobQueue';
+import { isPlausibleEmail } from '../utils/emailAddress';
 import logger from '../utils/logger';
 
 const invoiceLogger = logger.child('InvoiceService');
@@ -360,6 +362,7 @@ export class InvoiceService {
         secondaryColor: invoice.tenant_secondary_color,
         accentColor: invoice.tenant_accent_color,
         bankDetails: invoice.tenant_bank_details,
+        paymentOptions: invoice.tenant_payment_options,
         darajaShortcode: invoice.tenant_daraja_shortcode,
         darajaShortcodeType: invoice.tenant_daraja_shortcode_type,
       },
@@ -507,7 +510,7 @@ export class InvoiceService {
     if (!invoice) return { status: 'NOT_FOUND' as const };
 
     const wasAlreadyPaid = invoice.status === 'PAID';
-    let receiptDispatch: { dispatched: boolean; outcomes: any[] } | null = null;
+    let receiptDispatch: { dispatched: boolean; queued?: boolean; outcomes: any[] } | null = null;
 
     if (params.status === 'PAID') {
       const totalAmount = parseFloat(invoice.total_amount);
@@ -957,6 +960,80 @@ export class InvoiceService {
       }
     }
 
+    const tenant = await TenantModel.findById(invoice.tenant_id);
+    if (!tenant) {
+      return { statusCode: 404, payload: { success: false, message: 'Organization not found.' } };
+    }
+
+    const recipientEmail = (params.overrideEmail || invoice.client_email || invoice.recipient_email || '').trim();
+    const recipientPhone = (params.overridePhone || invoice.client_phone || invoice.recipient_phone || '').trim();
+    const wantEmail = params.channel === 'email' || params.channel === 'both';
+    const wantWhatsapp = params.channel === 'whatsapp' || params.channel === 'both';
+
+    const problems: string[] = [];
+    const targets: string[] = [];
+    if (wantEmail) {
+      if (!recipientEmail) problems.push('Email: No client email address available.');
+      else if (!isPlausibleEmail(recipientEmail)) problems.push('Email: The email address is not valid.');
+      else targets.push(`Email (${recipientEmail})`);
+    }
+    if (wantWhatsapp) {
+      if (!tenant.whatsappEnabled) problems.push('WhatsApp: WhatsApp notifications are disabled in Workspace Settings.');
+      else if (!recipientPhone) problems.push('WhatsApp: No client phone number available.');
+      else targets.push(`WhatsApp (${recipientPhone})`);
+    }
+    if (!targets.length) {
+      return { statusCode: 400, payload: { success: false, message: problems.join(' ') || 'Could not dispatch reminder.' } };
+    }
+
+    // Delivery (SMTP / WhatsApp API calls, with retries) runs on the background worker.
+    await JobQueue.enqueue(
+      'invoice.reminder',
+      {
+        invoiceId: invoice.id,
+        tenantId: invoice.tenant_id,
+        channel: params.channel,
+        overrideEmail: params.overrideEmail,
+        overridePhone: params.overridePhone,
+        requestedByUserId: params.user?.id || null,
+      },
+      { dedupeKey: `invoice-reminder:${invoice.id}:${params.channel}` }
+    );
+
+    return {
+      statusCode: 202,
+      payload: {
+        success: true,
+        queued: true,
+        message: `Payment reminder is being sent via ${targets.join(' and ')}.${problems.length ? ' Notice: ' + problems.join(' ') : ''}`,
+      } as any,
+    };
+  }
+
+  /**
+   * Worker side of sendPaymentReminder: renders and delivers the reminder.
+   * Access was checked when the job was queued; the invoice is re-read scoped to its tenant.
+   */
+  static async deliverPaymentReminder(params: {
+    invoiceId: string;
+    tenantId: string;
+    channel: 'email' | 'whatsapp' | 'both';
+    overrideEmail?: string;
+    overridePhone?: string;
+  }): Promise<{
+    statusCode: number;
+    payload: {
+      success: boolean;
+      message: string;
+      email?: { attempted: boolean; sent: boolean; blockedByQuota?: boolean; error?: string };
+      whatsapp?: { attempted: boolean; sent: boolean; blockedByQuota?: boolean; error?: string };
+    };
+  }> {
+    const invoice = await InvoiceModel.findDetailById(params.invoiceId, params.tenantId, false);
+    if (!invoice) {
+      return { statusCode: 404, payload: { success: false, message: 'Invoice not found.' } };
+    }
+
     const effectiveTenantId = invoice.tenant_id;
     const tenant = await TenantModel.findById(effectiveTenantId);
     if (!tenant) {
@@ -1190,7 +1267,86 @@ export class InvoiceService {
       return { statusCode: 400, payload: { success: false, message: 'Invoice must be fully paid to send a full settlement receipt.' } };
     }
 
-    const outcome = await ReceiptService.dispatchReceiptPayload({
+    const invoice = built.invoice;
+    const channel = normalizeReceiptChannel(params.channel, 'EMAIL');
+    const recipientEmail = (params.overrideEmail || invoice.client_email || invoice.recipient_email || '').trim();
+    const recipientPhone = (params.overridePhone || invoice.client_phone || invoice.recipient_phone || '').trim();
+    const targets: string[] = [];
+    const problems: string[] = [];
+    if (channel === 'EMAIL' || channel === 'BOTH') {
+      if (!recipientEmail) problems.push('Email: No client email address available.');
+      else if (!isPlausibleEmail(recipientEmail)) problems.push('Email: The email address is not valid.');
+      else targets.push(`Email (${recipientEmail})`);
+    }
+    if (channel === 'WHATSAPP' || channel === 'BOTH') {
+      if (!recipientPhone) problems.push('WhatsApp: No client WhatsApp phone number available.');
+      else targets.push(`WhatsApp (${recipientPhone})`);
+    }
+    if (!targets.length) {
+      return { statusCode: 400, payload: { success: false, message: problems.join(' ') || 'Could not dispatch receipt.' } };
+    }
+
+    // PDF rendering and delivery run on the background worker.
+    await JobQueue.enqueue(
+      'receipt.manual',
+      {
+        invoiceId: invoice.id,
+        tenantId: invoice.tenant_id,
+        paymentId: params.paymentId,
+        channel,
+        overrideEmail: params.overrideEmail,
+        overridePhone: params.overridePhone,
+        templateOverride: params.templateOverride,
+        colorOverride: params.colorOverride,
+        requestedByUserId: params.user?.id || null,
+      },
+      { dedupeKey: `receipt-manual:${invoice.id}:${params.paymentId || 'full'}:${channel}` }
+    );
+
+    const label = params.paymentId ? 'Payment receipt' : 'Final receipt';
+    return {
+      statusCode: 202,
+      payload: {
+        success: true,
+        queued: true,
+        receiptNumber: built.payload.receiptNumber,
+        message: `${label} ${built.payload.receiptNumber} is being sent via ${targets.join(' and ')}.${problems.length ? ' Notice: ' + problems.join(' ') : ''}`,
+      },
+    };
+  }
+
+  /**
+   * Worker side of sendReceiptManually: rebuilds the receipt scoped to its tenant,
+   * renders the PDF and delivers it.
+   */
+  static async deliverReceiptManually(params: {
+    invoiceId: string;
+    tenantId: string;
+    paymentId?: string;
+    channel: ReceiptChannel;
+    overrideEmail?: string;
+    overridePhone?: string;
+    templateOverride?: string;
+    colorOverride?: string;
+  }) {
+    const built = params.paymentId
+      ? await ReceiptService.buildPaymentReceiptPayload({
+          invoiceId: params.invoiceId,
+          paymentId: params.paymentId,
+          tenantId: params.tenantId,
+          templateOverride: params.templateOverride,
+          colorOverride: params.colorOverride,
+        })
+      : await ReceiptService.buildFullInvoiceReceiptPayload({
+          invoiceId: params.invoiceId,
+          tenantId: params.tenantId,
+          templateOverride: params.templateOverride,
+          colorOverride: params.colorOverride,
+        });
+    if (built.status !== 'OK') {
+      return { success: false, message: `Receipt could not be prepared (${built.status}).`, receiptNumber: undefined };
+    }
+    return ReceiptService.dispatchReceiptPayload({
       invoice: built.invoice,
       payload: built.payload,
       channel: params.channel,
@@ -1199,11 +1355,6 @@ export class InvoiceService {
       overridePhone: params.overridePhone,
       isManual: true,
     });
-
-    return {
-      statusCode: outcome.success ? 200 : 400,
-      payload: outcome,
-    };
   }
 }
 

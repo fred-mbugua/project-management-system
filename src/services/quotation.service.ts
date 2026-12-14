@@ -400,6 +400,7 @@ export class QuotationService {
         secondaryColor: quote.tenant_secondary_color,
         accentColor: quote.tenant_accent_color,
         bankDetails: quote.tenant_bank_details,
+        paymentOptions: quote.tenant_payment_options,
         darajaShortcode: quote.tenant_daraja_shortcode,
         darajaShortcodeType: quote.tenant_daraja_shortcode_type,
       },

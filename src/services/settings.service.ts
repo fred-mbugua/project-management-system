@@ -2,6 +2,7 @@
 // Organization Settings & Payment Gateway Configuration Service
 // ══════════════════════════════════════════════════════════════════════
 
+import { parsePaymentOptionsInput } from '../utils/paymentOptions';
 import crypto from 'crypto';
 import axios from 'axios';
 import { TenantModel } from '../models/tenant.model';
@@ -628,6 +629,13 @@ export class SettingsService {
         : {}),
     });
 
+    let paymentOptionsCount: number | undefined;
+    if (body.has_payment_options === '1') {
+      const paymentOptions = parsePaymentOptionsInput(body.paymentOptionsJson);
+      await TenantModel.updatePaymentOptions(params.tenantId, paymentOptions);
+      paymentOptionsCount = paymentOptions.length;
+    }
+
     const logoRemoved = removeLogo === 'true' || removeLogo === '1';
     const successMessage = replacedOldLogo
       ? 'Organization settings updated. Your previous logo was permanently deleted from storage to save space, and the new logo is now active.'
@@ -648,6 +656,7 @@ export class SettingsService {
         primaryColor,
         invoiceTemplate,
         hasDisplayFieldsUpdated: Boolean(displayFields),
+        ...(paymentOptionsCount !== undefined ? { paymentOptionsCount } : {}),
         hasReceiptFieldsUpdated: Boolean(receiptFields),
       },
     };

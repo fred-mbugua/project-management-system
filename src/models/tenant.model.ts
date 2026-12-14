@@ -7,6 +7,7 @@ import { PoolClient } from 'pg';
 import { query, withTransaction } from '../config/database';
 import { resolveMediaUrl } from '../utils/mediaUrl';
 import { encryptSecret, decryptSecret, generateSecureToken } from '../utils/crypto';
+import { normalizeStoredPaymentOptions, PaymentOption } from '../utils/paymentOptions';
 import {
   Tenant,
   TaxType,
@@ -118,6 +119,14 @@ export function decryptTenantCredentialColumns<T extends Record<string, any>>(ro
 }
 
 export class TenantModel {
+  /** Replace the tenant's payment options (already validated & sanitised). */
+  static async updatePaymentOptions(tenantId: string, options: PaymentOption[]): Promise<void> {
+    await query(`UPDATE tenants SET payment_options = $2::jsonb, updated_at = NOW() WHERE id = $1`, [
+      tenantId,
+      JSON.stringify(options),
+    ]);
+  }
+
   private static mapRow(row: any): Tenant {
     let displayFields: TenantDisplayFields = {
       showTenantPhone: true,
@@ -210,6 +219,7 @@ export class TenantModel {
       invoiceNotes: row.invoice_notes,
       paymentTerms: row.payment_terms,
       bankDetails: row.bank_details,
+      paymentOptions: normalizeStoredPaymentOptions(row.payment_options),
       darajaConsumerKey: decryptSecret(row.daraja_consumer_key),
       darajaConsumerSecret: decryptSecret(row.daraja_consumer_secret),
       darajaPasskey: decryptSecret(row.daraja_passkey),

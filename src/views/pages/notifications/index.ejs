@@ -1,0 +1,226 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Notifications: inbox and per-user notification settings
+     ═══════════════════════════════════════════════════════════════════ -->
+
+<div class="page-container notif-page" id="notifPage"
+     data-active-tab="<%= activeTab %>"
+     data-push-server-ready="<%= pushServerReady ? '1' : '0' %>"
+     data-web-push-ready="<%= webPushReady ? '1' : '0' %>">
+  <div class="page-header mb-6">
+    <div class="page-title-group">
+      <h1 class="page-title">Notifications</h1>
+    </div>
+  </div>
+
+  <div class="notif-tabs" role="tablist">
+    <button type="button" class="notif-tab<%= activeTab === 'inbox' ? ' active' : '' %>" role="tab" data-tab="inbox" id="tab-inbox" aria-selected="<%= activeTab === 'inbox' %>">
+      <i class="uil uil-inbox"></i> Inbox <span class="notif-tab-count hidden" id="notifTabCount"></span>
+    </button>
+    <button type="button" class="notif-tab<%= activeTab === 'settings' ? ' active' : '' %>" role="tab" data-tab="settings" id="tab-settings" aria-selected="<%= activeTab === 'settings' %>">
+      <i class="uil uil-setting"></i> Settings
+    </button>
+  </div>
+
+  <!-- ── Inbox ─────────────────────────────────────────────── -->
+  <section class="notif-panel<%= activeTab === 'inbox' ? '' : ' hidden' %>" data-panel="inbox" role="tabpanel" aria-labelledby="tab-inbox">
+    <div class="card">
+      <div class="card-header notif-inbox-header">
+        <div class="notif-filter" role="group" aria-label="Filter">
+          <button type="button" class="notif-filter-btn active" data-filter="all">All</button>
+          <button type="button" class="notif-filter-btn" data-filter="unread">Unread</button>
+        </div>
+        <div class="notif-inbox-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="inboxMarkAll"><i class="uil uil-check"></i> <span>Mark all as read</span></button>
+          <button type="button" class="btn btn-secondary btn-sm" id="inboxClearRead"><i class="uil uil-trash-alt"></i> <span>Clear read</span></button>
+        </div>
+      </div>
+      <div class="notif-inbox-list" id="inboxList">
+        <div class="notif-empty">Loading…</div>
+      </div>
+      <div class="card-footer notif-inbox-footer hidden" id="inboxMoreWrap">
+        <button type="button" class="btn btn-secondary btn-sm" id="inboxLoadMore">Load more</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Settings ──────────────────────────────────────────── -->
+  <section class="notif-panel<%= activeTab === 'settings' ? '' : ' hidden' %>" data-panel="settings" role="tabpanel" aria-labelledby="tab-settings">
+
+    <!-- This device -->
+    <div class="card mb-6" id="push">
+      <div class="card-header">
+        <h2 class="card-title">Push on this device</h2>
+      </div>
+      <div class="card-body">
+        <div class="notif-device-status" id="pushStatusBox">
+          <span class="notif-device-status-icon" id="pushStatusIcon"><i class="uil uil-mobile-android"></i></span>
+          <div class="notif-device-status-text">
+            <strong id="pushStatusTitle">Checking this device…</strong>
+            <span id="pushStatusDesc"></span>
+          </div>
+          <div class="notif-device-status-actions">
+            <button type="button" class="btn btn-primary btn-sm hidden" id="pushEnableBtn"><i class="uil uil-bell"></i> <span>Turn on</span></button>
+            <button type="button" class="btn btn-secondary btn-sm hidden" id="pushDisableBtn"><i class="uil uil-bell-slash"></i> <span>Turn off</span></button>
+            <button type="button" class="btn btn-secondary btn-sm hidden" id="pushTestBtn"><i class="uil uil-message"></i> <span>Send test</span></button>
+          </div>
+        </div>
+
+        <div class="notif-help hidden" id="pushIosHelp">
+          <strong>iPhone and iPad (iOS 16.4 or later)</strong>
+          <ol>
+            <li>Open this site in Safari and tap <i class="uil uil-upload"></i> Share.</li>
+            <li>Choose <em>Add to Home Screen</em>, then open the app from your Home Screen.</li>
+            <li>Come back to this page in the app and tap <em>Turn on</em>.</li>
+          </ol>
+        </div>
+        <div class="notif-help hidden" id="pushDeniedHelp">
+          <strong>Notifications are blocked for this site</strong>
+          <p>Click the lock or settings icon next to the address bar, set <em>Notifications</em> to <em>Allow</em>, then reload. On phones, allow notifications for the browser or installed app in system settings.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- General -->
+    <div class="card mb-6">
+      <div class="card-header">
+        <h2 class="card-title">General</h2>
+      </div>
+      <div class="card-body notif-settings-list">
+        <label class="notif-setting-row">
+          <span class="notif-setting-text">
+            <strong>All notifications</strong>
+            <span>Turn off to stop every notification for your account. Test messages still work.</span>
+          </span>
+          <span class="notif-switch">
+            <input type="checkbox" id="prefNotificationsEnabled" <%= preferences.notificationsEnabled ? 'checked' : '' %>>
+            <span class="notif-switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+        <label class="notif-setting-row">
+          <span class="notif-setting-text">
+            <strong>Push notifications</strong>
+            <span>Send alerts to your phone, browser or desktop. When off, notifications only appear in the bell.</span>
+          </span>
+          <span class="notif-switch">
+            <input type="checkbox" id="prefPushEnabled" <%= preferences.pushEnabled ? 'checked' : '' %>>
+            <span class="notif-switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <div class="notif-setting-row">
+          <span class="notif-setting-text">
+            <strong>Pause push notifications</strong>
+            <span id="snoozeStatus" data-muted-until="<%= preferences.mutedUntil ? new Date(preferences.mutedUntil).toISOString() : '' %>">Pause push for a while; notifications still collect in the bell.</span>
+          </span>
+          <select class="form-select notif-select" id="prefSnooze" aria-label="Pause push notifications">
+            <option value="">Not paused</option>
+            <option value="1">For 1 hour</option>
+            <option value="4">For 4 hours</option>
+            <option value="8">For 8 hours</option>
+            <option value="24">For 24 hours</option>
+            <option value="72">For 3 days</option>
+            <option value="168">For 1 week</option>
+          </select>
+        </div>
+
+        <div class="notif-setting-row notif-setting-row-stack">
+          <label class="notif-setting-row-inner">
+            <span class="notif-setting-text">
+              <strong>Quiet hours</strong>
+              <span>No push alerts during these hours each day. They still appear in the bell.</span>
+            </span>
+            <span class="notif-switch">
+              <input type="checkbox" id="prefQuietEnabled" <%= preferences.quietHoursEnabled ? 'checked' : '' %>>
+              <span class="notif-switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+          <div class="notif-quiet-fields<%= preferences.quietHoursEnabled ? '' : ' is-disabled' %>" id="quietFields">
+            <label class="notif-time-field">
+              <span>From</span>
+              <input type="time" class="form-input" id="prefQuietStart" value="<%= preferences.quietHoursStart %>" <%= preferences.quietHoursEnabled ? '' : 'disabled' %>>
+            </label>
+            <label class="notif-time-field">
+              <span>To</span>
+              <input type="time" class="form-input" id="prefQuietEnd" value="<%= preferences.quietHoursEnd %>" <%= preferences.quietHoursEnabled ? '' : 'disabled' %>>
+            </label>
+            <span class="notif-timezone">Time zone: <strong id="prefTimezoneLabel"><%= preferences.timezone %></strong></span>
+            <input type="hidden" id="prefTimezone" value="<%= preferences.timezone %>">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Per type -->
+    <div class="card mb-6">
+      <div class="card-header">
+        <h2 class="card-title">What to notify me about</h2>
+      </div>
+      <div class="card-body notif-type-table-wrap">
+        <table class="notif-type-table">
+          <thead>
+            <tr>
+              <th scope="col">Notification</th>
+              <th scope="col" class="notif-col-toggle">In app</th>
+              <th scope="col" class="notif-col-toggle">Push</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% preferences.types.filter(function (t) { return t.configurable; }).forEach(function (t) { %>
+              <tr data-type="<%= t.type %>">
+                <td>
+                  <div class="notif-type-cell">
+                    <span class="notif-item-icon notif-type-<%= t.type.toLowerCase() %>"><i class="uil <%= t.icon %>"></i></span>
+                    <div>
+                      <strong><%= t.label %></strong>
+                      <span class="notif-type-desc"><%= t.description %></span>
+                      <span class="notif-type-audience"><i class="uil uil-users-alt"></i> <%= t.audience %></span>
+                    </div>
+                  </div>
+                </td>
+                <td class="notif-col-toggle">
+                  <label class="notif-switch" title="Show in the bell">
+                    <input type="checkbox" data-channel="inApp" aria-label="<%= t.label %>: in app" <%= t.inApp ? 'checked' : '' %>>
+                    <span class="notif-switch-track" aria-hidden="true"></span>
+                  </label>
+                </td>
+                <td class="notif-col-toggle">
+                  <label class="notif-switch" title="Send a push alert">
+                    <input type="checkbox" data-channel="push" aria-label="<%= t.label %>: push" <%= t.push ? 'checked' : '' %>>
+                    <span class="notif-switch-track" aria-hidden="true"></span>
+                  </label>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Devices -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Devices receiving push</h2>
+      </div>
+      <div class="card-body">
+        <% if (!devices.length) { %>
+          <p class="text-sm text-secondary" id="deviceEmpty">No devices yet. Turn on push above on each phone, browser or computer you use.</p>
+        <% } else { %>
+          <ul class="notif-device-list" id="deviceList">
+            <% devices.forEach(function (d) { %>
+              <li class="notif-device-row" data-device-id="<%= d.id %>">
+                <i class="uil <%= d.platform === 'android' || d.platform === 'ios' ? 'uil-mobile-android' : d.platform === 'desktop' ? 'uil-desktop' : 'uil-browser' %>"></i>
+                <span class="notif-device-name">
+                  <strong><%= d.deviceLabel || 'Unknown device' %></strong>
+                  <span>Last active <span class="js-time-ago" data-time="<%= new Date(d.lastSeenAt).toISOString() %>"><%= new Date(d.lastSeenAt).toLocaleDateString('en-KE', { dateStyle: 'medium' }) %></span></span>
+                </span>
+                <button type="button" class="btn btn-secondary btn-sm js-remove-device"><i class="uil uil-times"></i> <span>Remove</span></button>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="/js/notifications-page.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

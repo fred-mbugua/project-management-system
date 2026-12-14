@@ -8,6 +8,7 @@ import { requireAuth } from '../middleware/auth';
 import { resolveTenant } from '../middleware/tenant';
 import { requireRole } from '../middleware/rbac';
 import { UserRole } from '../models/types';
+import { limiters } from '../middleware/rateLimit';
 
 const router = Router();
 
@@ -35,11 +36,11 @@ router.get('/pay', subscriptionController.showPayPage);
 router.get('/renew', subscriptionController.showPayPage);
 
 // Payment Initiation & Verification
-router.post('/mpesa-stk', subscriptionController.initiateMpesaStk);
-router.post('/paypal/create-order', subscriptionController.createPaypalOrder);
+router.post('/mpesa-stk', limiters.paymentInitiation, subscriptionController.initiateMpesaStk);
+router.post('/paypal/create-order', limiters.paymentInitiation, subscriptionController.createPaypalOrder);
 router.post('/paypal/capture-order', subscriptionController.capturePaypalOrder);
-router.post('/paystack/initialize', subscriptionController.initializePaystackCheckout);
-router.post('/paystack/charge-saved', subscriptionController.chargeSavedPaystackCard);
+router.post('/paystack/initialize', limiters.paymentInitiation, subscriptionController.initializePaystackCheckout);
+router.post('/paystack/charge-saved', limiters.paymentInitiation, subscriptionController.chargeSavedPaystackCard);
 router.get('/paystack/callback', subscriptionController.handlePaystackCallback);
 router.post('/verify-payment', subscriptionController.verifyPayment);
 router.get('/status/:invoiceId', subscriptionController.checkInvoiceStatus);

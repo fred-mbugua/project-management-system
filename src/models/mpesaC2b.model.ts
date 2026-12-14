@@ -224,7 +224,7 @@ export class MpesaC2bModel {
         t.logo_url as tenant_logo_url, t.primary_color as tenant_primary_color,
         t.secondary_color as tenant_secondary_color, t.accent_color as tenant_accent_color,
         t.invoice_template as tenant_invoice_template,
-        t.bank_details as tenant_bank_details, t.daraja_shortcode, t.daraja_shortcode_type,
+        t.bank_details as tenant_bank_details, t.payment_options as tenant_payment_options, t.daraja_shortcode, t.daraja_shortcode_type,
         t.receipt_fields, t.default_currency as tenant_default_currency,
         t.auto_send_payment_receipt, t.auto_send_final_receipt, t.auto_receipt_channel,
         t.whatsapp_enabled, t.whatsapp_payment_receipts,

@@ -1357,6 +1357,17 @@ a.kpi-card-link:hover {
   word-break: break-word;
 }
 
+/* Tenant payment options (rich text) */
+.settlement-rich { font-weight: 400; line-height: 1.5; }
+.settlement-rich p { margin: 0; }
+.settlement-rich ul,
+.settlement-rich ol { margin: 2px 0 0; padding-left: 1.2em; }
+.settlement-rich ul { list-style: disc; }
+.settlement-rich ol { list-style: decimal; }
+.settlement-rich li { margin: 0; }
+.settlement-rich strong { font-weight: 600; }
+.settlement-rich a { color: inherit; text-decoration: underline; }
+
 /* ──────────────────────────────────────────────
    Responsive Previews Engine for Mobile & Tablet
    ────────────────────────────────────────────── */

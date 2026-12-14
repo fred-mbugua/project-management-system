@@ -10,7 +10,7 @@ import logger from '../utils/logger';
 const dbLogger = logger.child('Database');
 
 // Clean connection URL to strip Prisma-specific query params like ?schema=public if present
-function parseDatabaseUrl(url: string): string {
+export function parseDatabaseUrl(url: string): string {
   try {
     const parsed = new URL(url);
     parsed.searchParams.delete('schema');

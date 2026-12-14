@@ -1,0 +1,650 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Platform Analytics (Super Admin)
+     Website traffic, application usage per tenant, platform billing and
+     exportable payment records.
+     ═══════════════════════════════════════════════════════════════════ -->
+<link rel="stylesheet" href="/css/analytics.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+
+<%
+  const fmtInt = (n) => Number(n || 0).toLocaleString('en-KE');
+  const kes = (n) => 'KES ' + formatMoney(Number(n || 0));
+  const tz = 'Africa/Nairobi';
+  const fmtDateTime = (d) => d ? new Date(d).toLocaleString('en-KE', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-KE', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+  const fmtYmd = (s) => new Date(s + 'T00:00:00+03:00').toLocaleDateString('en-KE', { timeZone: tz, day: 'numeric', month: 'short', year: 'numeric' });
+  const presetLabels = { '7d': 'Last 7 days', '30d': 'Last 30 days', '90d': 'Last 90 days', '12m': 'Last 12 months', 'ytd': 'Year to date', 'custom': 'Custom range' };
+  const k = data.kpis;
+  const subStatusBadge = { ACTIVE: 'badge-success', TRIAL: 'badge-info', PAST_DUE: 'badge-warning', EXPIRED: 'badge-danger', CANCELLED: 'badge-subtle', NONE: 'badge-subtle' };
+  const ledgerStatusBadge = { PAID: 'badge-success', OUTSTANDING: 'badge-warning', PENDING: 'badge-warning', FAILED: 'badge-danger', CANCELLED: 'badge-subtle' };
+  const exportHref = (dataset, format) => '/admin/analytics/export' + buildQuery({ dataset, format, page: null });
+%>
+
+<% function deltaLine(d, invert) {
+     if (d === null || d === undefined) { %><span class="kpi-delta is-flat">New this period</span><% return; }
+     const cls = d > 0 ? 'is-up' : d < 0 ? 'is-down' : 'is-flat';
+     const icon = d > 0 ? 'uil-arrow-up' : d < 0 ? 'uil-arrow-down' : 'uil-minus'; %>
+  <span class="kpi-delta <%= cls %>"><i class="uil <%= icon %>" aria-hidden="true"></i><%= Math.abs(d) %>%</span> vs previous <%= filters.days %> days
+<% } %>
+
+<% function meters(items, opts) {
+     opts = opts || {};
+     if (!items || items.length === 0) { %><p class="meter-empty"><%= opts.empty || 'No data for this period yet.' %></p><% return; }
+     const max = Math.max(1, ...items.map((i) => i.views)); %>
+  <ul class="meter-list">
+    <% items.forEach(function (item) { %>
+      <li class="meter-row" title="<%= item.label %>: <%= fmtInt(item.views) %> views, <%= fmtInt(item.visitors) %> <%= opts.uniqueLabel || 'visitors' %>">
+        <span class="meter-label"><% if (opts.code) { %><code><%= item.label %></code><% } else { %><%= opts.labelFn ? opts.labelFn(item.label) : item.label %><% } %></span>
+        <span class="meter-value"><%= fmtInt(item.views) %><small><%= fmtInt(item.visitors) %> <%= opts.uniqueShort || 'uniq.' %></small></span>
+        <span class="meter-track" aria-hidden="true"><span class="meter-fill" data-width="<%= Math.max(1, Math.round((item.views / max) * 100)) %>"></span></span>
+      </li>
+    <% }); %>
+  </ul>
+<% } %>
+
+<div class="analytics-page viz-root">
+  <!-- Header -->
+  <div class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Analytics</h1>
+      <p class="analytics-period">
+        <%= presetLabels[filters.preset] %> &middot; <%= fmtYmd(filters.startDate) %> – <%= fmtYmd(filters.endDate) %> (EAT)
+        <% if (selectedTenant) { %>&middot; <strong><%= selectedTenant.name %></strong><% } %>
+      </p>
+    </div>
+    <div class="page-actions">
+      <a href="<%= exportHref('tenant-usage', 'xlsx') %>" class="btn btn-secondary" id="btn-export-usage">
+        <i class="uil uil-file-download-alt"></i>
+        <span>Usage report</span>
+      </a>
+      <a href="<%= exportHref('revenue', 'xlsx') %>" class="btn btn-primary" id="btn-export-revenue">
+        <i class="uil uil-file-download-alt"></i>
+        <span>Revenue report</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="card">
+    <div class="card-body">
+      <form method="GET" action="/admin/analytics" class="analytics-filters" id="analyticsFilters">
+        <input type="hidden" name="ledger" value="<%= filters.ledger %>">
+        <input type="hidden" name="status" value="<%= filters.status %>">
+        <% if (filters.stream) { %><input type="hidden" name="stream" value="<%= filters.stream %>"><% } %>
+        <input type="hidden" name="sort" value="<%= filters.sort %>">
+
+        <div class="form-group">
+          <label class="form-label" for="f-preset">Period</label>
+          <select name="preset" id="f-preset" class="form-select">
+            <% Object.entries(presetLabels).forEach(function ([val, label]) { %>
+              <option value="<%= val %>" <%= filters.preset === val ? 'selected' : '' %>><%= label %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-start">From</label>
+          <input type="date" name="startDate" id="f-start" class="form-input" value="<%= filters.startDate %>" max="<%= filters.endDate %>">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-end">To</label>
+          <input type="date" name="endDate" id="f-end" class="form-input" value="<%= filters.endDate %>">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-granularity">Group by</label>
+          <select name="granularity" id="f-granularity" class="form-select">
+            <option value="auto" <%= filters.granularityParam === 'auto' ? 'selected' : '' %>>Auto (<%= filters.granularity %>)</option>
+            <option value="day" <%= filters.granularityParam === 'day' ? 'selected' : '' %>>Day</option>
+            <option value="week" <%= filters.granularityParam === 'week' ? 'selected' : '' %>>Week</option>
+            <option value="month" <%= filters.granularityParam === 'month' ? 'selected' : '' %>>Month</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-tenant">Organization</label>
+          <select name="tenant" id="f-tenant" class="form-select">
+            <option value="">All organizations</option>
+            <% tenantOptions.forEach(function (t) { %>
+              <option value="<%= t.id %>" <%= filters.tenantId === t.id ? 'selected' : '' %>><%= t.name %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-q">Search</label>
+          <input type="search" name="q" id="f-q" class="form-input" placeholder="Organization, document, reference…" value="<%= filters.search %>">
+        </div>
+        <div class="filter-buttons">
+          <button type="submit" class="btn btn-primary"><i class="uil uil-filter"></i><span>Apply</span></button>
+          <% if (filters.preset !== '30d' || filters.tenantId || filters.search || filters.granularityParam !== 'auto') { %>
+            <a href="/admin/analytics" class="btn btn-subtle" title="Reset filters"><i class="uil uil-times"></i><span>Reset</span></a>
+          <% } %>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <nav class="analytics-jump" aria-label="Analytics sections">
+    <a href="#traffic">Website traffic</a>
+    <a href="#usage">App usage</a>
+    <a href="#tenants">Tenants</a>
+    <a href="#billing">Billing</a>
+    <a href="#payments">Payment records</a>
+  </nav>
+
+  <!-- KPIs -->
+  <div class="kpi-grid analytics-kpis">
+    <div class="kpi-card">
+      <div class="kpi-info">
+        <span class="kpi-label">Unique website visitors</span>
+        <span class="kpi-value"><%= fmtInt(k.webVisitors.value) %></span>
+        <span class="kpi-change"><% deltaLine(k.webVisitors.delta) %></span>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-info">
+        <span class="kpi-label">Website page views</span>
+        <span class="kpi-value"><%= fmtInt(k.webViews.value) %></span>
+        <span class="kpi-change"><% deltaLine(k.webViews.delta) %></span>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-info">
+        <span class="kpi-label">Active organizations</span>
+        <span class="kpi-value"><%= fmtInt(k.activeTenants.value) %></span>
+        <span class="kpi-change"><% deltaLine(k.activeTenants.delta) %></span>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-info">
+        <span class="kpi-label">Active users</span>
+        <span class="kpi-value"><%= fmtInt(k.activeUsers.value) %></span>
+        <span class="kpi-change"><% deltaLine(k.activeUsers.delta) %></span>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-info">
+        <span class="kpi-label">App page views</span>
+        <span class="kpi-value"><%= fmtInt(k.appViews.value) %></span>
+        <span class="kpi-change"><% deltaLine(k.appViews.delta) %></span>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-info">
+        <span class="kpi-label">Platform revenue collected</span>
+        <span class="kpi-value"><%= kes(k.revenue.value) %></span>
+        <span class="kpi-change"><% deltaLine(k.revenue.delta) %></span>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-info">
+        <span class="kpi-label">Pay-per-document payments</span>
+        <span class="kpi-value"><%= fmtInt(k.ppdCount.value) %></span>
+        <span class="kpi-change"><% deltaLine(k.ppdCount.delta) %></span>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-info">
+        <span class="kpi-label">Payment portal views</span>
+        <span class="kpi-value"><%= fmtInt(k.portalViews.value) %></span>
+        <span class="kpi-change"><% deltaLine(k.portalViews.delta) %></span>
+      </div>
+    </div>
+  </div>
+
+  <% if (data.topTenant) { %>
+    <div class="spotlight">
+      <div class="spotlight-icon"><i class="uil uil-trophy" aria-hidden="true"></i></div>
+      <div class="spotlight-body">
+        <div class="spotlight-title">Most active organization: <%= data.topTenant.name %></div>
+        <div class="spotlight-meta">
+          <%= fmtInt(data.topTenant.pageViews) %> app page views &middot;
+          <%= fmtInt(data.topTenant.activeUsers) %> active of <%= fmtInt(data.topTenant.totalUsers) %> users &middot;
+          <%= fmtInt(data.topTenant.invoicesCreated) %> invoices and <%= fmtInt(data.topTenant.quotationsCreated) %> quotations created
+        </div>
+      </div>
+      <a href="<%= buildQuery({ tenant: data.topTenant.tenantId, page: null }) %>" class="btn btn-sm btn-secondary">Focus on this organization</a>
+    </div>
+  <% } %>
+
+  <!-- ═══ Website traffic ═══ -->
+  <section class="analytics-section" id="traffic">
+    <div class="analytics-section-head">
+      <div>
+        <h2 class="analytics-section-title">Website traffic</h2>
+        <p class="analytics-section-note">
+          Public pages (home, pricing, product pages, sign-in and sign-up). Bots and prefetches are excluded.
+          Visitors who accept analytics cookies are counted once across the whole period; others are counted once per day.
+        </p>
+      </div>
+    </div>
+
+    <div class="analytics-grid-2">
+      <div class="card chart-card">
+        <div class="card-body">
+          <div class="chart-legend" aria-hidden="true">
+            <span class="chart-legend-item"><span class="chart-swatch line s1"></span>Page views</span>
+            <span class="chart-legend-item"><span class="chart-swatch line s2"></span>Unique visitors</span>
+          </div>
+          <div class="viz-chart" id="chart-web" role="img" aria-label="Line chart of website page views and unique visitors per <%= filters.granularity %>"></div>
+          <details class="viz-table-toggle">
+            <summary>View as table</summary>
+            <div class="table-responsive">
+              <table class="table analytics-table">
+                <thead><tr><th>Period</th><th class="num">Page views</th><th class="num">Unique visitors</th></tr></thead>
+                <tbody>
+                  <% data.webSeries.forEach(function (p) { %>
+                    <tr><td><%= p.bucket %></td><td class="num"><%= fmtInt(p.views) %></td><td class="num"><%= fmtInt(p.visitors) %></td></tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <h3 class="panel-title">Top pages <small>views · unique</small></h3>
+          <% meters(data.topPages, { code: true, empty: 'No website visits recorded in this period yet.' }) %>
+        </div>
+      </div>
+    </div>
+
+    <div class="analytics-grid-3">
+      <div class="card">
+        <div class="card-body">
+          <h3 class="panel-title">Traffic sources</h3>
+          <% meters(data.referrers.map(function (r) { return Object.assign({}, r, { label: r.label === '(none)' ? 'Direct / none' : r.label }); }), { empty: 'No referrers yet.' }) %>
+          <% if (data.utmSources.some(function (u) { return u.label !== '(none)'; })) { %>
+            <h3 class="panel-title mt-5">Campaigns <small>utm_source</small></h3>
+            <% meters(data.utmSources.filter(function (u) { return u.label !== '(none)'; })) %>
+          <% } %>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <h3 class="panel-title">Devices</h3>
+          <% meters(data.devices, { labelFn: humanize }) %>
+          <h3 class="panel-title mt-5">Browsers</h3>
+          <% meters(data.browsers) %>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <h3 class="panel-title">Countries</h3>
+          <% meters(data.countries.map(function (c) { return Object.assign({}, c, { label: c.label === '(none)' ? 'Unknown' : c.label }); }), { empty: 'Country is read from the CDN (Cloudflare) header when available.' }) %>
+          <h3 class="panel-title mt-5">Cookie consent</h3>
+          <ul class="stat-list">
+            <li><span class="stat-name">Accepted analytics</span><span class="stat-num"><%= fmtInt(data.consent.accepted) %></span></li>
+            <li><span class="stat-name">Essential only</span><span class="stat-num"><%= fmtInt(data.consent.declined) %></span></li>
+            <li><span class="stat-name">Acceptance rate</span><span class="stat-num"><%= data.consent.acceptRate === null ? '—' : data.consent.acceptRate + '%' %></span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ App usage ═══ -->
+  <section class="analytics-section" id="usage">
+    <div class="analytics-section-head">
+      <div>
+        <h2 class="analytics-section-title">Application usage</h2>
+        <p class="analytics-section-note">Pages opened by signed-in organization members<% if (selectedTenant) { %> of <strong><%= selectedTenant.name %></strong><% } %>. Platform admin activity is excluded.</p>
+      </div>
+    </div>
+
+    <div class="analytics-grid-2">
+      <div class="card chart-card">
+        <div class="card-body">
+          <div class="chart-legend" aria-hidden="true">
+            <span class="chart-legend-item"><span class="chart-swatch s1"></span>App page views (hover for active users)</span>
+          </div>
+          <div class="viz-chart" id="chart-app" role="img" aria-label="Bar chart of application page views per <%= filters.granularity %>"></div>
+          <details class="viz-table-toggle">
+            <summary>View as table</summary>
+            <div class="table-responsive">
+              <table class="table analytics-table">
+                <thead><tr><th>Period</th><th class="num">Page views</th><th class="num">Active users</th></tr></thead>
+                <tbody>
+                  <% data.appSeries.forEach(function (p) { %>
+                    <tr><td><%= p.bucket %></td><td class="num"><%= fmtInt(p.views) %></td><td class="num"><%= fmtInt(p.visitors) %></td></tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <h3 class="panel-title">Most used modules <small>views · users</small></h3>
+          <% meters(data.appModules, { labelFn: humanize, uniqueShort: 'users', empty: 'No signed-in activity recorded in this period yet.' }) %>
+        </div>
+      </div>
+    </div>
+
+    <div class="analytics-grid-halves">
+      <div class="card">
+        <div class="card-body">
+          <h3 class="panel-title">Organizations by app activity <small>page views · active users</small></h3>
+          <% meters(data.tenants.filter(function (t) { return t.pageViews > 0; }).slice(0, 10).map(function (t) { return { label: t.name, views: t.pageViews, visitors: t.activeUsers }; }), { uniqueShort: 'users', empty: 'No organization activity in this period yet.' }) %>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <h3 class="panel-title">Payment portal pages <small>clients paying invoices</small></h3>
+          <% meters(data.portalPages, { code: true, empty: 'No payment portal visits in this period.' }) %>
+          <p class="text-xs text-muted mt-3">Average server render time: <%= fmtInt(data.traffic.avgResponseMs) %> ms across all tracked pages.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Tenant leaderboard ═══ -->
+  <section class="analytics-section" id="tenants">
+    <div class="analytics-section-head">
+      <div>
+        <h2 class="analytics-section-title">Usage &amp; billing per organization</h2>
+        <p class="analytics-section-note">Activity and revenue in the selected period. Subscription status is as of today.</p>
+      </div>
+      <div class="ledger-filters">
+        <form method="GET" action="/admin/analytics#tenants" class="ledger-filters">
+          <% ['preset','startDate','endDate','granularity','tenant','q','ledger','status','stream'].forEach(function (key) { const v = { preset: filters.preset, startDate: filters.startDate, endDate: filters.endDate, granularity: filters.granularityParam, tenant: filters.tenantId, q: filters.search, ledger: filters.ledger, status: filters.status, stream: filters.stream }[key]; if (v) { %>
+            <input type="hidden" name="<%= key %>" value="<%= v %>">
+          <% } }); %>
+          <label class="sr-only" for="f-sort">Sort organizations by</label>
+          <select name="sort" id="f-sort" class="form-select" data-auto-submit="true">
+            <option value="activity" <%= filters.sort === 'activity' ? 'selected' : '' %>>Sort: most app activity</option>
+            <option value="users" <%= filters.sort === 'users' ? 'selected' : '' %>>Sort: most active users</option>
+            <option value="documents" <%= filters.sort === 'documents' ? 'selected' : '' %>>Sort: most documents</option>
+            <option value="revenue" <%= filters.sort === 'revenue' ? 'selected' : '' %>>Sort: most platform revenue</option>
+            <option value="payments" <%= filters.sort === 'payments' ? 'selected' : '' %>>Sort: most client payments</option>
+          </select>
+          <noscript><button type="submit" class="btn btn-sm btn-secondary">Sort</button></noscript>
+        </form>
+        <span class="export-group">
+          <span class="export-group-label">Export</span>
+          <a class="btn btn-sm btn-secondary" href="<%= exportHref('tenant-usage', 'csv') %>">CSV</a>
+          <a class="btn btn-sm btn-secondary" href="<%= exportHref('tenant-usage', 'xlsx') %>">Excel</a>
+          <a class="btn btn-sm btn-secondary" href="<%= exportHref('tenant-usage', 'pdf') %>">PDF</a>
+        </span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body-table">
+        <div class="table-responsive">
+          <table class="table analytics-table">
+            <thead>
+              <tr>
+                <th>Organization</th>
+                <th>Plan &amp; status</th>
+                <th class="num">App views</th>
+                <th class="num">Active users</th>
+                <th>Last active</th>
+                <th class="num">Invoices</th>
+                <th class="num">Quotations</th>
+                <th class="num">Pay-per-doc</th>
+                <th class="num">Platform revenue</th>
+                <th class="num">Client payments</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (data.tenants.length === 0) { %>
+                <tr><td colspan="10" class="text-center py-8 text-muted">No organizations match these filters.</td></tr>
+              <% } %>
+              <% data.tenants.forEach(function (t) { const isTop = data.topTenant && data.topTenant.tenantId === t.tenantId; %>
+                <tr class="<%= isTop ? 'is-top' : '' %>">
+                  <td data-label="Organization" class="tenant-cell">
+                    <strong><a href="<%= buildQuery({ tenant: t.tenantId, page: null }) %>"><%= t.name %></a><% if (isTop) { %> <i class="uil uil-trophy" title="Most active organization" aria-label="Most active"></i><% } %></strong>
+                    <span><%= t.email %><% if (!t.isActive) { %> · suspended<% } %></span>
+                  </td>
+                  <td data-label="Plan">
+                    <span class="block text-sm"><%= t.subscriptionExempt ? 'Exempt' : (t.billingMode === 'PAY_PER_DOC' ? 'Pay per document' : (t.planName || 'No plan')) %></span>
+                    <span class="badge <%= subStatusBadge[t.subscriptionStatus] || 'badge-subtle' %>"><%= humanize(t.subscriptionStatus === 'NONE' ? 'No subscription' : t.subscriptionStatus) %></span>
+                    <% if (t.periodEnd) { %><span class="block text-xs text-muted">until <%= fmtDate(t.periodEnd) %></span><% } %>
+                  </td>
+                  <td data-label="App views" class="num"><%= fmtInt(t.pageViews) %></td>
+                  <td data-label="Active users" class="num"><%= fmtInt(t.activeUsers) %> <span class="text-muted text-xs">/ <%= fmtInt(t.totalUsers) %></span></td>
+                  <td data-label="Last active" class="text-sm"><%= t.lastActiveAt ? fmtDateTime(t.lastActiveAt) : '—' %></td>
+                  <td data-label="Invoices" class="num"><%= fmtInt(t.invoicesCreated) %></td>
+                  <td data-label="Quotations" class="num"><%= fmtInt(t.quotationsCreated) %></td>
+                  <td data-label="Pay-per-doc" class="num"><%= fmtInt(t.payPerDocCount) %><% if (t.payPerDocRevenue) { %><span class="block text-xs text-muted"><%= kes(t.payPerDocRevenue) %></span><% } %></td>
+                  <td data-label="Platform revenue" class="num"><%= kes(t.platformRevenue) %></td>
+                  <td data-label="Client payments" class="num"><%= fmtInt(t.clientPaymentsCount) %><% if (t.clientPaymentsCount) { %><span class="block text-xs text-muted"><%= formatVolume(t.clientPaymentsVolume) %></span><% } %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <% if (data.tenants.length >= 50) { %>
+        <div class="card-footer text-sm text-muted">Showing the top 50 organizations. Export the usage report for the full list.</div>
+      <% } %>
+    </div>
+  </section>
+
+  <!-- ═══ Billing ═══ -->
+  <section class="analytics-section" id="billing">
+    <div class="analytics-section-head">
+      <div>
+        <h2 class="analytics-section-title">Platform billing</h2>
+        <p class="analytics-section-note">Money collected by the platform: subscription invoices and per-document payments for single invoices and quotations. Amounts in KES.</p>
+      </div>
+    </div>
+
+    <div class="kpi-grid analytics-kpis">
+      <div class="kpi-card"><div class="kpi-info">
+        <span class="kpi-label">Subscription revenue</span>
+        <span class="kpi-value"><%= kes(data.billing.subscriptionRevenue) %></span>
+        <span class="kpi-change"><%= fmtInt(data.billing.subscriptionPayments) %> paid invoices</span>
+      </div></div>
+      <div class="kpi-card"><div class="kpi-info">
+        <span class="kpi-label">Pay-per-doc invoices</span>
+        <span class="kpi-value"><%= kes(data.billing.ppdInvoiceRevenue) %></span>
+        <span class="kpi-change"><%= fmtInt(data.billing.ppdInvoiceCount) %> invoices unlocked</span>
+      </div></div>
+      <div class="kpi-card"><div class="kpi-info">
+        <span class="kpi-label">Pay-per-doc quotations</span>
+        <span class="kpi-value"><%= kes(data.billing.ppdQuotationRevenue) %></span>
+        <span class="kpi-change"><%= fmtInt(data.billing.ppdQuotationCount) %> quotations unlocked</span>
+      </div></div>
+      <div class="kpi-card"><div class="kpi-info">
+        <span class="kpi-label">Outstanding subscription invoices</span>
+        <span class="kpi-value"><%= kes(data.snapshot.outstandingAmount) %></span>
+        <span class="kpi-change"><%= fmtInt(data.snapshot.outstandingCount) %> unpaid today<% if (data.billing.ppdFailedOrPending) { %> · <%= fmtInt(data.billing.ppdFailedOrPending) %> pay-per-doc attempts not completed<% } %></span>
+      </div></div>
+    </div>
+
+    <div class="analytics-grid-2">
+      <div class="card chart-card">
+        <div class="card-body">
+          <div class="chart-legend" aria-hidden="true">
+            <span class="chart-legend-item"><span class="chart-swatch s1"></span>Subscriptions</span>
+            <span class="chart-legend-item"><span class="chart-swatch s2"></span>Pay-per-doc invoices</span>
+            <span class="chart-legend-item"><span class="chart-swatch s3"></span>Pay-per-doc quotations</span>
+          </div>
+          <div class="viz-chart" id="chart-revenue" role="img" aria-label="Stacked bar chart of platform revenue per <%= filters.granularity %> by stream"></div>
+          <details class="viz-table-toggle">
+            <summary>View as table</summary>
+            <div class="table-responsive">
+              <table class="table analytics-table">
+                <thead><tr><th>Period</th><th class="num">Subscriptions</th><th class="num">PPD invoices</th><th class="num">PPD quotations</th><th class="num">Total</th></tr></thead>
+                <tbody>
+                  <% data.revenueSeries.forEach(function (p) { %>
+                    <tr>
+                      <td><%= p.bucket %></td>
+                      <td class="num"><%= formatMoney(p.subscription) %></td>
+                      <td class="num"><%= formatMoney(p.ppdInvoice) %></td>
+                      <td class="num"><%= formatMoney(p.ppdQuotation) %></td>
+                      <td class="num"><strong><%= formatMoney(p.subscription + p.ppdInvoice + p.ppdQuotation) %></strong></td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <h3 class="panel-title">Subscription health <small>today</small></h3>
+          <ul class="stat-list">
+            <li><span class="stat-name"><span class="badge badge-success">Active</span> paying</span><span class="stat-num"><%= fmtInt(data.snapshot.active) %></span></li>
+            <li><span class="stat-name"><span class="badge badge-info">Trial</span> on free trial</span><span class="stat-num"><%= fmtInt(data.snapshot.trial) %></span></li>
+            <li><span class="stat-name"><span class="badge badge-danger">Expired</span> period ended</span><span class="stat-num"><%= fmtInt(data.snapshot.expired) %></span></li>
+            <li><span class="stat-name"><span class="badge badge-warning">Past due</span></span><span class="stat-num"><%= fmtInt(data.snapshot.pastDue) %></span></li>
+            <li><span class="stat-name"><span class="badge badge-subtle">Cancelled</span></span><span class="stat-num"><%= fmtInt(data.snapshot.cancelled) %></span></li>
+            <li><span class="stat-name">Pay-per-document workspaces</span><span class="stat-num"><%= fmtInt(data.snapshot.payPerDoc) %></span></li>
+            <li><span class="stat-name">Exempt (whitelisted)</span><span class="stat-num"><%= fmtInt(data.snapshot.exempt) %></span></li>
+            <li><span class="stat-name">No subscription record</span><span class="stat-num"><%= fmtInt(data.snapshot.noSubscription) %></span></li>
+            <li><span class="stat-name" title="Active paid subscriptions at plan list price, normalised to one month">Estimated MRR</span><span class="stat-num"><%= kes(data.snapshot.estimatedMrr) %></span></li>
+          </ul>
+
+          <h3 class="panel-title mt-5">Collected by payment method</h3>
+          <% if (data.byMethod.length === 0) { %>
+            <p class="meter-empty">No payments collected in this period.</p>
+          <% } else { const maxM = Math.max(1, ...data.byMethod.map(function (m) { return m.amount; })); %>
+            <ul class="meter-list">
+              <% data.byMethod.forEach(function (m) { %>
+                <li class="meter-row">
+                  <span class="meter-label"><%= methodLabel(m.label) %></span>
+                  <span class="meter-value"><%= kes(m.amount) %><small><%= fmtInt(m.count) %> payments</small></span>
+                  <span class="meter-track" aria-hidden="true"><span class="meter-fill" data-width="<%= Math.max(1, Math.round((m.amount / maxM) * 100)) %>"></span></span>
+                </li>
+              <% }); %>
+            </ul>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Payment records ═══ -->
+  <section class="analytics-section" id="payments">
+    <div class="analytics-section-head">
+      <div>
+        <h2 class="analytics-section-title">Payment records</h2>
+        <p class="analytics-section-note">
+          Exports include every record matching the filters above (not just this page), with totals per currency and status.
+          Excel files keep real numbers and dates so they can be pivoted directly.
+        </p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <div class="ledger-toolbar">
+          <nav class="ledger-tabs" aria-label="Payment record type">
+            <a href="<%= buildQuery({ ledger: 'revenue', stream: null, page: null }) %>#payments" class="<%= data.ledger.kind === 'revenue' ? 'is-active' : '' %>">Platform revenue</a>
+            <a href="<%= buildQuery({ ledger: 'client-payments', stream: null, page: null }) %>#payments" class="<%= data.ledger.kind === 'client-payments' ? 'is-active' : '' %>">Organization client payments</a>
+          </nav>
+          <span class="export-group">
+            <span class="export-group-label">Export</span>
+            <a class="btn btn-sm btn-secondary" href="<%= exportHref(data.ledger.kind, 'csv') %>"><i class="uil uil-file-alt"></i> CSV</a>
+            <a class="btn btn-sm btn-secondary" href="<%= exportHref(data.ledger.kind, 'xlsx') %>"><i class="uil uil-table"></i> Excel</a>
+            <a class="btn btn-sm btn-secondary" href="<%= exportHref(data.ledger.kind, 'pdf') %>"><i class="uil uil-file"></i> PDF</a>
+          </span>
+        </div>
+
+        <form method="GET" action="/admin/analytics#payments" class="ledger-filters mt-4">
+          <% ['preset','startDate','endDate','granularity','tenant','q','sort','ledger'].forEach(function (key) { const v = { preset: filters.preset, startDate: filters.startDate, endDate: filters.endDate, granularity: filters.granularityParam, tenant: filters.tenantId, q: filters.search, sort: filters.sort, ledger: filters.ledger }[key]; if (v) { %>
+            <input type="hidden" name="<%= key %>" value="<%= v %>">
+          <% } }); %>
+          <label class="sr-only" for="f-status">Payment status</label>
+          <select name="status" id="f-status" class="form-select" data-auto-submit="true">
+            <option value="all" <%= filters.status === 'all' ? 'selected' : '' %>>All statuses</option>
+            <option value="paid" <%= filters.status === 'paid' ? 'selected' : '' %>>Paid</option>
+            <option value="outstanding" <%= filters.status === 'outstanding' ? 'selected' : '' %>>Outstanding / pending</option>
+            <option value="failed" <%= filters.status === 'failed' ? 'selected' : '' %>>Failed / cancelled</option>
+          </select>
+          <label class="sr-only" for="f-stream"><%= data.ledger.kind === 'revenue' ? 'Revenue stream' : 'Payment method' %></label>
+          <select name="stream" id="f-stream" class="form-select" data-auto-submit="true">
+            <% if (data.ledger.kind === 'revenue') { %>
+              <option value="">All revenue streams</option>
+              <% ['SUBSCRIPTION', 'PAY_PER_DOC_INVOICE', 'PAY_PER_DOC_QUOTATION'].forEach(function (s) { %>
+                <option value="<%= s %>" <%= filters.stream === s ? 'selected' : '' %>><%= streamLabel(s) %></option>
+              <% }); %>
+            <% } else { %>
+              <option value="">All payment methods</option>
+              <% ['MPESA_STK', 'MPESA_C2B', 'BANK_TRANSFER', 'CARD', 'CASH', 'CHEQUE'].forEach(function (s) { %>
+                <option value="<%= s %>" <%= filters.stream === s ? 'selected' : '' %>><%= methodLabel(s) %></option>
+              <% }); %>
+            <% } %>
+          </select>
+          <noscript><button type="submit" class="btn btn-sm btn-secondary">Filter</button></noscript>
+        </form>
+      </div>
+
+      <div class="card-body-table">
+        <div class="table-responsive">
+          <table class="table analytics-table">
+            <% if (data.ledger.kind === 'revenue') { %>
+              <thead>
+                <tr><th>Date</th><th>Stream</th><th>Organization</th><th>Document</th><th>Status</th><th>Method</th><th>Reference</th><th class="num">Amount</th></tr>
+              </thead>
+              <tbody>
+                <% if (data.ledger.rows.length === 0) { %><tr><td colspan="8" class="text-center py-8 text-muted">No payment records match these filters.</td></tr><% } %>
+                <% data.ledger.rows.forEach(function (r) { %>
+                  <tr>
+                    <td data-label="Date" class="text-sm whitespace-nowrap"><%= fmtDateTime(r.date) %></td>
+                    <td data-label="Stream"><%= streamLabel(r.stream) %></td>
+                    <td data-label="Organization"><%= r.tenantName %></td>
+                    <td data-label="Document"><code class="text-xs"><%= r.document %></code><span class="block text-xs text-muted"><%= r.description %></span></td>
+                    <td data-label="Status"><span class="badge <%= ledgerStatusBadge[r.status] || 'badge-subtle' %>"><%= humanize(r.status) %></span></td>
+                    <td data-label="Method" class="text-sm"><%= r.method ? methodLabel(r.method) : '—' %></td>
+                    <td data-label="Reference" class="text-xs font-mono"><%= r.reference || '—' %></td>
+                    <td data-label="Amount" class="num"><%= r.currency %> <%= formatMoney(r.amount) %></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            <% } else { %>
+              <thead>
+                <tr><th>Date</th><th>Organization</th><th>Invoice</th><th>Client</th><th>Status</th><th>Method</th><th>Reference</th><th class="num">Amount</th></tr>
+              </thead>
+              <tbody>
+                <% if (data.ledger.rows.length === 0) { %><tr><td colspan="8" class="text-center py-8 text-muted">No payment records match these filters.</td></tr><% } %>
+                <% data.ledger.rows.forEach(function (r) { %>
+                  <tr>
+                    <td data-label="Date" class="text-sm whitespace-nowrap"><%= fmtDateTime(r.date) %></td>
+                    <td data-label="Organization"><%= r.tenantName %></td>
+                    <td data-label="Invoice"><code class="text-xs"><%= r.invoiceNumber %></code></td>
+                    <td data-label="Client"><%= r.clientName || '—' %></td>
+                    <td data-label="Status"><span class="badge <%= ledgerStatusBadge[r.status] || 'badge-subtle' %>"><%= humanize(r.status) %></span></td>
+                    <td data-label="Method" class="text-sm"><%= methodLabel(r.method) %><% if (r.gateway) { %><span class="block text-xs text-muted"><%= r.gateway %></span><% } %></td>
+                    <td data-label="Reference" class="text-xs font-mono"><%= r.reference || '—' %></td>
+                    <td data-label="Amount" class="num"><%= r.currency %> <%= formatMoney(r.amount) %></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            <% } %>
+          </table>
+        </div>
+      </div>
+
+      <% if (data.ledger.summary.totals.length) { %>
+        <div class="ledger-totals">
+          <div><span>Records</span><strong><%= fmtInt(data.ledger.summary.count) %></strong></div>
+          <% data.ledger.summary.totals.forEach(function (t) { %>
+            <div><span><%= humanize(t.status) %> · <%= fmtInt(t.count) %></span><strong><%= t.currency %> <%= formatMoney(t.amount) %></strong></div>
+          <% }); %>
+        </div>
+      <% } %>
+
+      <% if (data.ledger.totalPages > 1) { %>
+        <div class="ledger-pager">
+          <span>Page <%= data.ledger.page %> of <%= data.ledger.totalPages %></span>
+          <span class="flex gap-2">
+            <% if (data.ledger.page > 1) { %>
+              <a class="btn btn-sm btn-secondary" href="<%= buildQuery({ page: data.ledger.page - 1 }) %>#payments"><i class="uil uil-angle-left"></i> Previous</a>
+            <% } %>
+            <% if (data.ledger.page < data.ledger.totalPages) { %>
+              <a class="btn btn-sm btn-secondary" href="<%= buildQuery({ page: data.ledger.page + 1 }) %>#payments">Next <i class="uil uil-angle-right"></i></a>
+            <% } %>
+          </span>
+        </div>
+      <% } %>
+    </div>
+  </section>
+</div>
+
+<div id="analyticsChartData" data-chart="<%= JSON.stringify(chartData) %>" hidden></div>
+<script src="/js/admin-analytics.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

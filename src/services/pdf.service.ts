@@ -17,6 +17,12 @@ import { resolveDocumentTaxMeta } from '../utils/taxCalculator';
 import { formatCurrency, normalizeCurrencyCode } from '../utils/currencies';
 import { TenantDisplayFields, TenantReceiptFields, TaxType } from '../models/types';
 import logger from '../utils/logger';
+import {
+  resolveDocumentPaymentOptions,
+  buildMpesaPaymentLine,
+  paymentOptionHtmlToLines,
+  paymentOptionHtmlToPlainText,
+} from '../utils/paymentOptions';
 
 const pdfLogger = logger.child('PdfService');
 
@@ -83,6 +89,7 @@ export interface DocumentPdfData {
     secondaryColor?: string;
     accentColor?: string;
     bankDetails?: string | null;
+    paymentOptions?: unknown;
     darajaShortcode?: string | null;
     darajaShortcodeType?: string | null;
   };
@@ -147,6 +154,7 @@ export interface ReceiptPdfData {
     secondaryColor?: string;
     accentColor?: string;
     bankDetails?: string | null;
+    paymentOptions?: unknown;
     darajaShortcode?: string | null;
     darajaShortcodeType?: string | null;
   };
@@ -252,6 +260,29 @@ export class PdfService {
       pdfLogger.warn('Failed to launch headless browser for PDF rendering', { error: err?.message });
       this.browserInstance = null;
       return null;
+    }
+  }
+
+  /**
+   * Run a callback against a fresh page of the shared headless browser.
+   * Returns null when no browser is available on this host.
+   */
+  async withBrowserPage<T>(fn: (page: import('puppeteer-core').Page) => Promise<T>): Promise<T | null> {
+    const browser = await this.getBrowser();
+    if (!browser) return null;
+    const page = await browser.newPage();
+    try {
+      // Exports render self-contained markup only: never let them reach the network
+      await page.setJavaScriptEnabled(false);
+      await page.setRequestInterception(true);
+      page.on('request', (req) => {
+        const url = req.url();
+        if (url.startsWith('data:') || url === 'about:blank') req.continue().catch(() => undefined);
+        else req.abort().catch(() => undefined);
+      });
+      return await fn(page);
+    } finally {
+      await page.close().catch(() => {});
     }
   }
 
@@ -454,29 +485,39 @@ export class PdfService {
       }).join('');
     }
 
-    const hasBank = df.showBankDetails !== false && data.tenant.bankDetails;
-    const hasMpesa = df.showMpesaDetails !== false && data.tenant.darajaShortcode;
-    const settlementHtml = (hasBank || hasMpesa) ? `
+    const paymentOptions = resolveDocumentPaymentOptions({
+      paymentOptions: data.tenant.paymentOptions,
+      bankDetails: data.tenant.bankDetails,
+      showPaymentOptions: df.showBankDetails !== false,
+    });
+    const mpesaLine = buildMpesaPaymentLine({
+      shortcode: data.tenant.darajaShortcode,
+      shortcodeType: data.tenant.darajaShortcodeType,
+      reference: data.documentNumber,
+      referenceLabel: isInvoice ? 'Account' : 'Reference',
+      show: df.showMpesaDetails !== false,
+    });
+    const settlementHtml = (paymentOptions.length || mpesaLine) ? `
       <div class="invoice-settlement-card mb-6">
         <h4 class="invoice-settlement-title">
           <i class="uil uil-credit-card text-primary"></i>
-          <span>Payment &amp; Settlement Details</span>
+          <span>Payment &amp; settlement details</span>
         </h4>
         <div class="invoice-settlement-grid">
-          ${hasBank ? `
+          ${mpesaLine ? `
             <div class="settlement-grid-item">
-              <span class="settlement-label">Bank Settlement Account:</span>
-              <p class="settlement-value" style="white-space: pre-line;">${this.escapeHtml(this.cleanText(data.tenant.bankDetails))}</p>
+              <span class="settlement-label">${this.escapeHtml(mpesaLine.title)}</span>
+              <div class="settlement-value settlement-rich">
+                ${mpesaLine.parts.map((p) => `<p>${this.escapeHtml(p.label)}: <strong style="white-space: nowrap;">${this.escapeHtml(p.value)}</strong></p>`).join('')}
+              </div>
             </div>
           ` : ''}
-          ${hasMpesa ? `
+          ${paymentOptions.map((opt) => `
             <div class="settlement-grid-item">
-              <span class="settlement-label">Safaricom M-Pesa ${this.escapeHtml(data.tenant.darajaShortcodeType || 'PAYBILL')}:</span>
-              <p class="settlement-value">
-                Shortcode: <strong>${this.escapeHtml(data.tenant.darajaShortcode)}</strong> &bull; ${isInvoice ? 'Account:' : 'Reference:'} <strong>${this.escapeHtml(data.documentNumber)}</strong>
-              </p>
+              ${opt.title ? `<span class="settlement-label">${this.escapeHtml(opt.title)}</span>` : ''}
+              <div class="settlement-value settlement-rich">${opt.html}</div>
             </div>
-          ` : ''}
+          `).join('')}
         </div>
       </div>
     ` : '';
@@ -1169,9 +1210,17 @@ export class PdfService {
             .join('')
         : '';
 
-    const hasSettlementInfo =
-      (rf.showBankDetails !== false && Boolean(data.tenant.bankDetails)) ||
-      (rf.showMpesaRef !== false && Boolean(data.tenant.darajaShortcode));
+    const receiptPaymentOptions = resolveDocumentPaymentOptions({
+      paymentOptions: data.tenant.paymentOptions,
+      bankDetails: data.tenant.bankDetails,
+      showPaymentOptions: rf.showBankDetails !== false,
+    });
+    const receiptMpesaLine = buildMpesaPaymentLine({
+      shortcode: data.tenant.darajaShortcode,
+      shortcodeType: data.tenant.darajaShortcodeType,
+      show: rf.showMpesaRef !== false,
+    });
+    const hasSettlementInfo = receiptPaymentOptions.length > 0 || Boolean(receiptMpesaLine);
 
     const cleanNotes = this.cleanText(data.paymentNotes);
 
@@ -1350,6 +1399,9 @@ export class PdfService {
       color: #0f172a;
       margin-bottom: 4px;
     }
+    .receipt-payment-option { margin-top: 4px; }
+    .receipt-payment-option p { margin: 1px 0; }
+    .receipt-payment-option ul, .receipt-payment-option ol { margin: 1px 0; padding-left: 14px; }
     .receipt-card p {
       margin: 2px 0;
       font-size: 12px;
@@ -1647,9 +1699,9 @@ export class PdfService {
         </div>
         ${hasSettlementInfo ? `
           <div class="receipt-card">
-            <div class="receipt-card-title">Payment Account Details</div>
-            ${rf.showBankDetails !== false && data.tenant.bankDetails ? `<p><strong>Bank Account:</strong> ${this.escapeHtml(this.cleanText(data.tenant.bankDetails))}</p>` : ''}
-            ${rf.showMpesaRef !== false && data.tenant.darajaShortcode ? `<p><strong>M-Pesa ${this.escapeHtml(data.tenant.darajaShortcodeType || 'PAYBILL')}:</strong> ${this.escapeHtml(data.tenant.darajaShortcode)}</p>` : ''}
+            <div class="receipt-card-title">Payment account details</div>
+            ${receiptMpesaLine ? `<p><strong>${this.escapeHtml(receiptMpesaLine.title)}:</strong> ${this.escapeHtml(receiptMpesaLine.parts[0].value)}</p>` : ''}
+            ${receiptPaymentOptions.map((opt) => `<div class="receipt-payment-option">${opt.title ? `<p><strong>${this.escapeHtml(opt.title)}</strong></p>` : ''}${opt.html}</div>`).join('')}
           </div>
         ` : ''}
       </div>
@@ -1999,19 +2051,28 @@ export class PdfService {
       }
 
       let rightBoxY = clientStartY;
-      const hasBank = rf.showBankDetails !== false && Boolean(data.tenant.bankDetails);
-      const hasMpesa = rf.showMpesaRef !== false && Boolean(data.tenant.darajaShortcode);
-      if (hasBank || hasMpesa) {
+      const kitReceiptOptions = resolveDocumentPaymentOptions({
+        paymentOptions: data.tenant.paymentOptions,
+        bankDetails: data.tenant.bankDetails,
+        showPaymentOptions: rf.showBankDetails !== false,
+      });
+      const kitReceiptMpesa = buildMpesaPaymentLine({
+        shortcode: data.tenant.darajaShortcode,
+        shortcodeType: data.tenant.darajaShortcodeType,
+        show: rf.showMpesaRef !== false,
+      });
+      if (kitReceiptOptions.length || kitReceiptMpesa) {
         const rx = leftX + halfW + 14;
         doc.fontSize(8).font(fontBold).fillColor(mutedGray).text('PAYMENT ACCOUNT DETAILS', rx, rightBoxY, { width: halfW });
         rightBoxY = doc.y + 3;
         doc.fontSize(8.5).font(fontRegular).fillColor(darkSlate);
-        if (hasBank) {
-          doc.text(`Bank: ${this.cleanText(data.tenant.bankDetails)}`, rx, rightBoxY, { width: halfW });
+        if (kitReceiptMpesa) {
+          doc.text(`${kitReceiptMpesa.title}: ${kitReceiptMpesa.parts[0].value}`, rx, rightBoxY, { width: halfW });
           rightBoxY = doc.y + 3;
         }
-        if (hasMpesa) {
-          doc.text(`M-Pesa ${data.tenant.darajaShortcodeType || 'PAYBILL'}: ${data.tenant.darajaShortcode}`, rx, rightBoxY, { width: halfW });
+        for (const opt of kitReceiptOptions) {
+          const body = paymentOptionHtmlToPlainText(opt.html);
+          doc.text([opt.title, body].filter(Boolean).join(': '), rx, rightBoxY, { width: halfW });
           rightBoxY = doc.y + 3;
         }
       }
@@ -2530,25 +2591,85 @@ export class PdfService {
 
     let afterTotalsY = Math.max(totalsBoxY + totalsBoxHeight + 14, currentY + 14);
 
-    // Settlement Card Box (matching preview)
-    const hasBank = df.showBankDetails !== false && data.tenant.bankDetails;
-    const hasMpesa = df.showMpesaDetails !== false && data.tenant.darajaShortcode;
-    if (hasBank || hasMpesa) {
+    // Settlement card: built-in M-Pesa line + each enabled payment option
+    const kitPaymentOptions = resolveDocumentPaymentOptions({
+      paymentOptions: data.tenant.paymentOptions,
+      bankDetails: data.tenant.bankDetails,
+      showPaymentOptions: df.showBankDetails !== false,
+    });
+    const kitMpesaLine = buildMpesaPaymentLine({
+      shortcode: data.tenant.darajaShortcode,
+      shortcodeType: data.tenant.darajaShortcodeType,
+      reference: data.documentNumber,
+      referenceLabel: isInvoice ? 'Account' : 'Reference',
+      show: df.showMpesaDetails !== false,
+    });
+    if (kitPaymentOptions.length || kitMpesaLine) {
       const settlementBoxW = contentWidth;
-      const cleanBank = this.cleanText(data.tenant.bankDetails);
-      const settlementBoxH = (hasBank && hasMpesa) ? 48 : 34;
+      const innerW = settlementBoxW - 24;
+      const innerX = leftX + 12;
+
+      type KitBlock = { title: string; lines: Array<{ bullet: string | null; runs: Array<{ text: string; bold: boolean; italic: boolean }> }> };
+      const blocks: KitBlock[] = [];
+      if (kitMpesaLine) {
+        blocks.push({
+          title: kitMpesaLine.title,
+          lines: kitMpesaLine.parts.map((part) => ({
+            bullet: null,
+            runs: [
+              { text: `${part.label}: `, bold: false, italic: false },
+              { text: part.value, bold: true, italic: false },
+            ],
+          })),
+        });
+      }
+      for (const opt of kitPaymentOptions) {
+        blocks.push({ title: opt.title, lines: paymentOptionHtmlToLines(opt.html) });
+      }
+
+      const lineHeight = (line: KitBlock['lines'][number]) => {
+        doc.fontSize(8).font(fontRegular);
+        const text = line.runs.map((r) => r.text).join('');
+        return doc.heightOfString(text, { width: innerW - (line.bullet ? 12 : 0) }) + 2;
+      };
+      let contentH = 0;
+      for (const block of blocks) {
+        if (block.title) contentH += 12;
+        for (const line of block.lines) contentH += lineHeight(line);
+        contentH += 6;
+      }
+      const settlementBoxH = 20 + contentH + 2;
+
+      if (afterTotalsY + settlementBoxH > doc.page.height - doc.page.margins.bottom) {
+        doc.addPage();
+        afterTotalsY = doc.page.margins.top;
+      }
 
       doc.rect(leftX, afterTotalsY, settlementBoxW, settlementBoxH).fill('#F8FAFC').stroke(borderGray);
-      doc.fontSize(8).font(fontBold).fillColor(primaryColor).text('PAYMENT & SETTLEMENT DETAILS', leftX + 12, afterTotalsY + 6);
+      doc.fontSize(8).font(fontBold).fillColor(primaryColor).text('PAYMENT & SETTLEMENT DETAILS', innerX, afterTotalsY + 6);
 
-      let setY = afterTotalsY + 18;
-      if (hasBank && cleanBank) {
-        doc.fontSize(8).font(fontRegular).fillColor(darkSlate).text(`Bank Settlement Account: ${cleanBank}`, leftX + 12, setY, { width: settlementBoxW - 24 });
-        setY += 13;
-      }
-      if (hasMpesa) {
-        const shortcodeType = data.tenant.darajaShortcodeType || 'PAYBILL';
-        doc.fontSize(8).font(fontRegular).fillColor(darkSlate).text(`Safaricom M-Pesa ${shortcodeType}: Shortcode: ${data.tenant.darajaShortcode} • ${isInvoice ? 'Account' : 'Reference'}: ${data.documentNumber}`, leftX + 12, setY, { width: settlementBoxW - 24 });
+      let setY = afterTotalsY + 20;
+      for (const block of blocks) {
+        if (block.title) {
+          doc.fontSize(8).font(fontBold).fillColor(mutedGray).text(block.title, innerX, setY, { width: innerW });
+          setY += 12;
+        }
+        for (const line of block.lines) {
+          const h = lineHeight(line);
+          let x = innerX;
+          if (line.bullet) {
+            doc.fontSize(8).font(fontRegular).fillColor(darkSlate).text(line.bullet, innerX, setY, { width: 12 });
+            x += 12;
+          }
+          line.runs.forEach((run, idx) => {
+            doc.fontSize(8).font(run.bold ? fontBold : fontRegular).fillColor(darkSlate);
+            const opts = { width: innerW - (x - innerX), continued: idx < line.runs.length - 1 };
+            if (idx === 0) doc.text(run.text, x, setY, opts);
+            else doc.text(run.text, opts);
+          });
+          setY += h;
+        }
+        setY += 6;
       }
 
       afterTotalsY += settlementBoxH + 12;

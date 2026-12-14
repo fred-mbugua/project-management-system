@@ -5,13 +5,12 @@
 <div class="admin-plans-page">
   <div class="page-header">
     <div class="page-title-group">
-      <h1 class="page-title">Subscription Plans</h1>
-      <p class="page-subtitle">Manage pricing tiers, billing intervals, and workspace quotas.</p>
+      <h1 class="page-title">Subscription plans</h1>
     </div>
     <div class="page-actions">
       <button type="button" class="btn btn-primary" id="btnOpenCreatePlan">
         <i class="uil uil-plus"></i>
-        <span>New Plan</span>
+        <span>New plan</span>
       </button>
     </div>
   </div>
@@ -21,19 +20,19 @@
       <% plans.forEach(function(p) { %>
         <%
           const currentPrice = parseFloat(p.price) > 0 ? parseFloat(p.price) : parseFloat(p.monthly_price || 0);
+          const explicitUsd = p.price_usd !== null && p.price_usd !== undefined && String(p.price_usd).trim() !== '' ? parseFloat(p.price_usd) : null;
+          const rate = typeof exchangeRate !== 'undefined' && exchangeRate > 0 ? exchangeRate : 130;
+          const effectiveUsd = explicitUsd && explicitUsd > 0 ? explicitUsd : Math.max(0.5, Math.round((currentPrice / rate) * 100) / 100);
           let freqLabel = 'Monthly';
           if (p.frequency === 'QUARTERLY') freqLabel = 'Quarterly';
           else if (p.frequency === 'BIANNUAL') freqLabel = 'Biannual';
           else if (p.frequency === 'ANNUAL') freqLabel = 'Annual';
           else if (p.frequency === 'CUSTOM') freqLabel = `Every ${p.interval_months || 1} Mo`;
         %>
-        <div class="card plan-card" style="display: flex; flex-direction: column;">
-          <div class="card-header" style="display: block;">
+        <div class="card plan-card plan-card-col">
+          <div class="card-header plan-card-header-block">
             <div class="flex-between gap-2 mb-2 flex-wrap">
-              <div class="flex-align-center gap-1 flex-wrap">
-                <span class="badge badge-primary"><%= p.tier %></span>
-                <span class="badge badge-info"><%= freqLabel %></span>
-              </div>
+              <span class="badge badge-subtle"><%= freqLabel %></span>
               <% if (!p.is_active) { %>
                 <span class="badge badge-danger">Inactive</span>
               <% } %>
@@ -45,26 +44,38 @@
             <% } %>
 
             <div>
-              <strong style="font-size: 1.5rem; color: var(--text-primary);"><%= formatKES(currentPrice) %></strong>
+              <strong class="plan-card-price"><%= formatKES(currentPrice) %></strong>
               <span class="text-xs text-muted">
                 / <%= p.frequency === 'CUSTOM' ? `${p.interval_months} mo` : (p.frequency ? p.frequency.toLowerCase() : 'month') %>
               </span>
             </div>
+            <div class="text-xs text-muted mt-1">
+              International: <strong>$<%= effectiveUsd.toLocaleString('en-US', { minimumFractionDigits: effectiveUsd % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 }) %> USD</strong>
+              <span>(<%= explicitUsd && explicitUsd > 0 ? 'fixed' : 'auto-converted' %>)</span>
+            </div>
           </div>
 
-          <div class="card-body" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
-            <ul class="form-stack text-sm mb-4" style="list-style: none; padding: 0; margin: 0 0 20px 0; gap: 10px;">
+          <div class="card-body plan-card-body-col">
+            <ul class="form-stack text-sm mb-4 plan-card-features">
               <li class="flex-align-center gap-2">
                 <i class="uil uil-users-alt text-primary"></i>
-                <span><strong><%= p.max_users %></strong> Team Members</span>
+                <span><strong><%= p.max_users %></strong> <%= Number(p.max_users) === 1 ? 'Team member' : 'Team members' %></span>
               </li>
               <li class="flex-align-center gap-2">
-                <i class="uil uil-folder-check text-primary"></i>
-                <span><strong><%= p.max_projects %></strong> Active Projects</span>
+                <i class="uil uil-folder text-primary"></i>
+                <span><strong><%= p.max_projects %></strong> Active <%= Number(p.max_projects) === 1 ? 'Project' : 'Projects' %></span>
               </li>
               <li class="flex-align-center gap-2">
-                <i class="uil uil-cloud-upload text-primary"></i>
-                <span><strong><%= p.max_storage_mb %> MB</strong> Storage</span>
+                <i class="uil uil-database text-primary"></i>
+                <span><strong><%= Number(p.max_storage_mb) >= 1000 ? Number((Number(p.max_storage_mb) / (Number(p.max_storage_mb) % 1024 === 0 ? 1024 : 1000)).toFixed(1)) + ' GB' : p.max_storage_mb + ' MB' %></strong> Storage</span>
+              </li>
+              <li class="flex-align-center gap-2">
+                <i class="uil uil-envelope text-primary"></i>
+                <span><strong><%= p.free_platform_emails_per_month ?? 50 %></strong> Free Platform Emails / mo</span>
+              </li>
+              <li class="flex-align-center gap-2">
+                <i class="uil uil-whatsapp text-primary"></i>
+                <span><strong><%= p.free_platform_whatsapp_per_month ?? 20 %></strong> Free Platform WhatsApp / mo</span>
               </li>
               <li class="flex-align-center gap-2">
                 <i class="uil uil-check-circle text-success"></i>
@@ -72,27 +83,29 @@
               </li>
             </ul>
 
-            <div class="flex-align-center gap-2 pt-4" style="border-top: 1px solid var(--border-color);">
+            <div class="flex-align-center gap-2 pt-4 plan-card-footer">
               <button
                 type="button"
-                class="btn btn-sm btn-secondary btn-edit-plan"
-                style="flex: 1;"
+                class="btn btn-sm btn-secondary btn-edit-plan flex-1"
                 data-id="<%= p.id %>"
                 data-name="<%= p.name %>"
                 data-tier="<%= p.tier %>"
                 data-price="<%= currentPrice %>"
+                data-price-usd="<%= explicitUsd && explicitUsd > 0 ? explicitUsd : '' %>"
                 data-frequency="<%= p.frequency || 'MONTHLY' %>"
                 data-interval="<%= p.interval_months || 1 %>"
                 data-users="<%= p.max_users %>"
                 data-projects="<%= p.max_projects %>"
                 data-storage="<%= p.max_storage_mb %>"
+                data-free-emails="<%= p.free_platform_emails_per_month ?? 50 %>"
+                data-free-whatsapp="<%= p.free_platform_whatsapp_per_month ?? 20 %>"
                 data-description="<%= p.description || '' %>">
                 <i class="uil uil-edit"></i>
                 <span>Edit</span>
               </button>
 
               <form action="/admin/plans/<%= p.id %>/toggle" method="POST" class="inline-form">
-                <button type="submit" class="btn btn-sm <%= p.is_active ? 'btn-subtle' : 'btn-success' %>" title="<%= p.is_active ? 'Disable Plan' : 'Enable Plan' %>">
+                <button type="submit" class="btn btn-sm <%= p.is_active ? 'btn-subtle' : 'btn-success' %>" title="<%= p.is_active ? 'Disable plan' : 'Enable plan' %>">
                   <i class="uil <%= p.is_active ? 'uil-pause' : 'uil-play' %>"></i>
                   <span><%= p.is_active ? 'Disable' : 'Enable' %></span>
                 </button>
@@ -102,14 +115,14 @@
         </div>
       <% }); %>
     <% } else { %>
-      <div class="card" style="grid-column: 1 / -1;">
+      <div class="card grid-col-full">
         <div class="empty-state">
           <div class="empty-state-icon"><i class="uil uil-package"></i></div>
           <h4 class="empty-state-title">No subscription plans configured</h4>
           <p class="empty-state-message">Create a plan to define pricing tiers and quotas.</p>
           <button type="button" class="btn btn-primary btn-sm mt-3 btn-open-create-plan">
             <i class="uil uil-plus"></i>
-            <span>New Plan</span>
+            <span>New plan</span>
           </button>
         </div>
       </div>
@@ -121,9 +134,9 @@
      Create Subscription Plan Modal
      ═══════════════════════════════════════════════════════════════════ -->
 <div id="modalCreatePlan" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="createPlanTitle">
-  <div class="modal" style="max-width: 600px;">
+  <div class="modal modal-w-600">
     <div class="modal-header">
-      <h3 class="modal-title" id="createPlanTitle">Create Subscription Plan</h3>
+      <h3 class="modal-title" id="createPlanTitle">Create subscription plan</h3>
       <button type="button" class="modal-close" data-close-modal="modalCreatePlan" aria-label="Close modal">
         <i class="uil uil-times"></i>
       </button>
@@ -133,12 +146,12 @@
       <div class="modal-body form-stack">
         <div class="form-row">
           <div class="form-group">
-            <label for="planName" class="form-label">Plan Name *</label>
+            <label for="planName" class="form-label">Plan name *</label>
             <input type="text" id="planName" name="name" class="form-input" placeholder="e.g. Starter, Growth Pro, Enterprise" required>
           </div>
 
           <div class="form-group">
-            <label for="planTier" class="form-label">System Tier *</label>
+            <label for="planTier" class="form-label">System tier *</label>
             <select id="planTier" name="tier" class="form-select" required>
               <option value="STARTER">Starter</option>
               <option value="PROFESSIONAL" selected>Professional</option>
@@ -150,40 +163,57 @@
         <div class="surface-inset form-stack">
           <div class="form-row">
             <div class="form-group">
-              <label for="planFrequency" class="form-label">Billing Cadence *</label>
+              <label for="planFrequency" class="form-label">Billing cadence *</label>
               <select id="planFrequency" name="frequency" class="form-select" required>
-                <option value="MONTHLY" selected>Monthly (1 Month)</option>
-                <option value="QUARTERLY">Quarterly (3 Months)</option>
-                <option value="BIANNUAL">Biannually (6 Months)</option>
-                <option value="ANNUAL">Annually (12 Months)</option>
-                <option value="CUSTOM">Custom Months Interval</option>
+                <option value="MONTHLY" selected>Monthly (1 month)</option>
+                <option value="QUARTERLY">Quarterly (3 months)</option>
+                <option value="BIANNUAL">Biannually (6 months)</option>
+                <option value="ANNUAL">Annually (12 months)</option>
+                <option value="CUSTOM">Custom months interval</option>
               </select>
             </div>
 
             <div class="form-group">
-              <label for="planPrice" class="form-label">Price (KES) *</label>
-              <input type="number" id="planPrice" name="price" class="form-input" placeholder="e.g. 5000" min="0" step="any" required>
+              <label for="planPrice" class="form-label">Price (KES — Kenya) *</label>
+              <input type="number" id="planPrice" name="price" class="form-input" placeholder="e.g. 500" min="0" step="any" required>
             </div>
           </div>
 
-          <div id="createPlanIntervalGroup" class="form-group" style="display: none;">
-            <label for="planIntervalMonths" class="form-label">Custom Interval (Months) *</label>
+          <div class="form-group">
+            <label for="planPriceUsd" class="form-label">Price (USD — global visitors)</label>
+            <input type="number" id="planPriceUsd" name="priceUsd" class="form-input" placeholder="e.g. 5 (leave blank to auto-convert via KES/USD rate)" min="0" step="0.01">
+            <small class="text-xs text-muted">Shown automatically to users outside Kenya and charged on USD PayPal/Card checkout.</small>
+          </div>
+
+          <div id="createPlanIntervalGroup" class="form-group hidden">
+            <label for="planIntervalMonths" class="form-label">Custom interval (months) *</label>
             <input type="number" id="planIntervalMonths" name="intervalMonths" class="form-input" value="2" min="1" max="60">
           </div>
         </div>
 
         <div class="form-row-3">
           <div class="form-group">
-            <label for="planUsers" class="form-label">Max Users</label>
+            <label for="planUsers" class="form-label">Max users</label>
             <input type="number" id="planUsers" name="maxUsers" class="form-input" value="10" min="1">
           </div>
           <div class="form-group">
-            <label for="planProjects" class="form-label">Max Projects</label>
+            <label for="planProjects" class="form-label">Max projects</label>
             <input type="number" id="planProjects" name="maxProjects" class="form-input" value="25" min="1">
           </div>
           <div class="form-group">
             <label for="planStorage" class="form-label">Storage (MB)</label>
             <input type="number" id="planStorage" name="maxStorageMb" class="form-input" value="2000" min="100">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="planFreeEmails" class="form-label">Free platform emails / month</label>
+            <input type="number" id="planFreeEmails" name="freePlatformEmailsPerMonth" class="form-input" value="50" min="0">
+          </div>
+          <div class="form-group">
+            <label for="planFreeWhatsapp" class="form-label">Free platform WhatsApp / month</label>
+            <input type="number" id="planFreeWhatsapp" name="freePlatformWhatsappPerMonth" class="form-input" value="20" min="0">
           </div>
         </div>
 
@@ -205,9 +235,9 @@
      Edit Subscription Plan Modal
      ═══════════════════════════════════════════════════════════════════ -->
 <div id="modalEditPlan" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="editPlanTitle">
-  <div class="modal" style="max-width: 600px;">
+  <div class="modal modal-w-600">
     <div class="modal-header">
-      <h3 class="modal-title" id="editPlanTitle">Edit Subscription Plan</h3>
+      <h3 class="modal-title" id="editPlanTitle">Edit subscription plan</h3>
       <button type="button" class="modal-close" data-close-modal="modalEditPlan" aria-label="Close modal">
         <i class="uil uil-times"></i>
       </button>
@@ -217,12 +247,12 @@
       <div class="modal-body form-stack">
         <div class="form-row">
           <div class="form-group">
-            <label for="editPlanName" class="form-label">Plan Name *</label>
+            <label for="editPlanName" class="form-label">Plan name *</label>
             <input type="text" id="editPlanName" name="name" class="form-input" required>
           </div>
 
           <div class="form-group">
-            <label for="editPlanTier" class="form-label">System Tier *</label>
+            <label for="editPlanTier" class="form-label">System tier *</label>
             <select id="editPlanTier" name="tier" class="form-select" required>
               <option value="STARTER">Starter</option>
               <option value="PROFESSIONAL">Professional</option>
@@ -234,40 +264,57 @@
         <div class="surface-inset form-stack">
           <div class="form-row">
             <div class="form-group">
-              <label for="editPlanFrequency" class="form-label">Billing Cadence *</label>
+              <label for="editPlanFrequency" class="form-label">Billing cadence *</label>
               <select id="editPlanFrequency" name="frequency" class="form-select" required>
-                <option value="MONTHLY">Monthly (1 Month)</option>
-                <option value="QUARTERLY">Quarterly (3 Months)</option>
-                <option value="BIANNUAL">Biannually (6 Months)</option>
-                <option value="ANNUAL">Annually (12 Months)</option>
-                <option value="CUSTOM">Custom Months Interval</option>
+                <option value="MONTHLY">Monthly (1 month)</option>
+                <option value="QUARTERLY">Quarterly (3 months)</option>
+                <option value="BIANNUAL">Biannually (6 months)</option>
+                <option value="ANNUAL">Annually (12 months)</option>
+                <option value="CUSTOM">Custom months interval</option>
               </select>
             </div>
 
             <div class="form-group">
-              <label for="editPlanPrice" class="form-label">Price (KES) *</label>
+              <label for="editPlanPrice" class="form-label">Price (KES — Kenya) *</label>
               <input type="number" id="editPlanPrice" name="price" class="form-input" step="any" min="0" required>
             </div>
           </div>
 
-          <div id="editPlanIntervalGroup" class="form-group" style="display: none;">
-            <label for="editPlanIntervalMonths" class="form-label">Custom Interval (Months) *</label>
+          <div class="form-group">
+            <label for="editPlanPriceUsd" class="form-label">Price (USD — global visitors)</label>
+            <input type="number" id="editPlanPriceUsd" name="priceUsd" class="form-input" placeholder="e.g. 5 (leave blank to auto-convert via KES/USD rate)" min="0" step="0.01">
+            <small class="text-xs text-muted">Shown automatically to users outside Kenya and charged on USD PayPal/Card checkout.</small>
+          </div>
+
+          <div id="editPlanIntervalGroup" class="form-group hidden">
+            <label for="editPlanIntervalMonths" class="form-label">Custom interval (months) *</label>
             <input type="number" id="editPlanIntervalMonths" name="intervalMonths" class="form-input" value="2" min="1" max="60">
           </div>
         </div>
 
         <div class="form-row-3">
           <div class="form-group">
-            <label for="editPlanUsers" class="form-label">Max Users</label>
+            <label for="editPlanUsers" class="form-label">Max users</label>
             <input type="number" id="editPlanUsers" name="maxUsers" class="form-input" min="1">
           </div>
           <div class="form-group">
-            <label for="editPlanProjects" class="form-label">Max Projects</label>
+            <label for="editPlanProjects" class="form-label">Max projects</label>
             <input type="number" id="editPlanProjects" name="maxProjects" class="form-input" min="1">
           </div>
           <div class="form-group">
             <label for="editPlanStorage" class="form-label">Storage (MB)</label>
             <input type="number" id="editPlanStorage" name="maxStorageMb" class="form-input" min="100">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editPlanFreeEmails" class="form-label">Free platform emails / month</label>
+            <input type="number" id="editPlanFreeEmails" name="freePlatformEmailsPerMonth" class="form-input" min="0">
+          </div>
+          <div class="form-group">
+            <label for="editPlanFreeWhatsapp" class="form-label">Free platform WhatsApp / month</label>
+            <input type="number" id="editPlanFreeWhatsapp" name="freePlatformWhatsappPerMonth" class="form-input" min="0">
           </div>
         </div>
 
@@ -285,113 +332,4 @@
   </div>
 </div>
 
-<script>
-  function openModal(modalId) {
-    var el = document.getElementById(modalId);
-    if (el) {
-      el.classList.add('active');
-      document.body.style.overflow = 'hidden';
-    }
-  }
-
-  function closeModal(modalId) {
-    var el = document.getElementById(modalId);
-    if (el) {
-      el.classList.remove('active');
-      document.body.style.overflow = '';
-    }
-  }
-
-  function toggleCustomPlanInterval(freq, groupId) {
-    var group = document.getElementById(groupId);
-    if (group) {
-      group.style.display = freq === 'CUSTOM' ? 'block' : 'none';
-    }
-  }
-
-  function handleEditPlanClick(btn) {
-    var planId = btn.getAttribute('data-id') || '';
-    var name = btn.getAttribute('data-name') || '';
-    var tier = btn.getAttribute('data-tier') || 'PROFESSIONAL';
-    var price = btn.getAttribute('data-price') || '0';
-    var frequency = btn.getAttribute('data-frequency') || 'MONTHLY';
-    var interval = btn.getAttribute('data-interval') || '1';
-    var users = btn.getAttribute('data-users') || '5';
-    var projects = btn.getAttribute('data-projects') || '10';
-    var storage = btn.getAttribute('data-storage') || '500';
-    var description = btn.getAttribute('data-description') || '';
-
-    var form = document.getElementById('editPlanForm');
-    form.action = '/admin/plans/' + encodeURIComponent(planId);
-
-    document.getElementById('editPlanName').value = name;
-    var tierSelect = document.getElementById('editPlanTier');
-    tierSelect.value = tier;
-    document.getElementById('editPlanPrice').value = price;
-    var freqSelect = document.getElementById('editPlanFrequency');
-    freqSelect.value = frequency;
-    document.getElementById('editPlanIntervalMonths').value = interval;
-    document.getElementById('editPlanUsers').value = users;
-    document.getElementById('editPlanProjects').value = projects;
-    document.getElementById('editPlanStorage').value = storage;
-    document.getElementById('editPlanDescription').value = description;
-
-    if (window.PlatformUI) {
-      window.PlatformUI.syncSelect(tierSelect);
-      window.PlatformUI.syncSelect(freqSelect);
-    }
-
-    toggleCustomPlanInterval(frequency, 'editPlanIntervalGroup');
-    openModal('modalEditPlan');
-  }
-
-  document.addEventListener('DOMContentLoaded', function() {
-    document.querySelectorAll('#btnOpenCreatePlan, .btn-open-create-plan').forEach(function(btn) {
-      btn.addEventListener('click', function(e) {
-        e.preventDefault();
-        openModal('modalCreatePlan');
-      });
-    });
-
-    document.addEventListener('click', function(e) {
-      var editBtn = e.target.closest('.btn-edit-plan');
-      if (editBtn) {
-        e.preventDefault();
-        handleEditPlanClick(editBtn);
-        return;
-      }
-
-      var closeBtn = e.target.closest('[data-close-modal]');
-      if (closeBtn) {
-        e.preventDefault();
-        closeModal(closeBtn.getAttribute('data-close-modal'));
-        return;
-      }
-
-      if (e.target.classList && e.target.classList.contains('modal-overlay')) {
-        closeModal(e.target.id);
-      }
-    });
-
-    document.addEventListener('keydown', function(e) {
-      if (e.key === 'Escape') {
-        closeModal('modalCreatePlan');
-        closeModal('modalEditPlan');
-      }
-    });
-
-    var planFreqSelect = document.getElementById('planFrequency');
-    if (planFreqSelect) {
-      planFreqSelect.addEventListener('change', function() {
-        toggleCustomPlanInterval(this.value, 'createPlanIntervalGroup');
-      });
-    }
-
-    var editPlanFreqSelect = document.getElementById('editPlanFrequency');
-    if (editPlanFreqSelect) {
-      editPlanFreqSelect.addEventListener('change', function() {
-        toggleCustomPlanInterval(this.value, 'editPlanIntervalGroup');
-      });
-    }
-  });
-</script>
+<script src="/js/admin-plans.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

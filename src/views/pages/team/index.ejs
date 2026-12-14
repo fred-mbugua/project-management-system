@@ -6,12 +6,11 @@
   <div class="page-header">
     <div class="page-title-group">
       <h1 class="page-title">Team</h1>
-      <p class="page-subtitle">Manage members, role permissions, project scope, and hourly rates.</p>
     </div>
     <div class="page-actions">
       <a href="/team/new" class="btn btn-primary" id="btn-add-member">
         <i class="uil uil-plus"></i>
-        <span>Add Member</span>
+        <span>Add member</span>
       </a>
     </div>
   </div>
@@ -37,7 +36,7 @@
 
       <div class="filter-status-wrapper">
         <select name="role" class="form-select form-select-sm">
-          <option value="">All Roles</option>
+          <option value="">All roles</option>
           <option value="TENANT_OWNER" <%= (typeof filters !== 'undefined' && filters.role === 'TENANT_OWNER') ? 'selected' : '' %>>Tenant Owner</option>
           <option value="PROJECT_MANAGER" <%= (typeof filters !== 'undefined' && filters.role === 'PROJECT_MANAGER') ? 'selected' : '' %>>Project Manager</option>
           <option value="ACCOUNTANT" <%= (typeof filters !== 'undefined' && filters.role === 'ACCOUNTANT') ? 'selected' : '' %>>Accountant</option>
@@ -71,10 +70,10 @@
                 <th>Member</th>
                 <th>Email</th>
                 <th>Role</th>
-                <th>Project Scope</th>
-                <th>Phone</th>
-                <th>Hourly Rate</th>
-                <th>M-Pesa</th>
+                <th>Project scope</th>
+                <th data-mobile="hide">Phone</th>
+                <th data-mobile="hide">Hourly rate</th>
+                <th data-mobile="hide">M-Pesa</th>
                 <th>Status</th>
                 <th class="text-right">Actions</th>
               </tr>
@@ -98,24 +97,24 @@
                   <td data-label="Email"><%= m.email %></td>
                   <td data-label="Role">
                     <% if (m.role === 'SUPER_ADMIN' || m.role === 'TENANT_OWNER') { %>
-                      <span class="badge badge-primary"><%= m.role.replace(/_/g, ' ') %></span>
+                      <span class="badge badge-primary"><%= humanize(m.role) %></span>
                     <% } else if (m.role === 'PROJECT_MANAGER') { %>
-                      <span class="badge badge-info">Project Manager</span>
+                      <span class="badge badge-info">Project manager</span>
                     <% } else if (m.role === 'ACCOUNTANT') { %>
                       <span class="badge badge-warning">Accountant</span>
                     <% } else { %>
-                      <span class="badge badge-subtle"><%= m.role.replace(/_/g, ' ') %></span>
+                      <span class="badge badge-subtle"><%= humanize(m.role) %></span>
                     <% } %>
                   </td>
-                  <td data-label="Project Scope">
+                  <td data-label="Project scope">
                     <% if (m.project_scope === 'ASSIGNED') { %>
-                      <span class="badge badge-warning" title="Restricted to assigned projects">Assigned Only</span>
+                      <span class="badge badge-warning" title="Restricted to assigned projects">Assigned only</span>
                     <% } else { %>
-                      <span class="badge badge-subtle" title="Can view all organization projects">All Projects</span>
+                      <span class="badge badge-subtle" title="Can view all organization projects">All projects</span>
                     <% } %>
                   </td>
                   <td data-label="Phone"><%= m.phone || '—' %></td>
-                  <td data-label="Hourly Rate"><%= m.hourly_rate ? formatKES(parseFloat(m.hourly_rate)) + '/hr' : '—' %></td>
+                  <td data-label="Hourly rate"><%= m.hourly_rate ? formatKES(parseFloat(m.hourly_rate)) + '/hr' : '—' %></td>
                   <td data-label="M-Pesa"><%= m.mpesa_number || '—' %></td>
                   <td data-label="Status">
                     <% if (m.is_active) { %>
@@ -132,11 +131,11 @@
                       </a>
                       <form action="/team/<%= m.id %>/toggle-status" method="POST" class="inline-form">
                         <% if (m.is_active) { %>
-                          <button type="submit" class="btn btn-xs btn-outline-danger" title="Deactivate account" onclick="return confirm('Deactivate this team member? They will no longer be able to sign in.')">
+                          <button type="submit" class="btn btn-xs btn-outline-danger" title="Deactivate account" data-confirm="Deactivate this team member? They will no longer be able to sign in.">
                             <i class="uil uil-user-times"></i>
                           </button>
                         <% } else { %>
-                          <button type="submit" class="btn btn-xs btn-outline-success" title="Activate account" onclick="return confirm('Re-activate this team member?')">
+                          <button type="submit" class="btn btn-xs btn-outline-success" title="Activate account" data-confirm="Re-activate this team member?" data-confirm-tone="primary">
                             <i class="uil uil-user-check"></i>
                           </button>
                         <% } %>
@@ -167,7 +166,7 @@
   <% if (payouts && payouts.length > 0) { %>
     <div class="card">
       <div class="card-header">
-        <h2 class="card-title">Wage &amp; Payout History</h2>
+        <h2 class="card-title">Wage &amp; payout history</h2>
       </div>
       <div class="card-body-table">
         <div class="table-responsive">
@@ -176,7 +175,7 @@
               <tr>
                 <th>Member</th>
                 <th>Type</th>
-                <th>M-Pesa Number</th>
+                <th>M-Pesa number</th>
                 <th>Date</th>
                 <th>Amount</th>
                 <th>Status</th>
@@ -187,7 +186,7 @@
                 <tr>
                   <td data-label="Member" class="cell-primary"><strong><%= p.first_name %> <%= p.last_name %></strong></td>
                   <td data-label="Type"><span class="badge badge-subtle"><%= p.payout_type %></span></td>
-                  <td data-label="M-Pesa Number"><%= p.mpesa_number || p.mpesa_recipient_number || '—' %></td>
+                  <td data-label="M-Pesa number"><%= p.mpesa_number || p.mpesa_recipient_number || '—' %></td>
                   <td data-label="Date"><%= new Date(p.payout_date).toLocaleDateString() %></td>
                   <td data-label="Amount" class="font-bold"><%= formatKES(parseFloat(p.amount)) %></td>
                   <td data-label="Status"><span class="badge badge-success"><%= p.status %></span></td>

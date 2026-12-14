@@ -1,258 +1,457 @@
 <!-- Registration Page -->
-<div class="auth-form-wrapper auth-form-wide">
-  <div class="auth-form-header">
+<%
+  const reqPlan = (typeof requestedPlan !== 'undefined' && requestedPlan) ? String(requestedPlan).toLowerCase() : '';
+  let matchedPlan = null;
+  if (reqPlan && plans && plans.length > 0) {
+    matchedPlan = plans.find(p =>
+      p.id.toLowerCase() === reqPlan ||
+      p.tier.toLowerCase() === reqPlan ||
+      p.id.toLowerCase().includes(reqPlan) ||
+      p.name.toLowerCase() === reqPlan
+    );
+  }
+  const defaultPlan = matchedPlan || ((plans && plans.length > 0)
+    ? (plans.find(p => p.tier === 'PROFESSIONAL') || plans.find(p => p.tier === 'STARTER') || plans[0])
+    : null);
+  const isPayDocAllowed = (typeof payPerDocEnabled === 'undefined' || payPerDocEnabled);
+  const isPayDocRequested = isPayDocAllowed && (reqPlan === 'pay_per_doc' || reqPlan === 'pay-as-you-go');
+  const defaultPlanId = isPayDocRequested ? 'pay_per_doc' : (defaultPlan ? defaultPlan.id : '');
+  const payDocPrice = Number(typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10);
+  const regRate = Number(typeof exchangeRate !== 'undefined' && exchangeRate > 0 ? exchangeRate : 130);
+  const payDocPriceUsdNum = Number(
+    typeof payPerInvoicePriceUsd !== 'undefined' && payPerInvoicePriceUsd > 0
+      ? payPerInvoicePriceUsd
+      : Math.max(0.1, Math.round((payDocPrice / regRate) * 100) / 100)
+  );
+  const regCur = (typeof pricingCurrency !== 'undefined' && pricingCurrency === 'USD') ? 'USD' : 'KES';
+  const regIsUsd = regCur === 'USD';
+  const regNeedsTzHint = Boolean(typeof needsTimezoneCurrencyHint !== 'undefined' && needsTimezoneCurrencyHint);
+
+  function fmtRegAmount(amt, cur, forceDecimals) {
+    const n = Number(amt || 0);
+    if (cur === 'USD') {
+      const hasCents = forceDecimals || Math.abs(n - Math.round(n)) > 0.001;
+      return n.toLocaleString('en-US', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 });
+    }
+    const hasKesCents = forceDecimals || Math.abs(n - Math.round(n)) > 0.001;
+    return n.toLocaleString('en-KE', { minimumFractionDigits: hasKesCents ? 2 : 0, maximumFractionDigits: 2 });
+  }
+
+  const payDocPriceFormatted = fmtRegAmount(payDocPrice, 'KES', false);
+  const payDocPriceUsdFormatted = fmtRegAmount(payDocPriceUsdNum, 'USD', true);
+  const payDocFullKes = 'KES ' + payDocPriceFormatted;
+  const payDocFullUsd = '$' + payDocPriceUsdFormatted;
+
+  const defPlanKesNum = Number(defaultPlan ? (defaultPlan.price ?? defaultPlan.monthlyPrice) : 1500);
+  const defPlanUsdNum = Number(
+    defaultPlan && defaultPlan.priceUsd > 0
+      ? defaultPlan.priceUsd
+      : Math.max(1, Math.round((defPlanKesNum / regRate) * 100) / 100)
+  );
+  const defPlanKesFull = 'KES ' + fmtRegAmount(defPlanKesNum, 'KES', false);
+  const defPlanUsdFull = '$' + fmtRegAmount(defPlanUsdNum, 'USD', false);
+
+  const initialPlanName = isPayDocRequested ? 'Pay-Per-Document' : (defaultPlan ? defaultPlan.name : 'Starter Plan');
+  const initialPlanPriceKes = isPayDocRequested ? (payDocFullKes + ' / doc') : (defPlanKesFull + ' / mo');
+  const initialPlanPriceUsd = isPayDocRequested ? (payDocFullUsd + ' / doc') : (defPlanUsdFull + ' / mo');
+  const initialPlanPriceText = regIsUsd ? initialPlanPriceUsd : initialPlanPriceKes;
+  const initialSummaryBadgeKes = isPayDocRequested
+    ? ('Pay per PDF · ' + payDocFullKes + '/doc')
+    : '30-day free trial · KES 0 due today';
+  const initialSummaryBadgeUsd = isPayDocRequested
+    ? ('Pay per PDF · ' + payDocFullUsd + '/doc')
+    : '30-day free trial · $0 due today';
+  const totalPlanCards = (isPayDocAllowed ? 1 : 0) + (plans && plans.length > 0 ? plans.length : 1);
+
+  function formatStorageMb(mb) {
+    const val = Number(mb || 0);
+    if (val >= 1000) {
+      const gb = val % 1024 === 0 ? (val / 1024) : (val / 1000);
+      return Number(gb.toFixed(1)) + ' GB';
+    }
+    return val + ' MB';
+  }
+%>
+
+<div
+  class="auth-form-wrapper auth-form-wide reg-wrapper"
+  data-pricing-currency="<%= regCur %>"
+  data-needs-tz-hint="<%= regNeedsTzHint ? 'true' : 'false' %>"
+>
+  <!-- Heading -->
+  <div class="auth-form-header reg-header">
     <h1 class="auth-form-title">Create your workspace</h1>
-    <p class="auth-form-subtitle">Generate invoices &amp; quotations in seconds or run full project operations</p>
+    <p class="auth-form-subtitle">
+      Start a 30-day workspace trial<% if (isPayDocAllowed) { %> or pay <strong data-price-kes="<%= payDocFullKes %>" data-price-usd="<%= payDocFullUsd %>"><%= regIsUsd ? payDocFullUsd : payDocFullKes %></strong> per PDF invoice and quotation<% } %>.
+    </p>
+    <div class="mt-3 flex-align-center gap-2 flex-wrap">
+      <div class="currency-toggle" role="group" aria-label="Pricing display currency">
+        <button
+          type="button"
+          class="currency-toggle-btn<%= regIsUsd ? '' : ' is-active' %>"
+          data-set-pricing-currency="KES"
+          aria-pressed="<%= regIsUsd ? 'false' : 'true' %>"
+        >KES (Kenya)</button>
+        <button
+          type="button"
+          class="currency-toggle-btn<%= regIsUsd ? ' is-active' : '' %>"
+          data-set-pricing-currency="USD"
+          aria-pressed="<%= regIsUsd ? 'true' : 'false' %>"
+        >USD (Global)</button>
+      </div>
+    </div>
   </div>
 
-  <div class="auth-oauth-row">
-    <a href="/auth/google" class="btn-google-oauth" id="btnGoogleSignUp">
-      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-        <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
-        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
-        <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
-        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
-      </svg>
-      <span>Sign up with Google (Full Trial)</span>
+  <!-- Quick Google Sign-Up -->
+  <div class="reg-oauth-grid<%= isPayDocAllowed ? '' : ' reg-oauth-grid--single' %>">
+    <a href="/auth/google" class="reg-oauth-card" id="btnGoogleSignUp" data-loading-link="Connecting to Google...">
+      <span class="reg-oauth-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+        </svg>
+      </span>
+      <span class="reg-oauth-copy">
+        <strong class="reg-oauth-title">Continue with Google — Full Trial</strong>
+        <span class="reg-oauth-sub">30-day free trial &middot; Projects, invoicing &amp; ERP</span>
+      </span>
+      <i class="uil uil-angle-right reg-oauth-arrow" aria-hidden="true"></i>
     </a>
-    <% if (typeof payPerDocEnabled === 'undefined' || payPerDocEnabled) { %>
-      <a href="/auth/google?mode=pay_per_doc" class="btn-google-oauth btn-google-paydoc" id="btnGooglePayPerDoc">
-        <i class="uil uil-receipt"></i>
-        <span>Google — Invoices &amp; Quotes Only (KES <%= typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10 %>/doc)</span>
+
+    <% if (isPayDocAllowed) { %>
+      <a href="/auth/google?mode=pay_per_doc" class="reg-oauth-card" id="btnGooglePayPerDoc" data-loading-link="Connecting to Google...">
+        <span class="reg-oauth-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+        </span>
+        <span class="reg-oauth-copy">
+          <strong class="reg-oauth-title">Continue with Google — Pay-Per-Doc</strong>
+          <span class="reg-oauth-sub"><span data-price-kes="<%= payDocFullKes %>" data-price-usd="<%= payDocFullUsd %>"><%= regIsUsd ? payDocFullUsd : payDocFullKes %></span>/doc &middot; Invoices &amp; quotes only</span>
+        </span>
+        <i class="uil uil-angle-right reg-oauth-arrow" aria-hidden="true"></i>
       </a>
     <% } %>
   </div>
 
-  <div class="auth-divider"><span>or register with email</span></div>
+  <div class="auth-divider reg-divider"><span>or register with email</span></div>
 
-  <form class="auth-form" action="/auth/register" method="POST" id="registerForm">
-    <div class="form-section-title">
-      <span>Organization &amp; Admin Account</span>
-    </div>
-
-    <div class="form-group">
-      <label class="form-label" for="companyName">Company / Organization Name</label>
-      <div class="input-wrapper">
-        <i class="uil uil-building input-icon"></i>
-        <input type="text" class="form-input" id="companyName" name="companyName" placeholder="Acme Technologies Ltd" required autofocus>
-      </div>
-    </div>
-
-    <div class="form-row">
-      <div class="form-group">
-        <label class="form-label" for="firstName">First Name</label>
-        <div class="input-wrapper">
-          <i class="uil uil-user input-icon"></i>
-          <input type="text" class="form-input" id="firstName" name="firstName" placeholder="John" required>
+  <!-- TODO(security): Enforce server-side CSRF synchronizer tokens on POST /auth/register when global CSRF middleware is introduced. -->
+  <form class="auth-form reg-form" action="/auth/register" method="POST" id="registerForm">
+    <!-- Section 1: Organization & Admin Account -->
+    <section class="reg-section-card" aria-labelledby="regStep1Title">
+      <div class="reg-section-head">
+        <div class="reg-section-heading">
+          <span class="step-badge" aria-hidden="true">1</span>
+          <h2 class="reg-section-title" id="regStep1Title">Organization &amp; admin account</h2>
         </div>
       </div>
-      <div class="form-group">
-        <label class="form-label" for="lastName">Last Name</label>
-        <div class="input-wrapper">
-          <i class="uil uil-user input-icon"></i>
-          <input type="text" class="form-input" id="lastName" name="lastName" placeholder="Doe" required>
+
+      <div class="reg-fields">
+        <div class="form-group">
+          <label class="form-label" for="companyName">Company / organization name</label>
+          <div class="input-wrapper">
+            <i class="uil uil-building input-icon" aria-hidden="true"></i>
+            <input type="text" class="form-input" id="companyName" name="companyName"
+              placeholder="Acme Technologies Ltd" required autocomplete="organization" autofocus>
+          </div>
         </div>
-      </div>
-    </div>
 
-    <div class="form-row">
-      <div class="form-group">
-        <label class="form-label" for="regEmail">Work Email</label>
-        <div class="input-wrapper">
-          <i class="uil uil-envelope input-icon"></i>
-          <input type="email" class="form-input" id="regEmail" name="email" placeholder="you@company.com" required autocomplete="email">
-        </div>
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="phone">Phone Number (Optional)</label>
-        <div class="input-wrapper">
-          <i class="uil uil-phone input-icon"></i>
-          <input type="tel" class="form-input" id="phone" name="phone" placeholder="+254 7XX XXX XXX">
-        </div>
-      </div>
-    </div>
-
-    <div class="form-row">
-      <div class="form-group">
-        <label class="form-label" for="regPassword">Password</label>
-        <div class="input-wrapper">
-          <i class="uil uil-lock-alt input-icon"></i>
-          <input type="password" class="form-input" id="regPassword" name="password" placeholder="Min. 8 characters" required minlength="8" autocomplete="new-password">
-        </div>
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="confirmPassword">Confirm Password</label>
-        <div class="input-wrapper">
-          <i class="uil uil-shield-check input-icon"></i>
-          <input type="password" class="form-input" id="confirmPassword" name="confirmPassword" placeholder="Repeat password" required autocomplete="new-password">
-        </div>
-      </div>
-    </div>
-
-    <!-- Subscription Tier -->
-    <div class="form-section-title mt-4">
-      <span>Subscription Plan</span>
-    </div>
-
-    <p class="plan-section-subtitle">
-      Includes a 30-day free trial. You can change or cancel your plan later.
-    </p>
-
-    <%
-      const reqPlan = (typeof requestedPlan !== 'undefined' && requestedPlan) ? requestedPlan.toLowerCase() : '';
-      let matchedPlan = null;
-      if (reqPlan && plans && plans.length > 0) {
-        matchedPlan = plans.find(p => p.id.toLowerCase() === reqPlan || p.tier.toLowerCase() === reqPlan || p.id.toLowerCase().includes(reqPlan) || p.name.toLowerCase() === reqPlan);
-      }
-      const defaultPlan = matchedPlan || ((plans && plans.length > 0)
-        ? (plans.find(p => p.tier === 'PROFESSIONAL') || plans.find(p => p.tier === 'STARTER') || plans[0])
-        : null);
-      const defaultPlanId = (reqPlan === 'pay_per_doc' || reqPlan === 'pay-as-you-go')
-        ? 'pay_per_doc'
-        : (defaultPlan ? defaultPlan.id : '');
-    %>
-    <input type="hidden" name="planId" id="selectedPlanId" value="<%= defaultPlanId %>">
-    <input type="hidden" name="billingCycle" id="selectedBillingCycle" value="monthly">
-
-    <div class="onboarding-plans-grid" id="plansSelector">
-      <% if (typeof payPerDocEnabled === 'undefined' || payPerDocEnabled) { %>
-        <% const isPayDocSelected = reqPlan === 'pay_per_doc' || reqPlan === 'pay-as-you-go'; %>
-        <div class="onboarding-plan-card<%= isPayDocSelected ? ' selected' : '' %>"
-             data-plan-id="pay_per_doc"
-             tabindex="0"
-             role="radio"
-             aria-checked="<%= isPayDocSelected ? 'true' : 'false' %>">
-          <div class="plan-card-header">
-            <div class="plan-check-icon">
-              <i class="uil uil-check-circle"></i>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="firstName">First name</label>
+            <div class="input-wrapper">
+              <i class="uil uil-user input-icon" aria-hidden="true"></i>
+              <input type="text" class="form-input" id="firstName" name="firstName"
+                placeholder="John" required autocomplete="given-name">
             </div>
-            <h3 class="plan-card-name">Pay-Per-Document</h3>
-            <p class="plan-card-desc">Invoices &amp; quotations only — no monthly fee</p>
           </div>
-          <div class="plan-card-pricing">
-            <span class="plan-price-currency">KES</span>
-            <span class="plan-price-amount"><%= Number(typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10).toLocaleString() %></span>
-            <span class="plan-price-period">/ doc</span>
+          <div class="form-group">
+            <label class="form-label" for="lastName">Last name</label>
+            <div class="input-wrapper">
+              <i class="uil uil-user input-icon" aria-hidden="true"></i>
+              <input type="text" class="form-input" id="lastName" name="lastName"
+                placeholder="Doe" required autocomplete="family-name">
+            </div>
           </div>
-          <ul class="plan-features-list">
-            <li><i class="uil uil-check text-success"></i><span>No monthly subscription</span></li>
-            <li><i class="uil uil-check text-success"></i><span>Create invoices &amp; quotes on the fly</span></li>
-            <li><i class="uil uil-check text-success"></i><span>Pay via M-Pesa before PDF download</span></li>
-            <li><i class="uil uil-check text-success"></i><span>Edit contents freely after payment</span></li>
-          </ul>
         </div>
-      <% } %>
-      <% if (plans && plans.length > 0) { %>
-        <% plans.forEach(function(plan) { %>
-          <% const isSelected = (reqPlan !== 'pay_per_doc' && reqPlan !== 'pay-as-you-go') && defaultPlan && defaultPlan.id === plan.id; %>
-          <div class="onboarding-plan-card<%= isSelected ? ' selected' : '' %>"
-               data-plan-id="<%= plan.id %>"
-               tabindex="0"
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="regEmail">Work email</label>
+            <div class="input-wrapper">
+              <i class="uil uil-envelope input-icon" aria-hidden="true"></i>
+              <input type="email" class="form-input" id="regEmail" name="email"
+                placeholder="you@company.com" required autocomplete="email">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="phone">
+              Phone number <span class="reg-label-optional">(Optional)</span>
+            </label>
+            <div class="input-wrapper">
+              <i class="uil uil-phone input-icon" aria-hidden="true"></i>
+              <input type="tel" class="form-input" id="phone" name="phone"
+                placeholder="+254 7XX XXX XXX" autocomplete="tel">
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="regPassword">Password</label>
+            <div class="input-wrapper">
+              <i class="uil uil-lock-alt input-icon" aria-hidden="true"></i>
+              <input type="password" class="form-input has-password-toggle" id="regPassword" name="password"
+                placeholder="Min. 8 characters" required minlength="8" autocomplete="new-password"
+                aria-describedby="passwordStrengthText">
+              <button type="button" class="input-toggle-password" aria-label="Toggle password visibility" data-target="regPassword">
+                <i class="uil uil-eye eye-open" aria-hidden="true"></i>
+                <i class="uil uil-eye-slash eye-closed" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="confirmPassword">Confirm password</label>
+            <div class="input-wrapper">
+              <i class="uil uil-shield-check input-icon" aria-hidden="true"></i>
+              <input type="password" class="form-input has-password-toggle" id="confirmPassword" name="confirmPassword"
+                placeholder="Repeat password" required autocomplete="new-password"
+                aria-describedby="passwordMatchStatus">
+              <button type="button" class="input-toggle-password" aria-label="Toggle confirm password visibility" data-target="confirmPassword">
+                <i class="uil uil-eye eye-open" aria-hidden="true"></i>
+                <i class="uil uil-eye-slash eye-closed" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="reg-password-meta">
+          <div class="reg-strength-wrap">
+            <div class="reg-strength-bars" id="passwordStrengthBars" aria-hidden="true">
+              <span class="reg-strength-seg"></span>
+              <span class="reg-strength-seg"></span>
+              <span class="reg-strength-seg"></span>
+              <span class="reg-strength-seg"></span>
+            </div>
+            <span class="reg-strength-text" id="passwordStrengthText">Min. 8 characters (12+ recommended)</span>
+          </div>
+          <span class="reg-match-status" id="passwordMatchStatus" aria-live="polite"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Subscription Plan -->
+    <section class="reg-section-card" aria-labelledby="regStep2Title">
+      <div class="reg-section-head">
+        <div class="reg-section-heading">
+          <span class="step-badge" aria-hidden="true">2</span>
+          <h2 class="reg-section-title" id="regStep2Title">Plan selection</h2>
+        </div>
+        <div class="flex-align-center gap-3 flex-wrap">
+          <div class="currency-toggle" role="group" aria-label="Plan display currency">
+            <button
+              type="button"
+              class="currency-toggle-btn<%= regIsUsd ? '' : ' is-active' %>"
+              data-set-pricing-currency="KES"
+              aria-pressed="<%= regIsUsd ? 'false' : 'true' %>"
+            >KES</button>
+            <button
+              type="button"
+              class="currency-toggle-btn<%= regIsUsd ? ' is-active' : '' %>"
+              data-set-pricing-currency="USD"
+              aria-pressed="<%= regIsUsd ? 'true' : 'false' %>"
+            >USD</button>
+          </div>
+          <span class="reg-section-hint">Switch or cancel anytime</span>
+        </div>
+      </div>
+
+      <input type="hidden" name="planId" id="selectedPlanId" value="<%= defaultPlanId %>">
+      <input type="hidden" name="billingCycle" id="selectedBillingCycle" value="monthly">
+
+      <div class="reg-plans-grid<%= totalPlanCards % 2 === 1 ? ' reg-plans-grid--odd' : '' %>"
+           id="plansSelector"
+           role="radiogroup"
+           aria-label="Choose a workspace plan">
+        <% if (isPayDocAllowed) { %>
+          <div class="onboarding-plan-card reg-plan-card<%= isPayDocRequested ? ' selected' : '' %>"
+               data-plan-id="pay_per_doc"
+               data-plan-name="Pay-Per-Document"
+               data-plan-price="<%= regIsUsd ? (payDocFullUsd + ' / doc') : (payDocFullKes + ' / doc') %>"
+               data-plan-price-kes="<%= payDocFullKes %> / doc"
+               data-plan-price-usd="<%= payDocFullUsd %> / doc"
+               data-plan-mode="pay_per_doc"
+               data-paydoc-price="<%= payDocPriceFormatted %>"
+               data-paydoc-label-kes="<%= payDocFullKes %>"
+               data-paydoc-label-usd="<%= payDocFullUsd %>"
+               tabindex="<%= isPayDocRequested ? '0' : '-1' %>"
                role="radio"
-               aria-checked="<%= isSelected ? 'true' : 'false' %>">
-
-            <div class="plan-card-header">
-              <div class="plan-check-icon">
-                <i class="uil uil-check-circle"></i>
+               aria-checked="<%= isPayDocRequested ? 'true' : 'false' %>">
+            <div class="reg-plan-top">
+              <div class="reg-plan-title-wrap">
+                <h3 class="reg-plan-name">Pay-per-document</h3>
               </div>
-              <h3 class="plan-card-name"><%= plan.name %></h3>
-              <% if (plan.description) { %>
-                <p class="plan-card-desc"><%= plan.description %></p>
-              <% } %>
+              <span class="reg-plan-radio" aria-hidden="true">
+                <i class="uil uil-check"></i>
+              </span>
             </div>
 
-            <div class="plan-card-pricing">
-              <span class="plan-price-currency">KES</span>
-              <span class="plan-price-amount"><%= Number(plan.monthlyPrice).toLocaleString() %></span>
-              <span class="plan-price-period">/ mo</span>
+            <p class="reg-plan-desc">Invoices and quotations only — pay only when unlocking a PDF.</p>
+
+            <div class="reg-plan-price-row">
+              <span class="reg-plan-currency" data-price-kes="KES" data-price-usd="$"><%= regIsUsd ? '$' : 'KES' %></span>
+              <span class="reg-plan-amount" data-price-kes="<%= payDocPriceFormatted %>" data-price-usd="<%= payDocPriceUsdFormatted %>"><%= regIsUsd ? payDocPriceUsdFormatted : payDocPriceFormatted %></span>
+              <span class="reg-plan-period">/ doc</span>
+            </div>
+            <div class="reg-plan-billing-note">No monthly fee</div>
+
+            <div class="reg-plan-specs">
+              <span class="reg-spec-chip"><i class="uil uil-file-alt" aria-hidden="true"></i> Invoices &amp; Quotes</span>
+              <span class="reg-spec-chip"><i class="uil uil-mobile-android" aria-hidden="true"></i> M-Pesa Unlock</span>
             </div>
 
-            <ul class="plan-features-list">
-              <li>
-                <i class="uil uil-check text-success"></i>
-                <span>Up to <strong><%= plan.maxUsers %></strong> users</span>
-              </li>
-              <li>
-                <i class="uil uil-check text-success"></i>
-                <span>Up to <strong><%= plan.maxProjects %></strong> projects</span>
-              </li>
-              <li>
-                <i class="uil uil-check text-success"></i>
-                <span><strong><%= plan.maxStorageMb >= 1000 ? (plan.maxStorageMb/1000) + ' GB' : plan.maxStorageMb + ' MB' %></strong> storage</span>
-              </li>
-              <li>
-                <i class="uil uil-check text-success"></i>
-                <span>Invoicing &amp; M-Pesa</span>
-              </li>
-              <% if (plan.features && plan.features.reports) { %>
-              <li>
-                <i class="uil uil-check text-success"></i>
-                <span>Financial &amp; tax reports</span>
-              </li>
-              <% } %>
-              <% if (plan.features && plan.features.maintenance) { %>
-              <li>
-                <i class="uil uil-check text-success"></i>
-                <span>Maintenance retainers</span>
-              </li>
-              <% } %>
+            <ul class="reg-plan-features">
+              <li><i class="uil uil-check" aria-hidden="true"></i><span>Draft invoices and quotations without a monthly plan</span></li>
+              <li><i class="uil uil-check" aria-hidden="true"></i><span>Pay via M-Pesa before PDF download</span></li>
+              <li><i class="uil uil-check" aria-hidden="true"></i><span>Edit contents freely after payment</span></li>
             </ul>
           </div>
-        <% }); %>
-      <% } else { %>
-        <div class="onboarding-plan-card selected" data-plan-id="default" role="radio" aria-checked="true">
-          <div class="plan-card-header">
-            <h3 class="plan-card-name">Starter Plan</h3>
-            <p class="plan-card-desc">Core projects and invoicing</p>
+        <% } %>
+
+        <% if (plans && plans.length > 0) { %>
+          <% plans.forEach(function(plan) { %>
+            <%
+              const isSelected = !isPayDocRequested && defaultPlan && defaultPlan.id === plan.id;
+              const isPopular = plan.tier === 'PROFESSIONAL';
+              const planKesVal = Number(plan.price ?? plan.monthlyPrice ?? 0);
+              const planUsdVal = Number(
+                plan.priceUsd > 0 ? plan.priceUsd : Math.max(1, Math.round((planKesVal / regRate) * 100) / 100)
+              );
+              const priceFormatted = fmtRegAmount(planKesVal, 'KES', false);
+              const priceUsdFormatted = fmtRegAmount(planUsdVal, 'USD', false);
+              const planKesFull = 'KES ' + priceFormatted;
+              const planUsdFull = '$' + priceUsdFormatted;
+              const usersLabel = plan.maxUsers + ' ' + (Number(plan.maxUsers) === 1 ? 'user' : 'users');
+              const projectsLabel = plan.maxProjects + ' ' + (Number(plan.maxProjects) === 1 ? 'project' : 'projects');
+              const storageLabel = formatStorageMb(plan.maxStorageMb);
+            %>
+            <div class="onboarding-plan-card reg-plan-card<%= isSelected ? ' selected' : '' %>"
+                 data-plan-id="<%= plan.id %>"
+                 data-plan-name="<%= plan.name %>"
+                 data-plan-price="<%= regIsUsd ? (planUsdFull + ' / mo') : (planKesFull + ' / mo') %>"
+                 data-plan-price-kes="<%= planKesFull %> / mo"
+                 data-plan-price-usd="<%= planUsdFull %> / mo"
+                 data-plan-mode="subscription"
+                 tabindex="<%= isSelected ? '0' : '-1' %>"
+                 role="radio"
+                 aria-checked="<%= isSelected ? 'true' : 'false' %>">
+              <div class="reg-plan-top">
+                <div class="reg-plan-title-wrap">
+                  <h3 class="reg-plan-name"><%= plan.name %></h3>
+                  <% if (isPopular) { %>
+                    <span class="reg-plan-recommended">Recommended</span>
+                  <% } %>
+                </div>
+                <span class="reg-plan-radio" aria-hidden="true">
+                  <i class="uil uil-check"></i>
+                </span>
+              </div>
+
+              <% if (plan.description) { %>
+                <p class="reg-plan-desc"><%= plan.description %></p>
+              <% } %>
+
+              <div class="reg-plan-price-row">
+                <span class="reg-plan-currency" data-price-kes="KES" data-price-usd="$"><%= regIsUsd ? '$' : 'KES' %></span>
+                <span class="reg-plan-amount" data-price-kes="<%= priceFormatted %>" data-price-usd="<%= priceUsdFormatted %>"><%= regIsUsd ? priceUsdFormatted : priceFormatted %></span>
+                <span class="reg-plan-period">/ mo</span>
+              </div>
+              <div
+                class="reg-plan-billing-note"
+                data-copy-kes="30-day free trial · KES 0 today"
+                data-copy-usd="30-day free trial · $0 today"
+              ><%= regIsUsd ? '30-day free trial · $0 today' : '30-day free trial · KES 0 today' %></div>
+
+              <div class="reg-plan-specs">
+                <span class="reg-spec-chip"><i class="uil uil-users-alt" aria-hidden="true"></i> Up to <%= usersLabel %></span>
+                <span class="reg-spec-chip"><i class="uil uil-folder" aria-hidden="true"></i> <%= projectsLabel %></span>
+                <span class="reg-spec-chip"><i class="uil uil-database" aria-hidden="true"></i> <%= storageLabel %></span>
+              </div>
+
+              <ul class="reg-plan-features">
+                <li><i class="uil uil-check" aria-hidden="true"></i><span>M-Pesa STK, Paybill/Till &amp; card payments</span></li>
+                <li><i class="uil uil-check" aria-hidden="true"></i><span>Client payment portal &amp; recurring SLAs</span></li>
+                <li><i class="uil uil-check" aria-hidden="true"></i><span>Financial reports &amp; full audit logs</span></li>
+              </ul>
+            </div>
+          <% }); %>
+        <% } else { %>
+          <div class="onboarding-plan-card reg-plan-card selected"
+               data-plan-id="default"
+               data-plan-name="Starter Plan"
+               data-plan-price="<%= regIsUsd ? '$12 / mo' : 'KES 1,500 / mo' %>"
+               data-plan-price-kes="KES 1,500 / mo"
+               data-plan-price-usd="$12 / mo"
+               data-plan-mode="subscription"
+               tabindex="0"
+               role="radio"
+               aria-checked="true">
+            <div class="reg-plan-top">
+              <div class="reg-plan-title-wrap">
+                <h3 class="reg-plan-name">Starter plan</h3>
+              </div>
+              <span class="reg-plan-radio" aria-hidden="true">
+                <i class="uil uil-check"></i>
+              </span>
+            </div>
+            <p class="reg-plan-desc">Core projects, invoicing, and global billing workspace.</p>
+            <div class="reg-plan-price-row">
+              <span class="reg-plan-currency" data-price-kes="KES" data-price-usd="$"><%= regIsUsd ? '$' : 'KES' %></span>
+              <span class="reg-plan-amount" data-price-kes="1,500" data-price-usd="12"><%= regIsUsd ? '12' : '1,500' %></span>
+              <span class="reg-plan-period">/ mo</span>
+            </div>
           </div>
-          <div class="plan-card-pricing">
-            <span class="plan-price-currency">KES</span>
-            <span class="plan-price-amount">1,500</span>
-            <span class="plan-price-period">/ mo</span>
+        <% } %>
+      </div>
+    </section>
+
+    <!-- Selection Summary & Primary CTA -->
+    <div class="reg-submit-block">
+      <div class="reg-summary-bar" id="planSummaryBar">
+        <div class="reg-summary-left">
+          <span class="reg-summary-label">Selected plan</span>
+          <div class="reg-summary-value">
+            <strong id="summaryPlanName"><%= initialPlanName %></strong>
+            <span class="reg-summary-dot" aria-hidden="true">&middot;</span>
+            <span id="summaryPlanPrice"><%= initialPlanPriceText %></span>
           </div>
         </div>
-      <% } %>
-    </div>
+        <span class="reg-summary-note" id="summaryPlanBadge">
+          <%= regIsUsd ? initialSummaryBadgeUsd : initialSummaryBadgeKes %>
+        </span>
+      </div>
 
-    <button type="submit" class="btn btn-primary btn-block btn-lg" id="registerBtn" data-loading-text="Creating workspace...">
-      <span class="btn-text">Create Workspace</span>
-      <span class="btn-loader">
-        <i class="uil uil-spinner-alt spinner"></i>
-      </span>
-    </button>
+      <button type="submit" class="btn btn-primary btn-block btn-lg reg-submit-btn" id="registerBtn" data-loading-text="Creating workspace...">
+        <span class="btn-text" id="registerBtnText">
+          <%= isPayDocRequested ? 'Create pay-per-doc workspace' : 'Start 30-Day Free Trial' %>
+        </span>
+        <i class="uil uil-arrow-right reg-submit-arrow" aria-hidden="true"></i>
+        <span class="btn-loader">
+          <i class="uil uil-spinner-alt spinner"></i>
+        </span>
+      </button>
+    </div>
   </form>
 
-  <div class="auth-form-footer">
+  <div class="auth-form-footer reg-footer-signin">
     <p>Already have an account? <a href="/auth/login" class="auth-link">Sign in</a></p>
   </div>
 </div>
 
-<script>
-  (function() {
-    'use strict';
-    var planCards = document.querySelectorAll('.onboarding-plan-card');
-    var planInput = document.getElementById('selectedPlanId');
-
-    planCards.forEach(function(card) {
-      function selectCard() {
-        planCards.forEach(function(c) {
-          c.classList.remove('selected');
-          c.setAttribute('aria-checked', 'false');
-        });
-        card.classList.add('selected');
-        card.setAttribute('aria-checked', 'true');
-        if (planInput && card.dataset.planId) {
-          planInput.value = card.dataset.planId;
-        }
-      }
-
-      card.addEventListener('click', selectCard);
-      card.addEventListener('keydown', function(e) {
-        if (e.key === ' ' || e.key === 'Enter') {
-          e.preventDefault();
-          selectCard();
-        }
-      });
-    });
-  })();
-</script>
+<script src="/js/auth-register.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>" defer></script>

@@ -1,102 +1,155 @@
-<!-- Quotations Feature Page -->
-<section class="hero-section">
-  <div class="hero-content">
-    <h1 class="hero-title">
-      Itemized <span class="highlight">client quotations</span> that convert directly to invoices
-    </h1>
+<!-- Quotation Feature Page -->
+<%
+  var ppd = (typeof payPerDoc !== 'undefined' && payPerDoc) ? payPerDoc : null;
+  var quoIsUsd = typeof pricingCurrency !== 'undefined' && pricingCurrency === 'USD';
+  var fmtQuoPpd = function(amt, cur, forceDec) {
+    if (typeof formatPlanPrice === 'function') return formatPlanPrice(amt, cur, forceDec);
+    var n = Number(amt || 0);
+    return cur === 'USD' ? ('$' + n.toFixed(2)) : ('KES ' + n.toLocaleString('en-KE'));
+  };
+  var quoPpdKes = ppd ? fmtQuoPpd(ppd.quotationPrice, 'KES') : '';
+  var quoPpdUsd = ppd ? fmtQuoPpd(ppd.quotationPriceUsd || (ppd.quotationPrice / 130), 'USD', true) : '';
+  var invPpdKes = ppd ? fmtQuoPpd(ppd.invoicePrice, 'KES') : '';
+  var invPpdUsd = ppd ? fmtQuoPpd(ppd.invoicePriceUsd || (ppd.invoicePrice / 130), 'USD', true) : '';
+%>
 
-    <p class="hero-desc">
-      Prepare structured commercial estimates with validity dates and VAT breakdowns. Convert approved quotations into tax invoices without retyping line items.
-    </p>
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1 class="hero-title">Quotations that turn into invoices when the client says yes</h1>
+      <p class="hero-desc">
+        Itemised quotes in your brand colours and any currency, with a validity date. When the client
+        accepts, convert it to an invoice. Nothing gets typed twice.
+      </p>
+      <div class="hero-cta-group">
+        <a href="/auth/register" class="btn-hero-primary" id="btn-quotations-start">
+          <span>Create a quotation</span>
+          <i class="uil uil-arrow-right"></i>
+        </a>
+        <a href="/pricing" class="btn-hero-secondary">See pricing</a>
+      </div>
+      <p class="hero-note">Only need one? Pay for a single quotation on demand<% if (ppd && ppd.enabled) { %>, <span data-price-kes="<%= quoPpdKes %>" data-price-usd="<%= quoPpdUsd %>"><%= quoIsUsd ? quoPpdUsd : quoPpdKes %></span><% } %>.</p>
+    </div>
 
-    <div class="hero-cta-group">
-      <a href="/auth/register" class="btn-hero-primary" id="btn-quotations-start">
-        <span>Create Quotation</span>
-        <i class="uil uil-arrow-right"></i>
-      </a>
-      <a href="/free-invoice-generator" class="btn-hero-secondary">
-        <span>Explore Invoicing</span>
-      </a>
+    <div class="hero-visual" aria-hidden="true">
+      <div class="mock">
+        <div class="doc" style="--doc-accent:#1e3a5f">
+          <div class="doc-head">
+            <div class="doc-brand">
+              <div class="doc-logo"></div>
+              <div><strong>Nyota Interiors</strong><span>Kampala, Uganda</span></div>
+            </div>
+            <div class="doc-title"><strong>QUOTATION</strong><span>QT-2026-0057</span></div>
+          </div>
+          <div class="doc-meta">
+            <div><small>Prepared for</small><span>Sunrise Offices</span></div>
+            <div><small>Valid until</small><span>14 Jan 2027</span></div>
+            <div><small>Currency</small><span>UGX</span></div>
+          </div>
+          <table class="doc-lines">
+            <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead>
+            <tbody>
+              <tr><td>Reception desk, oak</td><td class="num">1</td><td class="num">USh 6,800,000</td></tr>
+              <tr><td>Task chairs</td><td class="num">24</td><td class="num">USh 10,560,000</td></tr>
+              <tr><td>Delivery and fitting</td><td class="num">1</td><td class="num">USh 900,000</td></tr>
+            </tbody>
+          </table>
+          <div class="doc-total"><span>Quotation total</span><strong>USh 18,260,000</strong></div>
+          <div class="doc-foot"><span>Template: Corporate · Navy</span><span class="pill is-accent">Convert to invoice</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt">
+  <div class="wrap">
+    <div class="section-header">
+      <h2 class="section-title">What goes into a quotation</h2>
+    </div>
+    <div class="detail-grid">
+      <div class="detail">
+        <h3><i class="uil uil-exchange"></i> One-step conversion</h3>
+        <p>Accepted quotes become invoices with the same client, items, tax and currency. The two stay linked.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-dollar-sign"></i> Any currency</h3>
+        <p>Quote in any of 160 world currencies, separate from your workspace default.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-palette"></i> 8 templates, your colours</h3>
+        <p>The same templates as invoices, so a quote and its invoice look like they belong together.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-clock"></i> Validity dates</h3>
+        <p>Set how long the price holds. The expiry date is printed on the quote.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-history"></i> Complete history</h3>
+        <p>Every quote you have made, accepted or not, is kept and searchable. Open any of them and download the PDF again.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-folder"></i> Linked to projects</h3>
+        <p>Attach a quote to a project so the estimate sits next to the actual costs once work starts.</p>
+      </div>
     </div>
   </div>
 </section>
 
 <section class="section">
-  <div class="section-header">
-    <h2 class="section-title">From estimate to billed invoice without duplicate entry</h2>
-    <p class="section-desc">Keep scope changes, validity dates, and client pricing synchronized.</p>
-  </div>
-
-  <div class="features-grid">
-    <article class="feature-card">
-      <div class="feature-icon-box">
-        <i class="uil uil-sync"></i>
-      </div>
-      <h3 class="feature-title">One-Click Invoice Conversion</h3>
-      <p class="feature-text">
-        Convert any approved quotation into an active invoice while keeping line items and totals synchronized.
-      </p>
-    </article>
-
-    <article class="feature-card">
-      <div class="feature-icon-box">
-        <i class="uil uil-calendar-alt"></i>
-      </div>
-      <h3 class="feature-title">Validity Date Tracking</h3>
-      <p class="feature-text">
-        Set explicit expiry dates on estimates so pricing stays current and overdue proposals are easy to identify.
-      </p>
-    </article>
-
-    <article class="feature-card">
-      <div class="feature-icon-box">
-        <i class="uil uil-percentage"></i>
-      </div>
-      <h3 class="feature-title">VAT &amp; Itemized Totals</h3>
-      <p class="feature-text">
-        Toggle 16% VAT or 0% tax-exempt rates with clear net subtotals and itemized line totals.
-      </p>
-    </article>
-
-    <article class="feature-card">
-      <div class="feature-icon-box">
-        <i class="uil uil-file-download-alt"></i>
-      </div>
-      <h3 class="feature-title">Branded PDF Exports</h3>
-      <p class="feature-text">
-        Download formatted PDF quotations featuring your letterhead, payment terms, and settlement instructions.
-      </p>
-    </article>
-
-    <article class="feature-card">
-      <div class="feature-icon-box">
-        <i class="uil uil-folder"></i>
-      </div>
-      <h3 class="feature-title">Client &amp; Project Linking</h3>
-      <p class="feature-text">
-        Attach each quotation to a client record and project workspace for a clear commercial trail.
-      </p>
-    </article>
-
-    <article class="feature-card">
-      <div class="feature-icon-box">
-        <i class="uil uil-check-circle"></i>
-      </div>
-      <h3 class="feature-title">Clear Status Pipeline</h3>
-      <p class="feature-text">
-        Filter estimates by Draft, Sent, Approved, Converted, Rejected, or Expired status.
-      </p>
-    </article>
+  <div class="wrap">
+    <div class="section-header">
+      <h2 class="section-title">How it works</h2>
+    </div>
+    <ol class="steps">
+      <li>
+        <h3>Write the quote</h3>
+        <p>Choose a client or enter a new one, add items and discounts, set the currency and validity date.</p>
+      </li>
+      <li>
+        <h3>Send the PDF</h3>
+        <p>Download a branded PDF in the template and colour you picked, and send it to the client.</p>
+      </li>
+      <li>
+        <h3>Convert on approval</h3>
+        <p>Once the client agrees, convert it to an invoice and share the payment link.</p>
+      </li>
+    </ol>
   </div>
 </section>
 
-<section class="cta-banner-section">
-  <div class="cta-banner-card">
-    <h2>Prepare your next client estimate</h2>
-    <p>Create a workspace to issue branded quotations and convert approved bids into invoices.</p>
-    <a href="/auth/register" class="btn-hero-primary">
-      <span>Create Account</span>
-      <i class="uil uil-arrow-right"></i>
-    </a>
+<section class="section section-alt">
+  <div class="wrap">
+    <div class="ppd">
+      <div>
+        <h2>Just need one quotation?</h2>
+        <p>
+          Make a single quotation without subscribing. Pay for that document by M-Pesa and download it
+          immediately. Subscribe later if you want projects, your team and unlimited documents.
+        </p>
+      </div>
+      <div class="ppd-prices">
+        <% if (ppd && ppd.enabled) { %>
+          <div class="ppd-price"><span>One quotation</span><strong data-price-kes="<%= quoPpdKes %>" data-price-usd="<%= quoPpdUsd %>"><%= quoIsUsd ? quoPpdUsd : quoPpdKes %></strong></div>
+          <div class="ppd-price"><span>One invoice</span><strong data-price-kes="<%= invPpdKes %>" data-price-usd="<%= invPpdUsd %>"><%= quoIsUsd ? invPpdUsd : invPpdKes %></strong></div>
+        <% } %>
+        <a href="/auth/register" class="btn-hero-secondary" style="justify-content:center">Create a single quotation</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-banner-section" style="padding-top:88px">
+  <div class="wrap">
+    <div class="cta-banner-card">
+      <div>
+        <h2>Send a quote today</h2>
+        <p>When it's approved, it's one click from being an invoice.</p>
+      </div>
+      <a href="/auth/register" class="btn-hero-primary">
+        <span>Create a workspace</span>
+        <i class="uil uil-arrow-right"></i>
+      </a>
+    </div>
   </div>
 </section>

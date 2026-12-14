@@ -8,8 +8,7 @@
   <!-- Page Header -->
   <div class="page-header mb-6">
     <div class="page-title-group">
-      <h1 class="page-title">Account Profile</h1>
-      <p class="page-subtitle">Personal contact details and password settings.</p>
+      <h1 class="page-title">Account profile</h1>
     </div>
   </div>
 
@@ -29,7 +28,7 @@
       <div class="profile-meta">
         <div class="profile-name-row">
           <h2 class="profile-full-name"><%= user.firstName %> <%= user.lastName %></h2>
-          <span class="badge badge-primary"><%= user.role.replace(/_/g, ' ') %></span>
+          <span class="badge badge-primary"><%= humanize(user.role) %></span>
           <% if (user.isActive) { %>
             <span class="badge badge-success">Active</span>
           <% } else { %>
@@ -45,7 +44,7 @@
         <div class="profile-badges-row">
           <div class="profile-badge-item">
             <i class="uil uil-building"></i>
-            <span><%= user.tenant ? user.tenant.name : 'Platform Management' %></span>
+            <span><%= user.tenant ? user.tenant.name : 'Platform management' %></span>
           </div>
           <div class="profile-badge-item">
             <i class="uil uil-calendar-alt"></i>
@@ -68,14 +67,14 @@
     <div class="profile-col">
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Contact Information</h2>
+          <h2 class="card-title">Contact information</h2>
         </div>
 
         <form action="/profile/contact" method="POST" class="profile-form">
           <div class="card-body">
             <div class="form-row-2">
               <div class="form-group">
-                <label for="firstName" class="form-label required">First Name</label>
+                <label for="firstName" class="form-label required">First name</label>
                 <input 
                   type="text" 
                   id="firstName" 
@@ -89,7 +88,7 @@
               </div>
 
               <div class="form-group">
-                <label for="lastName" class="form-label required">Last Name</label>
+                <label for="lastName" class="form-label required">Last name</label>
                 <input 
                   type="text" 
                   id="lastName" 
@@ -104,7 +103,7 @@
             </div>
 
             <div class="form-group">
-              <label for="profileEmail" class="form-label">Email Address</label>
+              <label for="profileEmail" class="form-label">Email address</label>
               <input
                 type="email"
                 id="profileEmail"
@@ -118,7 +117,7 @@
 
             <div class="form-row-2">
               <div class="form-group">
-                <label for="phone" class="form-label">Phone Number</label>
+                <label for="phone" class="form-label">Phone number</label>
                 <div class="input-icon-wrapper">
                   <i class="uil uil-phone input-icon"></i>
                   <input 
@@ -135,7 +134,7 @@
               </div>
 
               <div class="form-group">
-                <label for="mpesaNumber" class="form-label">M-Pesa Number</label>
+                <label for="mpesaNumber" class="form-label">M-Pesa number</label>
                 <div class="input-icon-wrapper">
                   <i class="uil uil-money-bill input-icon"></i>
                   <input 
@@ -153,22 +152,22 @@
 
             <div class="form-row-2">
               <div class="form-group">
-                <label class="form-label">Assigned Role</label>
+                <label class="form-label">Assigned role</label>
                 <input 
                   type="text" 
                   class="form-control form-input input-readonly" 
-                  value="<%= user.role.replace(/_/g, ' ') %>" 
+                  value="<%= humanize(user.role) %>" 
                   readonly 
                   disabled
                 >
               </div>
 
               <div class="form-group">
-                <label class="form-label">Organization Workspace</label>
+                <label class="form-label">Organization workspace</label>
                 <input 
                   type="text" 
                   class="form-control form-input input-readonly" 
-                  value="<%= user.tenant ? user.tenant.name : 'System Platform' %>" 
+                  value="<%= user.tenant ? user.tenant.name : 'System platform' %>" 
                   readonly 
                   disabled
                 >
@@ -179,7 +178,7 @@
           <div class="card-footer">
             <button type="submit" class="btn btn-primary" id="btn-save-contact">
               <i class="uil uil-check"></i>
-              <span>Save Contact Details</span>
+              <span>Save contact details</span>
             </button>
           </div>
         </form>
@@ -191,13 +190,13 @@
       <!-- Change Password Card -->
       <div class="card mb-6">
         <div class="card-header">
-          <h2 class="card-title">Change Password</h2>
+          <h2 class="card-title">Change password</h2>
         </div>
 
         <form action="/profile/password" method="POST" class="profile-form">
           <div class="card-body">
             <div class="form-group">
-              <label for="currentPassword" class="form-label required">Current Password</label>
+              <label for="currentPassword" class="form-label required">Current password</label>
               <div class="input-icon-wrapper">
                 <i class="uil uil-key-skeleton input-icon"></i>
                 <input 
@@ -213,7 +212,7 @@
             </div>
 
             <div class="form-group">
-              <label for="newPassword" class="form-label required">New Password</label>
+              <label for="newPassword" class="form-label required">New password</label>
               <div class="input-icon-wrapper">
                 <i class="uil uil-lock-alt input-icon"></i>
                 <input 
@@ -232,7 +231,7 @@
             </div>
 
             <div class="form-group">
-              <label for="confirmPassword" class="form-label required">Confirm New Password</label>
+              <label for="confirmPassword" class="form-label required">Confirm new password</label>
               <div class="input-icon-wrapper">
                 <i class="uil uil-check-circle input-icon"></i>
                 <input 
@@ -253,7 +252,7 @@
           <div class="card-footer">
             <button type="submit" class="btn btn-primary" id="btn-update-password">
               <i class="uil uil-shield-check"></i>
-              <span>Change Password</span>
+              <span>Change password</span>
             </button>
           </div>
         </form>
@@ -262,14 +261,14 @@
       <!-- Sign Out Card -->
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">Active Session</h2>
+          <h2 class="card-title">Active session</h2>
         </div>
         <div class="card-body">
           <p class="text-sm text-secondary mb-4">Sign out of your account on this device.</p>
           <form action="/auth/logout" method="POST">
             <button type="submit" class="btn btn-secondary btn-block" id="btn-profile-signout">
               <i class="uil uil-signout"></i>
-              <span>Sign Out</span>
+              <span>Sign out</span>
             </button>
           </form>
         </div>

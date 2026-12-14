@@ -22,6 +22,7 @@ router.get('/:id/unlock/status', requireModuleAccess('quotations', 'view'), quot
 router.post('/:id/unlock/confirm', requireModuleAccess('quotations', 'view'), quotationController.confirmDocUnlock);
 router.get('/:id/edit', requireModuleAccess('quotations', 'manage'), quotationController.showEdit);
 router.post('/:id/edit', requireModuleAccess('quotations', 'manage'), quotationController.update);
+router.post('/:id/update-tax', requireModuleAccess('quotations', 'manage'), quotationController.updateTax);
 router.post('/:id/delete', requireModuleAccess('quotations', 'manage'), quotationController.deleteQuotation);
 router.post('/:id/convert', requireModuleAccess('quotations', 'manage'), quotationController.convertToInvoice);
 

@@ -1,304 +1,443 @@
 <!-- Home Landing Page -->
-<section class="hero-section">
-  <div class="hero-content">
-    <h1 class="hero-title">
-      Invoicing, quotations, and project tracking for <span class="highlight">Kenyan teams</span>
-    </h1>
+<%
+  function fmtPlanStorage(mb) {
+    var val = Number(mb || 0);
+    if (val >= 1000) {
+      var gb = val % 1024 === 0 ? (val / 1024) : (val / 1000);
+      return Number(gb.toFixed(1)) + ' GB';
+    }
+    return val + ' MB';
+  }
+  var ppd = (typeof payPerDoc !== 'undefined' && payPerDoc) ? payPerDoc : null;
+%>
 
-    <p class="hero-desc">
-      Generate KRA-ready PDF invoices with 16% VAT, convert approved quotations into bills, track client deliverables, and collect M-Pesa STK Push or card payments in one workspace.
-    </p>
-
-    <div class="hero-cta-group">
-      <a href="/auth/register" class="btn-hero-primary" id="btn-hero-start-free">
-        <span>Create Free Workspace</span>
-        <i class="uil uil-arrow-right"></i>
-      </a>
-      <a href="/free-invoice-generator" class="btn-hero-secondary" id="btn-hero-invoice-demo">
-        <span>Explore Invoicing</span>
-      </a>
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1 class="hero-title">Quote the job, run the project, get paid.</h1>
+      <p class="hero-desc">
+        Invoices and quotations in any currency, a Gantt chart for every project, and payment links your
+        clients open from WhatsApp, SMS or email. One workspace for you and your team.
+      </p>
+      <div class="hero-cta-group">
+        <a href="/auth/register" class="btn-hero-primary" id="btn-hero-start-free">
+          <span>Create a workspace</span>
+          <i class="uil uil-arrow-right" aria-hidden="true"></i>
+        </a>
+        <a href="/pricing" class="btn-hero-secondary" id="btn-hero-invoice-demo">See pricing</a>
+      </div>
+      <p class="hero-note">30-day trial on every plan. Or pay for a single invoice or quotation, no subscription needed.</p>
     </div>
-  </div>
 
-  <!-- Module Snapshot -->
-  <div class="hero-preview-container">
-    <div class="preview-body">
-      <div class="preview-mini-card">
-        <div class="preview-mini-card-title">
-          <i class="uil uil-receipt"></i>
-          <span>Tax Invoicing</span>
+    <div class="hero-visual" aria-hidden="true">
+      <div class="mock">
+        <div class="doc">
+          <div class="doc-head">
+            <div class="doc-brand">
+              <div class="doc-logo"></div>
+              <div><strong>Kilima Studio</strong><span>Nairobi, Kenya</span></div>
+            </div>
+            <div class="doc-title"><strong>INVOICE</strong><span>INV-2026-0142</span></div>
+          </div>
+          <div class="doc-meta">
+            <div><small>Billed to</small><span>Lakeside Logistics</span></div>
+            <div><small>Due</small><span>30 Dec 2026</span></div>
+            <div><small>Currency</small><span>USD</span></div>
+          </div>
+          <table class="doc-lines">
+            <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead>
+            <tbody>
+              <tr><td>Fleet tracking dashboard</td><td class="num">1</td><td class="num">$4,200.00</td></tr>
+              <tr><td>Driver app, Android build</td><td class="num">1</td><td class="num">$2,850.00</td></tr>
+              <tr><td>Support retainer, Dec</td><td class="num">1</td><td class="num">$600.00</td></tr>
+            </tbody>
+          </table>
+          <div class="doc-total"><span>Balance due</span><strong>$7,650.00</strong></div>
+          <div class="doc-foot"><span>Template: Modern</span><span class="pill is-due">Unpaid</span></div>
         </div>
-        <div class="preview-metric">KES 48,500</div>
-        <p class="feature-text">
-          16% VAT or exempt calculations, client billing details, PDF exports, and M-Pesa STK prompts.
-        </p>
       </div>
 
-      <div class="preview-mini-card">
-        <div class="preview-mini-card-title">
-          <i class="uil uil-file-alt"></i>
-          <span>Quotations</span>
+      <div class="mock mock-float">
+        <div class="mock-bar"><strong>Share payment link</strong><span class="mono">/pay/7f3c91e2…</span></div>
+        <div class="mock-body">
+          <div class="share-list">
+            <div class="share-item is-wa"><i class="uil uil-whatsapp"></i><div><strong>WhatsApp</strong><small>+254 712 ••• 448</small></div></div>
+            <div class="share-item is-sms"><i class="uil uil-comment-message"></i><div><strong>SMS</strong><small>Text message</small></div></div>
+            <div class="share-item is-mail"><i class="uil uil-envelope-alt"></i><div><strong>Email</strong><small>accounts@lakeside.co</small></div></div>
+          </div>
         </div>
-        <div class="preview-metric">KES 120,000</div>
-        <p class="feature-text">
-          Itemized estimates with expiry dates that convert directly into invoices once approved.
-        </p>
-      </div>
-
-      <div class="preview-mini-card">
-        <div class="preview-mini-card-title">
-          <i class="uil uil-folder"></i>
-          <span>Project Delivery</span>
-        </div>
-        <div class="preview-metric">12 Active Tasks</div>
-        <p class="feature-text">
-          Task assignments, due dates, project files, expense tracking, and recurring maintenance SLAs.
-        </p>
       </div>
     </div>
   </div>
 </section>
 
-<!-- Core Modules -->
+<section class="facts" aria-label="At a glance">
+  <div class="wrap facts-grid">
+    <div class="fact"><div class="fact-value">160</div><div class="fact-label">currencies to invoice in</div></div>
+    <div class="fact"><div class="fact-value">8</div><div class="fact-label">invoice and quotation templates</div></div>
+    <div class="fact"><div class="fact-value">3</div><div class="fact-label">ways to send a payment link</div></div>
+    <div class="fact"><div class="fact-value">Day 1</div><div class="fact-label">your document history starts here</div></div>
+  </div>
+</section>
+
 <section class="section">
-  <div class="section-header">
-    <h2 class="section-title">Project delivery and billing connected in one system</h2>
-    <p class="section-desc">
-      Keep clients, estimates, project expenses, tax invoices, and M-Pesa receipts linked without duplicate entry.
-    </p>
-  </div>
+  <div class="wrap">
 
-  <div class="features-grid">
-    <article class="feature-card">
-      <div class="feature-icon-box">
-        <i class="uil uil-receipt"></i>
+    <!-- Payment links -->
+    <div class="feature-row">
+      <div class="feature-row-copy">
+        <span class="row-label">Payment links</span>
+        <h2>Send the invoice where your client already reads messages</h2>
+        <p>
+          Every invoice gets its own link. Send it by WhatsApp, SMS or email straight from the invoice page.
+          Your client opens it on their phone, sees the line items, and pays.
+        </p>
+        <ul class="checklist">
+          <li>M-Pesa STK Push, Paybill/Till references and card payments on the same page</li>
+          <li>The balance updates when a payment is confirmed. No manual reconciling</li>
+          <li>Clients download the PDF invoice and their receipt from the link</li>
+          <li>Send reminders for overdue invoices by email, WhatsApp or both</li>
+        </ul>
+        <a href="/free-invoice-generator" class="text-link">How invoicing works <i class="uil uil-arrow-right"></i></a>
       </div>
-      <h3 class="feature-title">PDF Invoicing &amp; VAT</h3>
-      <p class="feature-text">
-        Create branded tax invoices with automatic 16% VAT or 0% exempt toggles, custom templates, and direct PDF downloads.
-      </p>
-      <a href="/free-invoice-generator" class="feature-link">
-        <span>Invoicing details</span>
-        <i class="uil uil-arrow-right"></i>
-      </a>
-    </article>
+      <div class="feature-row-visual" aria-hidden="true">
+        <div class="mock">
+          <div class="mock-bar"><span>WhatsApp</span><span>Lakeside Logistics</span></div>
+          <div class="mock-body">
+            <div class="msg">
+              Hi Wanjiru, invoice INV-2026-0142 for $7,650.00 is ready. You can view and pay it here:<br>
+              <a>projects.freestylecodetechnologies.com/pay/7f3c…</a>
+            </div>
+            <div class="msg-time">09:41</div>
+            <div class="share-url" style="margin-top:18px"><i class="uil uil-link"></i>/pay/7f3c91e2…</div>
+            <div class="share-list">
+              <div class="share-item"><i class="uil uil-mobile-android"></i><div><strong>M-Pesa STK Push</strong><small>PIN prompt on the client's phone</small></div></div>
+              <div class="share-item"><i class="uil uil-credit-card"></i><div><strong>Card</strong><small>Visa, Mastercard</small></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
 
-    <article class="feature-card">
-      <div class="feature-icon-box">
-        <i class="uil uil-file-alt"></i>
+    <!-- Templates & colours -->
+    <div class="feature-row is-flipped">
+      <div class="feature-row-copy">
+        <span class="row-label">Templates and branding</span>
+        <h2>Eight templates. Your colours on all of them.</h2>
+        <p>
+          Pick from Modern, Corporate, Classic, Creative, Executive, Compact, Minimal or Bold Banner. Set your
+          brand colours once and every invoice and quotation uses them.
+        </p>
+        <ul class="checklist">
+          <li>Upload your logo and add your tax PIN, bank and M-Pesa details</li>
+          <li>Choose which fields show on the document</li>
+          <li>Change the template or colour on a single document, including any custom colour</li>
+        </ul>
       </div>
-      <h3 class="feature-title">Quotations &amp; Conversion</h3>
-      <p class="feature-text">
-        Send itemized client estimates with validity periods and convert accepted quotes into invoices with one click.
-      </p>
-      <a href="/free-quotation-generator" class="feature-link">
-        <span>Quotation details</span>
-        <i class="uil uil-arrow-right"></i>
-      </a>
-    </article>
+      <div class="feature-row-visual" aria-hidden="true">
+        <div class="mock">
+          <div class="mock-bar"><strong>Document template</strong><span>Settings</span></div>
+          <div class="mock-body">
+            <div class="tpl-grid">
+              <div class="tpl tpl-modern is-selected"><div class="tpl-page"><b></b><i></i><i></i><i></i><i></i></div><span class="tpl-name">Modern</span></div>
+              <div class="tpl tpl-corporate"><div class="tpl-page"><b></b><i></i><i></i><i></i><i></i></div><span class="tpl-name">Corporate</span></div>
+              <div class="tpl tpl-classic"><div class="tpl-page"><i></i><i></i><i></i><i></i></div><span class="tpl-name">Classic</span></div>
+              <div class="tpl tpl-creative"><div class="tpl-page"><b></b><i></i><i></i><i></i><i></i></div><span class="tpl-name">Creative</span></div>
+              <div class="tpl tpl-executive"><div class="tpl-page"><i></i><i></i><i></i><i></i></div><span class="tpl-name">Executive</span></div>
+              <div class="tpl tpl-compact"><div class="tpl-page"><i></i><i></i><i></i><i></i></div><span class="tpl-name">Compact</span></div>
+              <div class="tpl tpl-minimal"><div class="tpl-page"><i></i><i></i><i></i><i></i></div><span class="tpl-name">Minimal</span></div>
+              <div class="tpl tpl-bold"><div class="tpl-page"><b></b><i></i><i></i><i></i><i></i></div><span class="tpl-name">Bold Banner</span></div>
+            </div>
+            <div class="swatches">
+              <span>Brand colours</span>
+              <span class="swatch is-on" style="background:#c85206"></span>
+              <span class="swatch" style="background:#1e293b"></span>
+              <span class="swatch" style="background:#0f766e"></span>
+              <span class="swatch" style="background:#1e3a5f"></span>
+              <span class="swatch" style="background:#7c2d12"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
 
-    <article class="feature-card">
-      <div class="feature-icon-box">
-        <i class="uil uil-folder"></i>
+    <!-- Currency -->
+    <div class="feature-row">
+      <div class="feature-row-copy">
+        <span class="row-label">Currencies</span>
+        <h2>Bill in the currency your client pays in</h2>
+        <p>
+          Set a default for your workspace, then choose a different currency on any invoice or quotation.
+          Shillings, dollars, euros, naira, rand, dirhams: all 160 active world currencies are in the list,
+          with the right symbol and formatting.
+        </p>
       </div>
-      <h3 class="feature-title">Project &amp; Task Tracking</h3>
-      <p class="feature-text">
-        Assign tasks, monitor progress against budgets, upload project documents, and manage recurring client retainers.
-      </p>
-      <a href="/free-project-management" class="feature-link">
-        <span>Project tracking details</span>
-        <i class="uil uil-arrow-right"></i>
-      </a>
-    </article>
+      <div class="feature-row-visual" aria-hidden="true">
+        <div class="mock">
+          <div class="mock-bar"><strong>Invoice currency</strong><span>Search 160 currencies</span></div>
+          <div class="mock-body">
+            <div class="currency-list">
+              <div class="currency-row"><span class="currency-code">KES</span><span class="currency-name">Kenyan Shilling</span><span class="currency-amt">KSh 985,000.00</span></div>
+              <div class="currency-row"><span class="currency-code">USD</span><span class="currency-name">US Dollar</span><span class="currency-amt">$7,650.00</span></div>
+              <div class="currency-row"><span class="currency-code">EUR</span><span class="currency-name">Euro</span><span class="currency-amt">€7,040.00</span></div>
+              <div class="currency-row"><span class="currency-code">NGN</span><span class="currency-name">Nigerian Naira</span><span class="currency-amt">₦11,850,000.00</span></div>
+              <div class="currency-row"><span class="currency-code">AED</span><span class="currency-name">UAE Dirham</span><span class="currency-amt">AED 28,100.00</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
 
-    <article class="feature-card">
-      <div class="feature-icon-box">
-        <i class="uil uil-credit-card"></i>
+    <!-- Gantt -->
+    <div class="feature-row is-flipped">
+      <div class="feature-row-copy">
+        <span class="row-label">Gantt charts</span>
+        <h2>See the whole project on one timeline</h2>
+        <p>
+          Each project has a Gantt chart built from its tasks and milestones. Drag a bar to reschedule it,
+          drag its edge to change the duration, and link tasks that depend on each other.
+        </p>
+        <ul class="checklist">
+          <li>Day, week, month and quarter views</li>
+          <li>Dependency arrows, with a warning when tasks overlap</li>
+          <li>Milestones and a today marker so slipping work is obvious</li>
+        </ul>
+        <a href="/free-project-management" class="text-link">Project features <i class="uil uil-arrow-right"></i></a>
       </div>
-      <h3 class="feature-title">M-Pesa &amp; Card Payments</h3>
-      <p class="feature-text">
-        Accept Safaricom Daraja STK Push, Paybill/Till references, and card settlements with automatic balance updates.
-      </p>
-      <a href="/pricing" class="feature-link">
-        <span>See plans</span>
-        <i class="uil uil-arrow-right"></i>
-      </a>
-    </article>
+      <div class="feature-row-visual" aria-hidden="true">
+        <div class="mock">
+          <div class="mock-bar">
+            <strong>Fleet dashboard rollout</strong>
+            <span class="gantt-zoom"><span>Day</span><span class="is-on">Week</span><span>Month</span></span>
+          </div>
+          <div class="gantt">
+            <div class="gantt-head">
+              <div>Task</div>
+              <div class="gantt-weeks"><span>W48</span><span>W49</span><span>W50</span><span>W51</span><span>W52</span><span>W01</span></div>
+            </div>
+            <div class="gantt-row"><div class="gantt-name">Discovery</div><div class="gantt-track"><span class="gantt-bar is-done" style="left:2%;width:22%"></span></div></div>
+            <div class="gantt-row"><div class="gantt-name">UI design</div><div class="gantt-track"><span class="gantt-bar is-done" style="left:18%;width:24%"></span></div></div>
+            <div class="gantt-row"><div class="gantt-name">API build</div><div class="gantt-track"><span class="gantt-bar is-active" style="left:36%;width:34%"></span><span class="gantt-today" style="left:52%"></span></div></div>
+            <div class="gantt-row"><div class="gantt-name">Driver app</div><div class="gantt-track"><span class="gantt-bar" style="left:46%;width:30%"></span><span class="gantt-today" style="left:52%"></span></div></div>
+            <div class="gantt-row"><div class="gantt-name">Client sign-off</div><div class="gantt-track"><span class="gantt-ms" style="left:80%"></span></div></div>
+            <div class="gantt-row"><div class="gantt-name">Go live</div><div class="gantt-track"><span class="gantt-bar is-planned" style="left:84%;width:14%"></span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
 
-    <article class="feature-card">
-      <div class="feature-icon-box">
-        <i class="uil uil-users-alt"></i>
+    <!-- History -->
+    <div class="feature-row">
+      <div class="feature-row-copy">
+        <span class="row-label">Document history</span>
+        <h2>Every invoice and quotation you have ever made, still there</h2>
+        <p>
+          Nothing expires or gets archived away. Search and filter your complete history from your first
+          document onwards, open any of them, and download the PDF again.
+        </p>
+        <ul class="checklist">
+          <li>Search by number, client or project, and filter by status and date range</li>
+          <li>Payments and receipts stay attached to the invoice they settled</li>
+          <li>An audit log records who created, edited or sent each document</li>
+        </ul>
       </div>
-      <h3 class="feature-title">Client Payment Portal</h3>
-      <p class="feature-text">
-        Share a dedicated invoice link where clients review line items, pay via M-Pesa, and download official PDF receipts.
-      </p>
-      <a href="/free-invoice-generator" class="feature-link">
-        <span>Learn more</span>
-        <i class="uil uil-arrow-right"></i>
-      </a>
-    </article>
+      <div class="feature-row-visual" aria-hidden="true">
+        <div class="mock">
+          <div class="mock-bar"><strong>Invoices</strong><span class="hist-filter"><span class="pill">All time</span><span class="pill">All clients</span></span></div>
+          <div class="mock-scroll">
+          <table class="hist">
+            <thead><tr><th>Number</th><th>Client</th><th>Date</th><th class="num">Total</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">INV-2026-0142</td><td>Lakeside Logistics</td><td>14 Dec 2026</td><td class="num">$7,650</td><td><span class="pill is-due">Unpaid</span></td></tr>
+              <tr><td class="mono">INV-2026-0141</td><td>Amani Clinics</td><td>09 Dec 2026</td><td class="num">KSh 180,000</td><td><span class="pill is-paid">Paid</span></td></tr>
+              <tr><td class="mono">INV-2025-0063</td><td>Baraka Foods</td><td>21 Jun 2025</td><td class="num">KSh 92,800</td><td><span class="pill is-paid">Paid</span></td></tr>
+              <tr><td class="mono">INV-2024-0001</td><td>Lakeside Logistics</td><td>03 Jan 2024</td><td class="num">$1,200</td><td><span class="pill is-paid">Paid</span></td></tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+    </div>
 
-    <article class="feature-card">
-      <div class="feature-icon-box">
-        <i class="uil uil-chart-line"></i>
-      </div>
-      <h3 class="feature-title">Expenses &amp; KRA VAT Summary</h3>
-      <p class="feature-text">
-        Log supplier receipts, claimable input VAT, and project costs to track net cash flow and monthly tax position.
-      </p>
-      <a href="/pricing" class="feature-link">
-        <span>Compare plans</span>
-        <i class="uil uil-arrow-right"></i>
-      </a>
-    </article>
   </div>
 </section>
 
-<!-- Pricing Section -->
+<!-- Everything else -->
+<section class="section section-alt">
+  <div class="wrap">
+    <div class="section-header">
+      <h2 class="section-title">The rest of the workspace</h2>
+      <p class="section-desc">Smaller features that save time every week.</p>
+    </div>
+
+    <div class="detail-grid">
+      <div class="detail">
+        <h3><i class="uil uil-calendar-alt"></i> Calendar sync</h3>
+        <p>Task deadlines, invoice due dates and maintenance renewals go to Google Calendar, or subscribe from Apple Calendar or Outlook with a private feed.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-users-alt"></i> Team collaboration</h3>
+        <p>Add team members, give each a role, and decide whether they see every project or only the ones they are assigned to.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-file-alt"></i> Single documents</h3>
+        <%
+          const homeCur = (typeof pricingCurrency !== 'undefined' && pricingCurrency === 'USD') ? 'USD' : 'KES';
+          const homeIsUsd = homeCur === 'USD';
+          const fmtHomePrice = (amt, cur, forceDec) => {
+            if (typeof formatPlanPrice === 'function') return formatPlanPrice(amt, cur, forceDec);
+            const n = Number(amt || 0);
+            if (cur === 'USD') {
+              const hasCents = forceDec || Math.abs(n - Math.round(n)) > 0.001;
+              return '$' + n.toLocaleString('en-US', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 });
+            }
+            return 'KES ' + n.toLocaleString('en-KE');
+          };
+          const homeMinPpdKes = ppd ? Math.min(Number(ppd.invoicePrice || 0), Number(ppd.quotationPrice || 0)) : 0;
+          const homeMinPpdUsd = ppd ? Math.min(Number(ppd.invoicePriceUsd || (homeMinPpdKes / 130)), Number(ppd.quotationPriceUsd || (homeMinPpdKes / 130))) : 0;
+        %>
+        <p>Need one invoice or one quotation? Create it and pay for that document only<% if (ppd && ppd.enabled) { %>, from <span data-price-kes="<%= fmtHomePrice(homeMinPpdKes, 'KES') %>" data-price-usd="<%= fmtHomePrice(homeMinPpdUsd, 'USD', true) %>"><%= homeIsUsd ? fmtHomePrice(homeMinPpdUsd, 'USD', true) : fmtHomePrice(homeMinPpdKes, 'KES') %></span><% } %>.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-exchange"></i> Quotation to invoice</h3>
+        <p>When a client accepts a quotation, convert it into an invoice. Line items, client and currency carry over.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-sync"></i> Recurring maintenance</h3>
+        <p>Set up monthly, quarterly or yearly retainers and SLAs. Invoices are raised and sent on schedule.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-chart-line"></i> Expenses and VAT</h3>
+        <p>Log supplier costs against projects, track claimable input VAT, and see what each project actually earned.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Pricing -->
 <section class="pricing-section" id="pricing">
-  <div class="section-header">
-    <h2 class="section-title">Monthly plans in KES</h2>
-    <p class="section-desc">
-      Start with the Starter plan and switch tiers at any time using M-Pesa, card, or PayPal.
-    </p>
+  <div class="wrap">
+    <div class="section-header section-header-with-currency">
+      <div>
+        <h2 class="section-title">Plans</h2>
+        <p
+          class="section-desc"
+          data-copy-kes="Priced monthly in KES. Each plan starts with a 30-day trial."
+          data-copy-usd="Priced monthly in USD. Each plan starts with a 30-day trial."
+        >
+          <%= homeIsUsd ? 'Priced monthly in USD. Each plan starts with a 30-day trial.' : 'Priced monthly in KES. Each plan starts with a 30-day trial.' %>
+        </p>
+      </div>
+      <div class="currency-toggle" role="group" aria-label="Pricing display currency">
+        <button
+          type="button"
+          class="currency-toggle-btn<%= homeIsUsd ? '' : ' is-active' %>"
+          data-set-pricing-currency="KES"
+          aria-pressed="<%= homeIsUsd ? 'false' : 'true' %>"
+        >KES (Kenya)</button>
+        <button
+          type="button"
+          class="currency-toggle-btn<%= homeIsUsd ? ' is-active' : '' %>"
+          data-set-pricing-currency="USD"
+          aria-pressed="<%= homeIsUsd ? 'true' : 'false' %>"
+        >USD (Global)</button>
+      </div>
+    </div>
   </div>
 
   <div class="pricing-grid">
     <% if (typeof plans !== 'undefined' && plans && plans.length > 0) { %>
       <% plans.forEach(function(plan) { %>
-        <% const isPopular = plan.tier === 'PROFESSIONAL'; %>
+        <%
+          const isPopular = plan.tier === 'PROFESSIONAL';
+          const planKesAmt = Number(plan.price || plan.monthlyPrice || 0);
+          const planUsdAmt = Number(plan.usdPrice || plan.priceUsd || Math.max(1, Math.round((planKesAmt / 130) * 100) / 100));
+          const planKesLabel = fmtHomePrice(planKesAmt, 'KES');
+          const planUsdLabel = fmtHomePrice(planUsdAmt, 'USD');
+        %>
         <div class="pricing-card<%= isPopular ? ' popular' : '' %>">
-          <% if (isPopular) { %>
-            <div class="plan-recommended-note">Recommended</div>
-          <% } %>
+          <% if (isPopular) { %><div class="plan-recommended-note">Most teams pick this</div><% } %>
           <h3 class="plan-name"><%= plan.name %></h3>
-          <p class="plan-desc"><%= plan.description || 'Projects, invoicing, and client billing workspace' %></p>
-
+          <p class="plan-desc"><%= plan.description || 'Projects, invoicing and client billing' %></p>
           <div class="plan-price-wrap">
-            <span class="plan-price">KES <%= Number(plan.monthlyPrice).toLocaleString('en-KE') %></span>
+            <span
+              class="plan-price"
+              data-price-kes="<%= planKesLabel %>"
+              data-price-usd="<%= planUsdLabel %>"
+            ><%= homeIsUsd ? planUsdLabel : planKesLabel %></span>
             <span class="plan-cycle">/ <%= (plan.frequency || 'monthly').toLowerCase() %></span>
           </div>
-
           <ul class="plan-features-list">
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span><strong><%= plan.maxUsers %></strong> <%= plan.maxUsers === 1 ? 'team member' : 'team members' %></span>
-            </li>
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span><strong><%= plan.maxProjects %></strong> active projects</span>
-            </li>
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span><strong><%= plan.maxStorageMb >= 1024 ? (plan.maxStorageMb / 1024) + ' GB' : plan.maxStorageMb + ' MB' %></strong> file storage</span>
-            </li>
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span>Unlimited invoices, quotations &amp; PDF exports</span>
-            </li>
-            <% if (plan.tier === 'STARTER') { %>
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span>Email support</span>
-            </li>
-            <% } %>
-            <% if (plan.tier === 'PROFESSIONAL' || plan.tier === 'ENTERPRISE') { %>
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span>Safaricom M-Pesa STK Push integration</span>
-            </li>
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span>Client payment portal &amp; recurring contracts</span>
-            </li>
-            <% } %>
-            <% if (plan.tier === 'ENTERPRISE') { %>
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span>Accounting, VAT summaries &amp; audit logs</span>
-            </li>
-            <% } %>
+            <li class="plan-feature-item"><i class="uil uil-check"></i><span><strong><%= plan.maxUsers %></strong> <%= plan.maxUsers === 1 ? 'team member' : 'team members' %></span></li>
+            <li class="plan-feature-item"><i class="uil uil-check"></i><span><strong><%= plan.maxProjects %></strong> active projects with Gantt charts</span></li>
+            <li class="plan-feature-item"><i class="uil uil-check"></i><span><strong><%= fmtPlanStorage(plan.maxStorageMb) %></strong> file storage</span></li>
+            <li class="plan-feature-item"><i class="uil uil-check"></i><span>Unlimited invoices and quotations, all 8 templates</span></li>
+            <li class="plan-feature-item"><i class="uil uil-check"></i><span>Payment links by WhatsApp, SMS and email</span></li>
+            <li class="plan-feature-item"><i class="uil uil-check"></i><span>Any currency, full document history</span></li>
+            <li class="plan-feature-item"><i class="uil uil-check"></i><span>Google, Apple and Outlook calendar sync</span></li>
           </ul>
-
           <a href="/auth/register?plan=<%= plan.id %>" class="btn-plan <%= isPopular ? 'btn-plan-primary' : 'btn-plan-outline' %>" id="btn-plan-<%= plan.tier.toLowerCase() %>">
-            <%= isPopular ? 'Start 30-Day Trial' : 'Select ' + plan.name %>
+            Start 30-day trial
           </a>
         </div>
       <% }); %>
     <% } %>
   </div>
+  <p class="pricing-foot">Full comparison on the <a href="/pricing" class="footer-credit-link">pricing page</a>.</p>
 </section>
 
-<!-- Frequently Asked Questions -->
+<!-- FAQ -->
 <section class="section" id="faq">
-  <div class="section-header">
-    <h2 class="section-title">Frequently asked questions</h2>
-  </div>
-
-  <div class="faq-container">
-    <div class="faq-item">
-      <button class="faq-question" type="button">
-        <span>What is included in the Starter tier?</span>
-        <i class="uil uil-angle-down"></i>
-      </button>
-      <div class="faq-answer">
-        You can create and export branded PDF invoices and quotations with custom logos, 16% VAT or exempt settings, and bank or M-Pesa payment instructions.
-      </div>
+  <div class="wrap faq-layout">
+    <div>
+      <h2 class="section-title">Questions</h2>
+      <p class="section-desc">Something not covered here? Create a workspace and message support from inside the app.</p>
     </div>
 
-    <div class="faq-item">
-      <button class="faq-question" type="button">
-        <span>How does quotation-to-invoice conversion work?</span>
-        <i class="uil uil-angle-down"></i>
-      </button>
-      <div class="faq-answer">
-        Build an itemized estimate with a validity date. When the client approves it, convert the quotation into an invoice in one click without re-entering line items.
+    <div class="faq-container">
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Can I invoice in US dollars, euros or another currency?</span><i class="uil uil-angle-down"></i></button>
+        <div class="faq-answer is-collapsed">Yes. You set a default currency for your workspace and can override it on any invoice or quotation. 160 world currencies are available, each formatted with its own symbol.</div>
       </div>
-    </div>
-
-    <div class="faq-item">
-      <button class="faq-question" type="button">
-        <span>Can clients pay invoices via Safaricom M-Pesa?</span>
-        <i class="uil uil-angle-down"></i>
-      </button>
-      <div class="faq-answer">
-        Yes. Using Safaricom Daraja API integration, clients open their invoice link to trigger an M-Pesa STK Push prompt or follow Paybill/Till instructions. Confirmed payments update the invoice balance automatically.
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>How do clients receive the payment link?</span><i class="uil uil-angle-down"></i></button>
+        <div class="faq-answer is-collapsed">From the invoice page, share the link by WhatsApp, SMS or email, or copy it anywhere you like. The client opens it, reviews the invoice, and pays by M-Pesa or card. The invoice balance updates once the payment is confirmed.</div>
       </div>
-    </div>
-
-    <div class="faq-item">
-      <button class="faq-question" type="button">
-        <span>What project management features are included?</span>
-        <i class="uil uil-angle-down"></i>
-      </button>
-      <div class="faq-answer">
-        Track projects, assign team tasks with due dates, upload and preview project documents, log project expenses against budgets, and manage recurring maintenance retainers.
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Can I see invoices and quotations from a long time ago?</span><i class="uil uil-angle-down"></i></button>
+        <div class="faq-answer is-collapsed">Yes. Your full history is kept from the first document you create. You can filter it, open any document, and download its PDF again at any time.</div>
       </div>
-    </div>
-
-    <div class="faq-item">
-      <button class="faq-question" type="button">
-        <span>How is workspace data isolated and secured?</span>
-        <i class="uil uil-angle-down"></i>
-      </button>
-      <div class="faq-answer">
-        Each organization operates in an isolated tenant workspace with role-based module permissions, TLS encryption in transit, bcrypt password hashing, and activity audit logs.
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Do I need a subscription to make one invoice?</span><i class="uil uil-angle-down"></i></button>
+        <div class="faq-answer is-collapsed">No. You can create a single invoice or quotation and pay for that document alone<% if (ppd && ppd.enabled) { %> (<span data-price-kes="<%= fmtHomePrice(ppd.invoicePrice, 'KES') %>" data-price-usd="<%= fmtHomePrice(ppd.invoicePriceUsd || (ppd.invoicePrice / 130), 'USD', true) %>"><%= homeIsUsd ? fmtHomePrice(ppd.invoicePriceUsd || (ppd.invoicePrice / 130), 'USD', true) : fmtHomePrice(ppd.invoicePrice, 'KES') %></span> per invoice, <span data-price-kes="<%= fmtHomePrice(ppd.quotationPrice, 'KES') %>" data-price-usd="<%= fmtHomePrice(ppd.quotationPriceUsd || (ppd.quotationPrice / 130), 'USD', true) %>"><%= homeIsUsd ? fmtHomePrice(ppd.quotationPriceUsd || (ppd.quotationPrice / 130), 'USD', true) : fmtHomePrice(ppd.quotationPrice, 'KES') %></span> per quotation)<% } %>. Subscribe later if you need projects and team features.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Which calendars does it work with?</span><i class="uil uil-angle-down"></i></button>
+        <div class="faq-answer is-collapsed">Connect Google Calendar directly. For Apple Calendar, Outlook, Thunderbird or Nextcloud, subscribe to your private calendar feed. You can also download a single event as an .ics file.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Can my team work on the same projects and invoices?</span><i class="uil uil-angle-down"></i></button>
+        <div class="faq-answer is-collapsed">Yes. Add team members to your workspace, choose what each one can view or manage, and limit them to specific projects if needed. The number of seats depends on your plan.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>How is my data kept separate from other businesses?</span><i class="uil uil-angle-down"></i></button>
+        <div class="faq-answer is-collapsed">Each organisation has its own isolated workspace. Access is controlled per module and per role, traffic is encrypted with TLS, passwords are hashed with bcrypt, and actions are recorded in an audit log.</div>
       </div>
     </div>
   </div>
 </section>
 
-<!-- CTA Banner -->
 <section class="cta-banner-section">
-  <div class="cta-banner-card">
-    <h2>Set up your organization workspace</h2>
-    <p>
-      Create an account to issue invoices, send quotations, and track client projects in one place.
-    </p>
-    <a href="/auth/register" class="btn-hero-primary" id="btn-footer-cta">
-      <span>Create Account</span>
-      <i class="uil uil-arrow-right"></i>
-    </a>
+  <div class="wrap">
+    <div class="cta-banner-card">
+      <div>
+        <h2>Send your first invoice today</h2>
+        <p>Set up your branding, pick a template, and share a payment link in a few minutes.</p>
+      </div>
+      <a href="/auth/register" class="btn-hero-primary" id="btn-footer-cta">
+        <span>Create a workspace</span>
+        <i class="uil uil-arrow-right" aria-hidden="true"></i>
+      </a>
+    </div>
   </div>
 </section>

@@ -7,7 +7,7 @@
     ? currentUser.phone
     : ((typeof tenant !== 'undefined' && tenant && tenant.phone) ? tenant.phone : '');
   const isSandboxMode = !platformMpesa || platformMpesa.environment !== 'production';
-  const allowManualCode = Boolean(platformMpesa && platformMpesa.manualPesaEnabled);
+  const allowManualCode = Boolean(platformMpesa && platformMpesa.platformC2bEnabled);
 %>
 
 <div class="doc-unlock-banner mb-5" id="docUnlockBanner">
@@ -18,29 +18,28 @@
     <div>
       <strong class="doc-unlock-title">Pay KES <%= docUnlockPrice %> to Download &amp; Share <%= unlockTitle %> <%= docNumber %></strong>
       <p class="doc-unlock-text">
-        Unlock PDF download, printing, and client sharing with a one-time KES <%= docUnlockPrice %> M-Pesa payment.
-        After payment, you can still edit all contents anytime (only automated number <code><%= docNumber %></code> stays locked).
+        Unlock PDF download, printing, and client sharing via M-Pesa. Contents remain editable after payment (number <code><%= docNumber %></code> stays locked).
       </p>
     </div>
   </div>
   <div class="doc-unlock-banner-actions">
-    <button type="button" class="btn btn-primary" id="btnOpenDocUnlockModal" onclick="openDocUnlockModal()">
+    <button type="button" class="btn btn-primary" id="btnOpenDocUnlockModal" data-doc-unlock-open="true">
       <i class="uil uil-mobile-android"></i>
       <span>Pay KES <%= docUnlockPrice %> &amp; Unlock</span>
     </button>
-    <a href="/subscription" class="btn btn-secondary btn-sm">Upgrade to Unlimited</a>
+    <a href="<%= (typeof isSubscriptionRestricted !== 'undefined' && isSubscriptionRestricted) ? '/subscription/pay' : '/subscription' %>" class="btn btn-secondary btn-sm"><%= (typeof isSubscriptionRestricted !== 'undefined' && isSubscriptionRestricted) ? 'Renew subscription' : 'Upgrade to Unlimited' %></a>
   </div>
 </div>
 
 <!-- Pay-Per-Document Unlock Checkout Modal -->
-<div id="modalDocUnlock" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="docUnlockModalTitle">
+<div id="modalDocUnlock" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="docUnlockModalTitle" data-unlock-base="<%= unlockBase %>" data-auto-open="<%= autoOpenUnlock ? 'true' : 'false' %>">
   <div class="modal modal-sm">
     <div class="modal-header">
       <div>
         <h3 class="modal-title" id="docUnlockModalTitle">Unlock <%= unlockTitle %> <%= docNumber %></h3>
         <p class="text-xs text-muted m-0">One-time payment of <strong>KES <%= docUnlockPrice %></strong> via Safaricom M-Pesa</p>
       </div>
-      <button type="button" class="modal-close" onclick="closeDocUnlockModal()" aria-label="Close modal">
+      <button type="button" class="modal-close" data-doc-unlock-close="true" aria-label="Close modal">
         <i class="uil uil-times"></i>
       </button>
     </div>
@@ -53,7 +52,7 @@
 
       <form id="docUnlockStkForm" class="form-stack">
         <div class="form-group">
-          <label class="form-label" for="docUnlockPhone">Safaricom M-Pesa Phone Number *</label>
+          <label class="form-label" for="docUnlockPhone">Safaricom M-Pesa phone number *</label>
           <input
             type="tel"
             id="docUnlockPhone"
@@ -67,7 +66,7 @@
 
         <button type="submit" class="btn btn-success btn-block" id="btnSendUnlockStk">
           <i class="uil uil-mobile-android"></i>
-          <span>Send M-Pesa Prompt (KES <%= docUnlockPrice %>)</span>
+          <span>Pay via M-Pesa STK Push (KES <%= docUnlockPrice %>)</span>
         </button>
       </form>
 
@@ -83,15 +82,9 @@
 
       <% if (isSandboxMode || allowManualCode) { %>
         <div class="doc-unlock-alt">
-          <% if (isSandboxMode) { %>
-            <p class="text-xs text-muted mb-2">Sandbox testing mode is active.</p>
-            <button type="button" class="btn btn-secondary btn-sm btn-block" id="btnSimulateDocUnlock">
-              <i class="uil uil-check-circle"></i>
-              <span>Simulate Sandbox Payment (KES <%= docUnlockPrice %>)</span>
-            </button>
-          <% } else if (allowManualCode) { %>
-            <details class="doc-manual-details">
-              <summary class="text-xs font-semibold text-secondary">Already paid manually via M-Pesa <%= (platformMpesa && platformMpesa.shortcodeType === 'TILL') ? 'Till' : 'Paybill' %>?</summary>
+          <% if (allowManualCode) { %>
+            <details class="doc-manual-details" id="docUnlockC2bDetails">
+              <summary class="text-xs font-semibold text-secondary">Or pay manually via M-Pesa <%= (platformMpesa && platformMpesa.shortcodeType === 'TILL') ? 'Till' : 'Paybill' %> (Auto-Reconciles)</summary>
               <div class="mt-2 form-stack">
                 <p class="text-xs text-muted m-0">
                   Pay <strong>KES <%= docUnlockPrice %></strong> to <%= (platformMpesa && platformMpesa.shortcodeType === 'TILL') ? 'Till' : 'Paybill' %>
@@ -99,211 +92,32 @@
                   <% if (!platformMpesa || platformMpesa.shortcodeType !== 'TILL') { %>
                     &bull; Account: <strong><%= docNumber %></strong>
                   <% } %>
+                  &mdash; unlocks automatically via C2B, or enter your confirmation code below:
                 </p>
                 <div class="flex gap-2">
-                  <input type="text" id="docUnlockManualCode" class="form-input" placeholder="M-Pesa Code e.g. QGH47DX89K" style="text-transform: uppercase;">
+                  <input type="text" id="docUnlockManualCode" class="form-input text-uppercase" placeholder="M-Pesa Code e.g. QGH47DX89K">
                   <button type="button" class="btn btn-primary btn-sm" id="btnVerifyDocUnlockCode">Verify</button>
                 </div>
               </div>
             </details>
+          <% } %>
+          <% if (isSandboxMode) { %>
+            <div class="<%= allowManualCode ? 'mt-3 pt-3 border-top-dashed' : '' %>">
+              <p class="text-xs text-muted mb-2">Sandbox testing mode is active.</p>
+              <button type="button" class="btn btn-secondary btn-sm btn-block" id="btnSimulateDocUnlock">
+                <i class="uil uil-check-circle"></i>
+                <span>Simulate Sandbox Payment (KES <%= docUnlockPrice %>)</span>
+              </button>
+            </div>
           <% } %>
         </div>
       <% } %>
     </div>
 
     <div class="modal-footer">
-      <button type="button" class="btn btn-secondary" onclick="closeDocUnlockModal()">Close</button>
+      <button type="button" class="btn btn-secondary" data-doc-unlock-close="true">Close</button>
     </div>
   </div>
 </div>
 
-<script>
-  (function () {
-    var unlockBase = '<%= unlockBase %>';
-    var autoOpen = <%= autoOpenUnlock ? 'true' : 'false' %>;
-    var pollTimer = null;
-
-    window.openDocUnlockModal = function () {
-      var modal = document.getElementById('modalDocUnlock');
-      if (modal) {
-        modal.classList.add('active');
-        document.body.style.overflow = 'hidden';
-        var phone = document.getElementById('docUnlockPhone');
-        if (phone) setTimeout(function () { phone.focus(); }, 60);
-      }
-    };
-
-    window.closeDocUnlockModal = function () {
-      if (pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-      }
-      var modal = document.getElementById('modalDocUnlock');
-      if (modal) {
-        modal.classList.remove('active');
-        if (!document.querySelector('.modal-overlay.active')) {
-          document.body.style.overflow = '';
-        }
-      }
-    };
-
-    function showErr(msg) {
-      var box = document.getElementById('docUnlockErrorBox');
-      if (!box) return;
-      if (msg) {
-        box.textContent = msg;
-        box.classList.remove('hidden');
-      } else {
-        box.textContent = '';
-        box.classList.add('hidden');
-      }
-    }
-
-    function startPolling() {
-      if (pollTimer) clearInterval(pollTimer);
-      var attempts = 0;
-      pollTimer = setInterval(function () {
-        attempts++;
-        if (attempts > 40) {
-          clearInterval(pollTimer);
-          pollTimer = null;
-          return;
-        }
-        fetch(unlockBase + '/unlock/status', { credentials: 'same-origin' })
-          .then(function (r) { return r.json(); })
-          .then(function (data) {
-            if (data && data.isPaid) {
-              clearInterval(pollTimer);
-              pollTimer = null;
-              if (window.PlatformUI) window.PlatformUI.toast('Payment received! Document unlocked.', 'success');
-              window.location.href = unlockBase;
-            } else if (data && data.status === 'FAILED') {
-              clearInterval(pollTimer);
-              pollTimer = null;
-              var wb = document.getElementById('docUnlockWaitBox');
-              if (wb) wb.classList.add('hidden');
-              showErr(data.resultDesc || 'Payment was cancelled or failed. Please try again.');
-            }
-          })
-          .catch(function () {});
-      }, 3000);
-    }
-
-    document.addEventListener('DOMContentLoaded', function () {
-      var modal = document.getElementById('modalDocUnlock');
-      var form = document.getElementById('docUnlockStkForm');
-      var waitBox = document.getElementById('docUnlockWaitBox');
-      var waitText = document.getElementById('docUnlockWaitText');
-      var submitBtn = document.getElementById('btnSendUnlockStk');
-
-      if (form) {
-        form.addEventListener('submit', function (e) {
-          e.preventDefault();
-          showErr('');
-          var phone = document.getElementById('docUnlockPhone').value.trim();
-          if (!phone) return;
-          if (submitBtn) submitBtn.disabled = true;
-
-          fetch(unlockBase + '/unlock/mpesa-stk', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            credentials: 'same-origin',
-            body: JSON.stringify({ phoneNumber: phone }),
-          })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-              if (submitBtn) submitBtn.disabled = false;
-              if (data.alreadyPaid) {
-                window.location.href = unlockBase;
-                return;
-              }
-              if (data.success) {
-                if (waitText) waitText.textContent = data.message || 'Check your phone and enter your M-Pesa PIN.';
-                if (waitBox) waitBox.classList.remove('hidden');
-                startPolling();
-              } else {
-                showErr(data.message || 'Could not initiate M-Pesa prompt.');
-              }
-            })
-            .catch(function () {
-              if (submitBtn) submitBtn.disabled = false;
-              showErr('Network error sending M-Pesa prompt. Please try again.');
-            });
-        });
-      }
-
-      var simBtn = document.getElementById('btnSimulateDocUnlock');
-      if (simBtn) {
-        simBtn.addEventListener('click', function () {
-          showErr('');
-          simBtn.disabled = true;
-          fetch(unlockBase + '/unlock/confirm', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            credentials: 'same-origin',
-            body: JSON.stringify({}),
-          })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-              if (data.success) {
-                window.location.href = unlockBase;
-              } else {
-                simBtn.disabled = false;
-                showErr(data.message || 'Could not complete sandbox unlock.');
-              }
-            })
-            .catch(function () {
-              simBtn.disabled = false;
-              showErr('Request failed. Please try again.');
-            });
-        });
-      }
-
-      var verifyBtn = document.getElementById('btnVerifyDocUnlockCode');
-      if (verifyBtn) {
-        verifyBtn.addEventListener('click', function () {
-          showErr('');
-          var codeEl = document.getElementById('docUnlockManualCode');
-          var code = codeEl ? codeEl.value.trim() : '';
-          if (!code) {
-            showErr('Please enter your M-Pesa confirmation code.');
-            return;
-          }
-          verifyBtn.disabled = true;
-          fetch(unlockBase + '/unlock/confirm', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            credentials: 'same-origin',
-            body: JSON.stringify({ mpesaCode: code }),
-          })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-              if (data.success) {
-                window.location.href = unlockBase;
-              } else {
-                verifyBtn.disabled = false;
-                showErr(data.message || 'Invalid confirmation code.');
-              }
-            })
-            .catch(function () {
-              verifyBtn.disabled = false;
-              showErr('Could not verify code. Please try again.');
-            });
-        });
-      }
-
-      if (modal) {
-        modal.addEventListener('click', function (e) {
-          if (e.target === modal) window.closeDocUnlockModal();
-        });
-      }
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') window.closeDocUnlockModal();
-      });
-
-      if (autoOpen) {
-        setTimeout(window.openDocUnlockModal, 180);
-      }
-    });
-  })();
-</script>
+<script src="/js/doc-unlock-modal.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

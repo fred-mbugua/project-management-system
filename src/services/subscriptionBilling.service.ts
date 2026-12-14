@@ -4,18 +4,23 @@
 // and sends daily reminder emails during the final 3 days before expiration.
 // ══════════════════════════════════════════════════════════════════════
 
-import { query, withTransaction } from '../config/database';
 import emailService from './email.service';
 import logger from '../utils/logger';
 import { formatKES } from '../utils/taxCalculator';
 import appConfig from '../config/app';
 import PlatformPaymentSettingsModel from '../models/platformSettings.model';
+import { SubscriptionModel } from '../models/subscription.model';
+import { TenantCardModel } from '../models/tenantCard.model';
+import PaystackBillingService, { isPaystackConfigured } from './paystackBilling.service';
+import { isPlatformC2bConfigured } from './platformMpesaC2b.service';
 
 const billingLogger = logger.child('SubscriptionBillingService');
 
 export interface ExpirationCheckResult {
   totalScanned: number;
   totalDeactivated: number;
+  autoRenewed: number;
+  autoRenewalFailed: number;
   invoicesGenerated: number;
   details: Array<{
     tenantId: string;
@@ -24,6 +29,8 @@ export interface ExpirationCheckResult {
     invoiceNumber: string;
     amount: number;
     ownerEmail: string;
+    status?: 'AUTO_RENEWED' | 'EXPIRED';
+    cardError?: string;
   }>;
 }
 
@@ -57,43 +64,17 @@ export class SubscriptionBillingService {
     };
 
     try {
-      // Find all subscriptions currently ACTIVE whose period ends within the next 3 days
-      const sql = `
-        SELECT 
-          ts.id as subscription_id,
-          ts.tenant_id,
-          ts.current_period_start,
-          ts.current_period_end,
-          ts.plan_id,
-          t.name as tenant_name,
-          t.email as tenant_email,
-          sp.name as plan_name,
-          COALESCE(sp.price, sp.monthly_price, 0)::numeric as plan_price,
-          u.id as owner_id,
-          u.email as owner_email,
-          u.first_name as owner_first_name,
-          u.last_name as owner_last_name
-        FROM tenant_subscriptions ts
-        JOIN tenants t ON ts.tenant_id = t.id
-        JOIN subscription_plans sp ON ts.plan_id = sp.id
-        LEFT JOIN users u ON u.tenant_id = t.id AND u.role = 'TENANT_OWNER'
-        WHERE ts.status = 'ACTIVE'
-          AND ts.current_period_end > NOW()
-          AND ts.current_period_end <= NOW() + INTERVAL '3 days 2 hours'
-          AND (t.subscription_exempt IS NOT TRUE)
-      `;
+      const expiringRows = await SubscriptionModel.findExpiringWithin3Days();
+      result.totalScanned = expiringRows.length;
 
-      const expiringRes = await query(sql);
-      result.totalScanned = expiringRes.rows.length;
-
-      if (expiringRes.rows.length === 0) {
+      if (expiringRows.length === 0) {
         billingLogger.info('✅ No subscriptions expiring in the next 3 days.');
         return result;
       }
 
-      billingLogger.info(`Found ${expiringRes.rows.length} subscription(s) ending within 3 days. Checking daily reminder status...`);
+      billingLogger.info(`Found ${expiringRows.length} subscription(s) ending within 3 days. Checking daily reminder status...`);
 
-      for (const row of expiringRes.rows) {
+      for (const row of expiringRows) {
         try {
           const tenantId = row.tenant_id;
           const subId = row.subscription_id;
@@ -110,15 +91,9 @@ export class SubscriptionBillingService {
           const diffMs = expiryDate.getTime() - Date.now();
           const daysRemaining = Math.max(1, Math.min(3, Math.ceil(diffMs / (1000 * 60 * 60 * 24))));
 
-          // Check if a reminder email has already been dispatched for this subscription on CURRENT_DATE
-          const checkSentTodaySql = `
-            SELECT id FROM subscription_reminder_logs
-            WHERE subscription_id = $1 AND sent_date = CURRENT_DATE
-            LIMIT 1
-          `;
-          const sentCheck = await query(checkSentTodaySql, [subId]);
+          const alreadySentToday = await SubscriptionModel.hasReminderSentToday(subId);
 
-          if (sentCheck.rows.length > 0) {
+          if (alreadySentToday) {
             billingLogger.debug(`Tenant "${tenantName}" has already received their daily reminder for today (${daysRemaining} days left).`);
             continue;
           }
@@ -158,23 +133,7 @@ export class SubscriptionBillingService {
           });
 
           if (sent) {
-            // Record in reminder logs with UNIQUE constraint to prevent duplicate sends on the same calendar day
-            await query(
-              `
-              INSERT INTO subscription_reminder_logs (
-                id, tenant_id, subscription_id, days_remaining, sent_date, recipient_email, created_at
-              ) VALUES (
-                gen_random_uuid()::text, $1, $2, $3, CURRENT_DATE, $4, NOW()
-              )
-              ON CONFLICT (subscription_id, sent_date) DO NOTHING
-              `,
-              [tenantId, subId, daysRemaining, recipientEmail]
-            );
-
-            await query(
-              `UPDATE tenant_subscriptions SET last_reminder_sent_at = NOW(), updated_at = NOW() WHERE id = $1`,
-              [subId]
-            );
+            await SubscriptionModel.recordReminderSent(tenantId, subId, daysRemaining, recipientEmail);
 
             result.remindersSent++;
             result.details.push({
@@ -210,52 +169,26 @@ export class SubscriptionBillingService {
     const result: ExpirationCheckResult = {
       totalScanned: 0,
       totalDeactivated: 0,
+      autoRenewed: 0,
+      autoRenewalFailed: 0,
       invoicesGenerated: 0,
       details: [],
     };
 
     try {
-      // Find all subscriptions currently ACTIVE whose period has elapsed
-      const sql = `
-        SELECT 
-          ts.id as subscription_id,
-          ts.tenant_id,
-          ts.current_period_start,
-          ts.current_period_end,
-          ts.plan_id,
-          t.name as tenant_name,
-          t.email as tenant_email,
-          t.is_active as tenant_is_active,
-          sp.name as plan_name,
-          COALESCE(sp.price, sp.monthly_price, 0)::numeric as plan_price,
-          COALESCE(sp.interval_months, 1)::int as interval_months,
-          sp.frequency as plan_frequency,
-          u.id as owner_id,
-          u.email as owner_email,
-          u.first_name as owner_first_name,
-          u.last_name as owner_last_name
-        FROM tenant_subscriptions ts
-        JOIN tenants t ON ts.tenant_id = t.id
-        JOIN subscription_plans sp ON ts.plan_id = sp.id
-        LEFT JOIN users u ON u.tenant_id = t.id AND u.role = 'TENANT_OWNER'
-        WHERE ts.status = 'ACTIVE' 
-          AND ts.current_period_end < NOW()
-          AND (t.subscription_exempt IS NOT TRUE)
-      `;
+      const expiredRows = await SubscriptionModel.findExpiredActiveSubscriptions();
+      result.totalScanned = expiredRows.length;
 
-      const expiredRes = await query(sql);
-      result.totalScanned = expiredRes.rows.length;
-
-      if (expiredRes.rows.length === 0) {
+      if (expiredRows.length === 0) {
         billingLogger.info('✅ No newly expired subscriptions detected.');
         return result;
       }
 
-      billingLogger.warn(`⚠️ Detected ${expiredRes.rows.length} expired subscription(s). Proceeding with deactivation & auto-invoicing.`);
+      billingLogger.warn(`⚠️ Detected ${expiredRows.length} expired subscription(s). Proceeding with deactivation & auto-invoicing.`);
 
       const paymentSettings = await PlatformPaymentSettingsModel.getSettings();
 
-      for (const row of expiredRes.rows) {
+      for (const row of expiredRows) {
         try {
           const tenantId = row.tenant_id;
           const tenantName = row.tenant_name;
@@ -266,17 +199,14 @@ export class SubscriptionBillingService {
           const recipientName = row.owner_first_name ? `${row.owner_first_name} ${row.owner_last_name || ''}`.trim() : tenantName;
 
           // Check if an existing UNPAID invoice already exists for this tenant
-          const existingInvoiceRes = await query(
-            `SELECT * FROM subscription_invoices WHERE tenant_id = $1 AND status = 'UNPAID' ORDER BY created_at DESC LIMIT 1`,
-            [tenantId]
-          );
+          let existingInvoice = await SubscriptionModel.findLatestUnpaidInvoice(tenantId);
 
           let invoiceNumber: string;
           let dueDate: Date;
 
-          if (existingInvoiceRes.rows.length > 0) {
-            invoiceNumber = existingInvoiceRes.rows[0].invoice_number;
-            dueDate = new Date(existingInvoiceRes.rows[0].due_date);
+          if (existingInvoice) {
+            invoiceNumber = existingInvoice.invoice_number;
+            dueDate = new Date(existingInvoice.due_date);
           } else {
             const year = new Date().getFullYear();
             const rand = Math.floor(100000 + Math.random() * 900000);
@@ -291,80 +221,97 @@ export class SubscriptionBillingService {
 
           const paymentUrl = `${appConfig.appUrl}/subscription/pay`;
 
-          const paymentInstructions = `
-Please make payment for your ${planName} subscription renewal:
-1. Safaricom M-Pesa:
-   • Paybill / Till: ${paymentSettings.mpesaShortcode} (${paymentSettings.mpesaShortcodeType})
-   • Account No: ${invoiceNumber}
-   • Amount: KES ${amount.toLocaleString()}
-
-2. Direct Online Payment:
-   • Visit: ${paymentUrl}
-   • Choose instant M-Pesa prompt, Card Checkout, or PayPal Express.
-
-Upon settlement, your workspace will be immediately reactivated automatically.
-          `.trim();
-
-          await withTransaction(async (client) => {
-            // 1. Deactivate organization account
-            await client.query(
-              `UPDATE tenants SET is_active = FALSE, updated_at = NOW() WHERE id = $1`,
-              [tenantId]
-            );
-
-            // 2. Mark subscription as EXPIRED
-            await client.query(
-              `UPDATE tenant_subscriptions SET status = 'EXPIRED', updated_at = NOW() WHERE id = $1`,
-              [row.subscription_id]
-            );
-
-            // 3. Create or update renewal invoice
-            if (existingInvoiceRes.rows.length === 0) {
-              await client.query(
-                `
-                INSERT INTO subscription_invoices (
-                  id, tenant_id, plan_id, invoice_number,
-                  amount, tax_amount, total_amount, status,
-                  billing_period_start, billing_period_end, due_date,
-                  payment_instructions, updated_at
-                ) VALUES (
-                  gen_random_uuid()::text, $1, $2, $3,
-                  $4, 0, $4, 'UNPAID',
-                  $5, $6, $7,
-                  $8, NOW()
-                )
-                `,
-                [
+          // ── Attempt Automated Repeated Card Billing via Paystack ──
+          let autoChargeError: string | null = null;
+          if (row.auto_renew !== false && amount > 0 && isPaystackConfigured(paymentSettings)) {
+            const defaultCard = await TenantCardModel.findDefaultForTenant(tenantId);
+            if (defaultCard) {
+              // Ensure an unpaid invoice row exists before attempting automated charge
+              if (!existingInvoice) {
+                existingInvoice = await SubscriptionModel.createSubscriptionInvoice({
                   tenantId,
-                  row.plan_id,
+                  planId: row.plan_id,
                   invoiceNumber,
                   amount,
                   periodStart,
                   periodEnd,
                   dueDate,
-                  paymentInstructions,
-                ]
-              );
-              result.invoicesGenerated++;
-            }
+                });
+                result.invoicesGenerated++;
+              }
 
-            // 4. Log audit trail
-            await client.query(
-              `
-              INSERT INTO audit_logs (
-                id, tenant_id, action, entity_type, entity_id, description, metadata, created_at
-              ) VALUES (
-                gen_random_uuid()::text, $1, 'UPDATE', 'TENANT_SUBSCRIPTION', $2, $3, $4, NOW()
-              )
-              `,
-              [
+              const chargeOutcome = await PaystackBillingService.chargeSavedCard({
                 tenantId,
-                row.subscription_id,
-                `Subscription expired for ${tenantName}. Account marked for renewal and invoice ${invoiceNumber} issued.`,
-                JSON.stringify({ invoiceNumber, amount, planName, dueDate }),
-              ]
+                invoiceId: existingInvoice.id,
+                cardId: defaultCard.id,
+                chargeType: 'AUTO_RENEWAL',
+              });
+
+              if (chargeOutcome.success) {
+                result.autoRenewed++;
+                result.details.push({
+                  tenantId,
+                  tenantName,
+                  planName,
+                  invoiceNumber,
+                  amount,
+                  ownerEmail: recipientEmail,
+                  status: 'AUTO_RENEWED',
+                });
+                billingLogger.info(
+                  `💳 Auto-renewed subscription for "${tenantName}" via Paystack saved card (${defaultCard.cardBrand} •••• ${defaultCard.last4}).`
+                );
+                continue;
+              }
+
+              result.autoRenewalFailed++;
+              autoChargeError =
+                chargeOutcome.errorMessage ||
+                chargeOutcome.message ||
+                'Your default saved card could not be charged.';
+              billingLogger.warn(
+                `❌ Automated Paystack renewal failed for "${tenantName}": ${autoChargeError}`
+              );
+            }
+          }
+
+          const paymentLines: string[] = [
+            `Please make payment for your ${planName} subscription renewal:`,
+          ];
+          if (isPlatformC2bConfigured(paymentSettings)) {
+            paymentLines.push(
+              `1. Safaricom M-Pesa Paybill / Till:`,
+              `   • Shortcode: ${paymentSettings.mpesaC2bShortcode || paymentSettings.mpesaShortcode} (${paymentSettings.mpesaShortcodeType})`,
+              `   • Account No: ${invoiceNumber}`,
+              `   • Amount: KES ${amount.toLocaleString()}`
             );
+          }
+          paymentLines.push(
+            `Online Renewal Portal:`,
+            `   • Visit: ${paymentUrl}`,
+            `   • Pay via M-Pesa STK Push, Paystack Card, or PayPal.`,
+            ``,
+            `Upon settlement, your workspace will be immediately reactivated automatically.`
+          );
+          const paymentInstructions = paymentLines.join('\n');
+
+          await SubscriptionModel.expireTenantSubscriptionTx({
+            tenantId,
+            tenantName,
+            subscriptionId: row.subscription_id,
+            planId: row.plan_id,
+            planName,
+            invoiceNumber,
+            amount,
+            periodStart,
+            periodEnd,
+            dueDate,
+            paymentInstructions,
+            createInvoice: !existingInvoice,
           });
+          if (!existingInvoice) {
+            result.invoicesGenerated++;
+          }
 
           result.totalDeactivated++;
           result.details.push({
@@ -374,9 +321,11 @@ Upon settlement, your workspace will be immediately reactivated automatically.
             invoiceNumber,
             amount,
             ownerEmail: recipientEmail,
+            status: 'EXPIRED',
+            cardError: autoChargeError || undefined,
           });
 
-          // 5. Send renewal invoice email with payment instructions and direct payment link
+          // 5. Send renewal invoice email with payment instructions, card failure reason (if any), and direct payment link
           if (recipientEmail) {
             const emailHtml = this.generateExpiredInvoiceEmailHtml({
               tenantName,
@@ -387,11 +336,16 @@ Upon settlement, your workspace will be immediately reactivated automatically.
               dueDateFormatted: dueDate.toLocaleDateString('en-KE', { dateStyle: 'medium' }),
               paymentInstructions,
               paymentUrl,
+              cardErrorMessage: autoChargeError || undefined,
             });
+
+            const emailSubject = autoChargeError
+              ? `Card Payment Failed: Subscription Renewal for ${tenantName} - Invoice ${invoiceNumber}`
+              : `Action Required: Subscription Expired for ${tenantName} - Invoice ${invoiceNumber}`;
 
             const sent = await emailService.sendEmail({
               to: recipientEmail,
-              subject: `Action Required: Subscription Expired for ${tenantName} - Invoice ${invoiceNumber}`,
+              subject: emailSubject,
               html: emailHtml,
             });
             if (sent) {
@@ -498,6 +452,7 @@ Upon settlement, your workspace will be immediately reactivated automatically.
     dueDateFormatted: string;
     paymentInstructions: string;
     paymentUrl: string;
+    cardErrorMessage?: string;
   }): string {
     const safeTenant = this.escapeHtml(params.tenantName);
     const safeRecipient = this.escapeHtml(params.recipientName);
@@ -507,6 +462,13 @@ Upon settlement, your workspace will be immediately reactivated automatically.
     const safeDueDate = this.escapeHtml(params.dueDateFormatted);
     const safeInstructions = this.escapeHtml(params.paymentInstructions);
     const safePaymentUrl = this.escapeHtml(params.paymentUrl);
+    const safeCardError = params.cardErrorMessage ? this.escapeHtml(params.cardErrorMessage) : '';
+    const cardFailureBlock = safeCardError
+      ? `<div class="warning-box" style="margin-top: 12px;">
+           <strong>Automatic Card Charge Declined:</strong> ${safeCardError}<br>
+           Please update your default payment card or settle this renewal invoice manually below.
+         </div>`
+      : '';
 
     return `<!DOCTYPE html>
 <html>
@@ -545,11 +507,12 @@ Upon settlement, your workspace will be immediately reactivated automatically.
       
       <div class="warning-box">
         <strong>Important Account Notice:</strong> Your subscription for the <strong>${safePlan}</strong> plan has expired. 
-        Your organization workspace has been temporarily suspended pending renewal settlement.
+        Your workspace is currently in view-only mode pending renewal settlement.
       </div>
+      ${cardFailureBlock}
 
       <p style="font-size: 14px; line-height: 1.6; color: #334155;">
-        To restore immediate full access to all your project management, invoices, eTIMS tax compliance, and team members, please settle the renewal invoice below:
+        To restore immediate full access to all your project management, invoices, tax compliance, and team members, please settle the renewal invoice below:
       </p>
 
       <div class="info-box">

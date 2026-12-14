@@ -5,11 +5,32 @@
 // ══════════════════════════════════════════════════════════════════════
 
 import cron from 'node-cron';
-import { query } from '../config/database';
+import { InvoiceModel } from '../models/invoice.model';
+import { MaintenanceModel } from '../models/maintenance.model';
+import { TenantModel } from '../models/tenant.model';
+import { NotificationModel } from '../models/notification.model';
+import { MaintenanceStatus, TaxType } from '../models/types';
 import { pdfService } from './pdf.service';
 import { emailService } from './email.service';
-import { formatKES } from '../utils/taxCalculator';
+import { whatsappService } from './whatsapp.service';
+import appConfig from '../config/app';
+import {
+  calculateSingleChargeTax,
+  normalizePricingMode,
+} from '../utils/taxCalculator';
+import { formatCurrency, normalizeCurrencyCode } from '../utils/currencies';
+import {
+  BillingCycleInfo,
+  BillingCyclesResult,
+  calculateNextDueDate as calculateNextDueDateUtil,
+  calculateBillingCycles as calculateBillingCyclesUtil,
+  formatCadenceLabel,
+  formatUtcDisplayDate,
+  parseCalendarDate,
+} from '../utils/billingSchedule';
 import logger from '../utils/logger';
+
+export { BillingCycleInfo };
 
 const billingLogger = logger.child('RecurringBillingService');
 
@@ -17,16 +38,9 @@ export interface AutoBillingResult {
   schedulesChecked: number;
   invoicesGenerated: number;
   emailsSent: number;
+  whatsappSent: number;
+  remindersSent: number;
   errors: string[];
-}
-
-export interface BillingCycleInfo {
-  cycleIndex: number;
-  periodStart: Date;
-  periodEnd: Date;
-  dueDate: Date;
-  isElapsed: boolean;
-  statusText: string;
 }
 
 export class RecurringBillingService {
@@ -48,44 +62,30 @@ export class RecurringBillingService {
       }
     });
 
+    // Run due automated invoice reminders daily at 08:30
+    cron.schedule('30 8 * * *', async () => {
+      billingLogger.info('⏰ Scheduled due invoice reminders job triggered');
+      try {
+        await this.runDueInvoiceReminders();
+      } catch (err: any) {
+        billingLogger.error('Scheduled due invoice reminders job failed', { error: err?.message });
+      }
+    });
+
     this.isCronInitialized = true;
-    billingLogger.info('✅ Recurring billing cron runner registered (00:05 daily)');
+    billingLogger.info('✅ Recurring billing & due reminder cron runners registered (00:05 & 08:30 daily)');
   }
 
   /**
-   * Calculate next due date from a given base date and frequency
+   * Calculate next due date from a given base date and frequency using UTC anchor-day calendar math
    */
-  calculateNextDueDate(currentDate: Date, frequency: string, intervalMonths: number = 1): Date {
-    const next = new Date(currentDate);
-
-    switch (frequency) {
-      case 'WEEKLY':
-        next.setDate(next.getDate() + 7);
-        break;
-      case 'BIWEEKLY':
-        next.setDate(next.getDate() + 14);
-        break;
-      case 'MONTHLY':
-        next.setMonth(next.getMonth() + (intervalMonths > 0 ? intervalMonths : 1));
-        break;
-      case 'QUARTERLY':
-        next.setMonth(next.getMonth() + 3);
-        break;
-      case 'BIANNUAL':
-        next.setMonth(next.getMonth() + 6);
-        break;
-      case 'ANNUAL':
-        next.setFullYear(next.getFullYear() + 1);
-        break;
-      case 'CUSTOM':
-        next.setMonth(next.getMonth() + (intervalMonths > 0 ? intervalMonths : 1));
-        break;
-      default:
-        next.setMonth(next.getMonth() + (intervalMonths > 0 ? intervalMonths : 1));
-        break;
-    }
-
-    return next;
+  calculateNextDueDate(
+    currentDate: Date,
+    frequency: string,
+    intervalMonths: number = 1,
+    anchorDay?: number
+  ): Date {
+    return calculateNextDueDateUtil(currentDate, frequency, intervalMonths, anchorDay);
   }
 
   /**
@@ -98,70 +98,15 @@ export class RecurringBillingService {
     endDate?: Date | null,
     referenceDate: Date = new Date(),
     maxFutureCycles: number = 6
-  ): {
-    elapsedCycles: BillingCycleInfo[];
-    upcomingCycles: BillingCycleInfo[];
-    nextDueDate: Date;
-  } {
-    const elapsedCycles: BillingCycleInfo[] = [];
-    const upcomingCycles: BillingCycleInfo[] = [];
-
-    const interval = Math.max(1, intervalMonths || 1);
-    let currentStart = new Date(startDate);
-
-    // Normalize reference date to end of current day to check elapsed status
-    const refDayEnd = new Date(referenceDate);
-    refDayEnd.setHours(23, 59, 59, 999);
-    const refTime = refDayEnd.getTime();
-
-    const endDateTime = endDate ? new Date(endDate).getTime() : null;
-    let cycleIndex = 1;
-
-    // Safety limit of 300 cycles
-    while (cycleIndex <= 300) {
-      if (endDateTime && currentStart.getTime() > endDateTime) {
-        break;
-      }
-
-      const cycleDueDate = new Date(currentStart);
-      const nextCycleStart = this.calculateNextDueDate(currentStart, frequency, interval);
-
-      const periodEnd = new Date(nextCycleStart);
-      periodEnd.setDate(periodEnd.getDate() - 1);
-
-      const isElapsed = cycleDueDate.getTime() <= refTime;
-
-      const cycleInfo: BillingCycleInfo = {
-        cycleIndex,
-        periodStart: new Date(currentStart),
-        periodEnd,
-        dueDate: cycleDueDate,
-        isElapsed,
-        statusText: isElapsed ? 'Accrued (Past Due)' : (upcomingCycles.length === 0 ? 'Next Due' : 'Upcoming'),
-      };
-
-      if (isElapsed) {
-        elapsedCycles.push(cycleInfo);
-      } else {
-        upcomingCycles.push(cycleInfo);
-        if (!endDateTime && upcomingCycles.length >= maxFutureCycles) {
-          break;
-        }
-      }
-
-      currentStart = nextCycleStart;
-      cycleIndex++;
-    }
-
-    const nextDueDate = upcomingCycles.length > 0
-      ? upcomingCycles[0].dueDate
-      : (elapsedCycles.length > 0 ? elapsedCycles[elapsedCycles.length - 1].dueDate : new Date(startDate));
-
-    return {
-      elapsedCycles,
-      upcomingCycles,
-      nextDueDate,
-    };
+  ): BillingCyclesResult {
+    return calculateBillingCyclesUtil(
+      startDate,
+      frequency,
+      intervalMonths,
+      endDate,
+      referenceDate,
+      maxFutureCycles
+    );
   }
 
   /**
@@ -169,11 +114,8 @@ export class RecurringBillingService {
    */
   private async getNextInvoiceNumber(tenantId: string, prefix: string = 'INV'): Promise<string> {
     const year = new Date().getFullYear();
-    const countRes = await query(
-      `SELECT COUNT(*)::int as count FROM invoices WHERE tenant_id = $1`,
-      [tenantId]
-    );
-    const num = (countRes.rows[0]?.count || 0) + 1;
+    const count = await InvoiceModel.countByTenant(tenantId);
+    const num = count + 1;
     return `${prefix}-${year}-${String(num).padStart(4, '0')}`;
   }
 
@@ -185,47 +127,20 @@ export class RecurringBillingService {
       schedulesChecked: 0,
       invoicesGenerated: 0,
       emailsSent: 0,
+      whatsappSent: 0,
+      remindersSent: 0,
       errors: [],
     };
 
     try {
-      let sql = `
-        SELECT 
-          m.*,
-          t.name as tenant_name, t.email as tenant_email, t.phone as tenant_phone,
-          t.address as tenant_address, t.city as tenant_city, t.kra_pin as tenant_kra_pin,
-          t.logo_url as tenant_logo_url, t.primary_color as tenant_primary_color,
-          t.invoice_prefix as tenant_invoice_prefix, t.invoice_template as tenant_invoice_template,
-          t.display_fields as tenant_display_fields, t.bank_details as tenant_bank_details,
-          t.daraja_shortcode as tenant_daraja_shortcode, t.daraja_shortcode_type as tenant_daraja_shortcode_type,
-          c.name as client_name, c.email as client_email, c.phone as client_phone,
-          c.address as client_address, c.city as client_city, c.kra_pin as client_kra_pin,
-          p.name as project_name, p.code as project_code
-        FROM maintenance_schedules m
-        JOIN tenants t ON m.tenant_id = t.id
-        JOIN clients c ON m.client_id = c.id
-        LEFT JOIN projects p ON m.project_id = p.id
-        WHERE m.status = 'ACTIVE' 
-          AND m.auto_invoice = TRUE 
-          AND m.next_due_date <= NOW()
-      `;
-      const params: any[] = [];
+      const schedules = await MaintenanceModel.findDueAutoInvoiceSchedules(specificTenantId);
+      result.schedulesChecked = schedules.length;
 
-      if (specificTenantId) {
-        sql += ` AND m.tenant_id = $1`;
-        params.push(specificTenantId);
-      }
-
-      sql += ` ORDER BY m.next_due_date ASC`;
-
-      const schedulesRes = await query(sql, params);
-      result.schedulesChecked = schedulesRes.rows.length;
-
-      billingLogger.info(`Found ${schedulesRes.rows.length} recurring schedules due for automated invoicing`);
+      billingLogger.info(`Found ${schedules.length} recurring schedules due for automated invoicing`);
 
       const baseUrl = process.env.APP_URL || 'http://localhost:3000';
 
-      for (const schedule of schedulesRes.rows) {
+      for (const schedule of schedules) {
         try {
           const invoiceNumber = await this.getNextInvoiceNumber(
             schedule.tenant_id,
@@ -233,186 +148,93 @@ export class RecurringBillingService {
           );
 
           const chargeAmount = parseFloat(String(schedule.charge_amount)) || 0;
-          const taxRate = parseFloat(String(schedule.tax_rate ?? 16)) || 0;
-          const taxAmount = taxRate > 0 ? chargeAmount * (taxRate / 100) : 0;
-          const totalAmount = chargeAmount + taxAmount;
+          const scheduleTaxType = (schedule.tax_type || TaxType.VAT_16) as TaxType;
+          const schedulePricingMode = normalizePricingMode(schedule.pricing_mode);
+          const scheduleTaxRate =
+            schedule.tax_rate != null ? parseFloat(String(schedule.tax_rate)) : undefined;
+          const taxCalc = calculateSingleChargeTax(
+            chargeAmount,
+            scheduleTaxType,
+            schedulePricingMode,
+            scheduleTaxRate
+          );
+          const subtotal = taxCalc.subtotal;
+          const taxAmount = taxCalc.taxAmount;
+          const totalAmount = taxCalc.totalAmount;
+          const taxRate = taxCalc.taxRate;
 
           const dueDate = new Date();
           dueDate.setDate(dueDate.getDate() + (schedule.notify_days_before || 14));
 
-          // Create invoice with public payment token
-          const invoiceInsertSql = `
-            INSERT INTO invoices (
-              id, tenant_id, client_id, project_id, recurring_schedule_id,
-              invoice_number, title, status, issue_date, due_date,
-              subtotal, tax_amount, discount_amount, total_amount, amount_paid, balance_due,
-              notes, terms, template, tenant_kra_pin, client_kra_pin, public_token, created_at, updated_at
-            ) VALUES (
-              gen_random_uuid()::text, $1, $2, $3, $4,
-              $5, $6, 'SENT', NOW(), $7,
-              $8, $9, 0, $10, 0, $10,
-              $11, $12, $13, $14, $15, gen_random_uuid()::text, NOW(), NOW()
-            )
-            RETURNING *
-          `;
-
-          const invoiceRes = await query(invoiceInsertSql, [
-            schedule.tenant_id,
-            schedule.client_id,
-            schedule.project_id || null,
-            schedule.id,
+          const createdInvoice = await InvoiceModel.createRecurringInvoiceRow({
+            tenantId: schedule.tenant_id,
+            clientId: schedule.client_id,
+            projectId: schedule.project_id || null,
+            recurringScheduleId: schedule.id,
             invoiceNumber,
-            schedule.title,
+            title: schedule.title,
             dueDate,
-            chargeAmount,
+            subtotal,
             taxAmount,
             totalAmount,
-            schedule.notes || `Recurring maintenance contract retainer (${schedule.frequency}).`,
-            'Payment is due upon receipt. M-Pesa and Card payments accepted.',
-            schedule.tenant_invoice_template || 'modern',
-            schedule.tenant_kra_pin || 'P000000000X',
-            schedule.client_kra_pin || null,
-          ]);
+            notes: schedule.notes || `Recurring maintenance contract retainer (${schedule.frequency}).`,
+            terms: 'Payment is due upon receipt. M-Pesa and Card payments accepted.',
+            template: schedule.tenant_invoice_template || 'modern',
+            tenantKraPin: schedule.tenant_kra_pin || 'P000000000X',
+            clientKraPin: schedule.client_kra_pin || null,
+            taxType: taxCalc.taxType,
+            pricingMode: taxCalc.pricingMode,
+            includeVat: taxCalc.taxType === TaxType.VAT_16,
+            currency: normalizeCurrencyCode(schedule.tenant_default_currency),
+          });
 
-          const createdInvoice = invoiceRes.rows[0];
+          await InvoiceModel.addItem(createdInvoice.id, {
+            description: schedule.title,
+            quantity: 1,
+            unitPrice: chargeAmount,
+            discountPercent: 0,
+            taxType: taxCalc.taxType,
+            taxRate,
+            lineTotal: totalAmount,
+            lineTax: taxAmount,
+            sortOrder: 1,
+          });
 
-          // Insert item
-          await query(
-            `INSERT INTO invoice_items (
-              id, invoice_id, description, quantity, unit_price, discount_percent,
-              tax_type, tax_rate, line_total, line_tax, sort_order
-            ) VALUES (
-              gen_random_uuid()::text, $1, $2, 1, $3, 0,
-              $4, $5, $6, $7, 1
-            )`,
-            [
-              createdInvoice.id,
-              schedule.title,
-              chargeAmount,
-              schedule.tax_type || 'VAT_16',
-              taxRate,
-              totalAmount,
-              taxAmount,
-            ]
-          );
-
-          // Advance cadence
+          const anchorDate = parseCalendarDate(schedule.startdate || schedule.startDate);
           const nextDueDate = this.calculateNextDueDate(
             new Date(schedule.next_due_date),
             schedule.frequency,
-            schedule.interval_months || 1
+            schedule.interval_months || 1,
+            anchorDate ? anchorDate.getUTCDate() : undefined
           );
 
-          await query(
-            `UPDATE maintenance_schedules 
-             SET last_completed_date = NOW(),
-                 last_invoice_id = $1,
-                 next_due_date = $2,
-                 updated_at = NOW()
-             WHERE id = $3`,
-            [createdInvoice.id, nextDueDate, schedule.id]
-          );
+          await MaintenanceModel.recordGeneratedInvoice(schedule.id, createdInvoice.id, nextDueDate);
+
+          const contractEndDate = schedule.end_date ? parseCalendarDate(schedule.end_date) : null;
+          if (contractEndDate && nextDueDate.getTime() > contractEndDate.getTime()) {
+            await MaintenanceModel.updateStatus(
+              schedule.id,
+              schedule.tenant_id,
+              MaintenanceStatus.COMPLETED
+            );
+          }
 
           result.invoicesGenerated++;
 
-          // Send automated email if enabled and client email exists
-          if (schedule.auto_send_email !== false && schedule.client_email) {
-            try {
-              const paymentUrl = `${baseUrl}/pay/${createdInvoice.public_token}`;
-
-              // Generate PDF attachment
-              let displayFields: any = {};
-              if (schedule.tenant_display_fields) {
-                try {
-                  displayFields = typeof schedule.tenant_display_fields === 'string'
-                    ? JSON.parse(schedule.tenant_display_fields)
-                    : schedule.tenant_display_fields;
-                } catch {}
-              }
-
-              const pdfBuffer = await pdfService.generateDocumentPdfBuffer({
-                type: 'invoice',
-                documentNumber: invoiceNumber,
-                title: schedule.title,
-                status: 'SENT',
-                issueDate: createdInvoice.issue_date,
-                dueDateOrValidUntil: createdInvoice.due_date,
-                dueDateLabel: 'Due Date',
-                notes: createdInvoice.notes,
-                terms: createdInvoice.terms,
-                template: schedule.tenant_invoice_template || 'modern',
-                customColor: schedule.tenant_primary_color || '#4F46E5',
-                displayFields,
-                subtotal: chargeAmount,
-                taxAmount: taxAmount,
-                totalAmount: totalAmount,
-                balanceDue: totalAmount,
-                tenant: {
-                  name: schedule.tenant_name,
-                  email: schedule.tenant_email,
-                  phone: schedule.tenant_phone,
-                  address: schedule.tenant_address,
-                  city: schedule.tenant_city,
-                  kraPin: schedule.tenant_kra_pin,
-                  logoUrl: schedule.tenant_logo_url,
-                  primaryColor: schedule.tenant_primary_color,
-                  bankDetails: schedule.tenant_bank_details,
-                  darajaShortcode: schedule.tenant_daraja_shortcode,
-                  darajaShortcodeType: schedule.tenant_daraja_shortcode_type,
-                },
-                client: {
-                  name: schedule.client_name,
-                  email: schedule.client_email,
-                  phone: schedule.client_phone,
-                  address: schedule.client_address,
-                  city: schedule.client_city,
-                  kraPin: schedule.client_kra_pin,
-                },
-                project: schedule.project_name ? { name: schedule.project_name, code: schedule.project_code } : null,
-                items: [
-                  {
-                    description: schedule.title,
-                    quantity: 1,
-                    unitPrice: chargeAmount,
-                    lineTax: taxAmount,
-                    lineTotal: totalAmount,
-                  },
-                ],
-              });
-
-              const emailHtml = emailService.generateInvoiceEmailHtml({
-                tenantName: schedule.tenant_name,
-                clientName: schedule.client_name,
-                invoiceNumber,
-                totalAmountFormatted: formatKES(totalAmount),
-                dueDateFormatted: new Date(dueDate).toLocaleDateString('en-KE', { year: 'numeric', month: 'short', day: 'numeric' }),
-                paymentUrl,
-              });
-
-              const sent = await emailService.sendEmail({
-                to: schedule.client_email,
-                fromName: schedule.tenant_name,
-                replyTo: schedule.tenant_email,
-                subject: `Invoice ${invoiceNumber} from ${schedule.tenant_name} (${formatKES(totalAmount)})`,
-                html: emailHtml,
-                attachments: [
-                  {
-                    filename: `Invoice-${invoiceNumber}.pdf`,
-                    content: pdfBuffer,
-                    contentType: 'application/pdf',
-                  },
-                ],
-              });
-
-              if (sent) result.emailsSent++;
-            } catch (mailErr: any) {
-              billingLogger.warn('Could not dispatch invoice email', {
-                invoiceNumber,
-                clientEmail: schedule.client_email,
-                error: mailErr?.message,
-              });
-            }
-          }
+          const delivery = await this.dispatchInvoiceNotifications({
+            schedule,
+            createdInvoice,
+            invoiceNumber,
+            dueDate,
+            chargeAmount,
+            subtotal,
+            taxAmount,
+            totalAmount,
+            taxCalc,
+            baseUrl,
+          });
+          if (delivery.emailSent) result.emailsSent++;
+          if (delivery.whatsappSent) result.whatsappSent++;
 
           billingLogger.info(`Successfully generated recurring invoice ${invoiceNumber} for ${schedule.client_name}`);
         } catch (itemErr: any) {
@@ -426,7 +248,293 @@ export class RecurringBillingService {
       result.errors.push(err?.message);
     }
 
+    // Also process any due automated invoices needing payment reminders
+    try {
+      const rem = await this.runDueInvoiceReminders(specificTenantId);
+      result.remindersSent = rem.remindersSent;
+      result.emailsSent += rem.emailsSent;
+      result.whatsappSent += rem.whatsappSent;
+    } catch (remErr: any) {
+      billingLogger.warn('Due invoice reminder sweep encountered an error', { error: remErr?.message });
+    }
+
     return result;
+  }
+
+  /**
+   * Dispatch Email (with PDF) & WhatsApp payment link notifications for a newly generated recurring invoice.
+   */
+  private async dispatchInvoiceNotifications(params: {
+    schedule: any;
+    createdInvoice: any;
+    invoiceNumber: string;
+    dueDate: Date;
+    chargeAmount: number;
+    subtotal: number;
+    taxAmount: number;
+    totalAmount: number;
+    taxCalc: any;
+    baseUrl: string;
+  }): Promise<{ emailSent: boolean; whatsappSent: boolean }> {
+    const {
+      schedule,
+      createdInvoice,
+      invoiceNumber,
+      dueDate,
+      chargeAmount,
+      subtotal,
+      taxAmount,
+      totalAmount,
+      taxCalc,
+      baseUrl,
+    } = params;
+
+    let emailSent = false;
+    let whatsappSent = false;
+
+    const paymentUrl = `${baseUrl.replace(/\/$/, '')}/pay/${createdInvoice.public_token}`;
+    const dueDateFormatted = new Date(dueDate).toLocaleDateString('en-KE', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+    const invoiceCurrency = normalizeCurrencyCode(createdInvoice.currency || schedule.tenant_default_currency);
+    const totalAmountFormatted = formatCurrency(totalAmount, invoiceCurrency);
+
+    const tenant = await TenantModel.findById(schedule.tenant_id);
+    const isPlatformEmail = tenant?.emailProviderMode !== 'TENANT_CUSTOM';
+
+    // 1. Automated Email (Dual-Mode: Platform SMTP with quota vs Tenant Custom SMTP)
+    if (schedule.auto_send_email !== false && schedule.client_email) {
+      try {
+        let displayFields: any = {};
+        if (schedule.tenant_display_fields) {
+          try {
+            displayFields =
+              typeof schedule.tenant_display_fields === 'string'
+                ? JSON.parse(schedule.tenant_display_fields)
+                : schedule.tenant_display_fields;
+          } catch {}
+        }
+
+        const pdfBuffer = await pdfService.generateDocumentPdfBuffer({
+          type: 'invoice',
+          documentNumber: invoiceNumber,
+          title: schedule.title,
+          status: 'SENT',
+          issueDate: createdInvoice.issue_date,
+          dueDateOrValidUntil: createdInvoice.due_date,
+          dueDateLabel: 'Due Date',
+          notes: createdInvoice.notes,
+          terms: createdInvoice.terms,
+          template: schedule.tenant_invoice_template || 'modern',
+          customColor: schedule.tenant_primary_color || '#4F46E5',
+          displayFields,
+          includeVat: taxCalc.taxType === TaxType.VAT_16,
+          taxType: taxCalc.taxType,
+          pricingMode: taxCalc.pricingMode,
+          subtotal,
+          taxAmount,
+          totalAmount,
+          balanceDue: totalAmount,
+          currency: invoiceCurrency,
+          tenant: {
+            name: schedule.tenant_name,
+            email: schedule.tenant_email,
+            phone: schedule.tenant_phone,
+            address: schedule.tenant_address,
+            city: schedule.tenant_city,
+            kraPin: schedule.tenant_kra_pin,
+            logoUrl: schedule.tenant_logo_url,
+            primaryColor: schedule.tenant_primary_color,
+            bankDetails: schedule.tenant_bank_details,
+            darajaShortcode: schedule.tenant_daraja_shortcode,
+            darajaShortcodeType: schedule.tenant_daraja_shortcode_type,
+          },
+          client: {
+            name: schedule.client_name,
+            email: schedule.client_email,
+            phone: schedule.client_phone,
+            address: schedule.client_address,
+            city: schedule.client_city,
+            kraPin: schedule.client_kra_pin,
+          },
+          project: schedule.project_name
+            ? { name: schedule.project_name, code: schedule.project_code }
+            : null,
+          items: [
+            {
+              description: schedule.title,
+              quantity: 1,
+              unitPrice: chargeAmount,
+              lineTax: taxAmount,
+              lineTotal: totalAmount,
+            },
+          ],
+        });
+
+        const emailHtml = emailService.generateInvoiceEmailHtml({
+          tenantName: schedule.tenant_name,
+          clientName: schedule.client_name,
+          invoiceNumber,
+          totalAmountFormatted,
+          dueDateFormatted,
+          paymentUrl,
+          isPlatformManaged: isPlatformEmail,
+          platformName: appConfig.appName,
+        });
+
+        const emailRes = await emailService.sendTenantEmail({
+          tenantId: schedule.tenant_id,
+          eventType: 'RECURRING_INVOICE',
+          entityType: 'INVOICE',
+          entityId: createdInvoice.id,
+          to: schedule.client_email,
+          fromName: schedule.tenant_name,
+          replyTo: schedule.tenant_email,
+          subject: `Invoice ${invoiceNumber} from ${schedule.tenant_name} (${totalAmountFormatted})`,
+          html: emailHtml,
+          attachments: [
+            {
+              filename: `Invoice-${invoiceNumber}.pdf`,
+              content: pdfBuffer,
+              contentType: 'application/pdf',
+            },
+          ],
+        });
+
+        if (emailRes.sent) emailSent = true;
+      } catch (mailErr: any) {
+        billingLogger.warn('Could not dispatch recurring invoice email', {
+          invoiceNumber,
+          clientEmail: schedule.client_email,
+          error: mailErr?.message,
+        });
+      }
+    }
+
+    // 2. Automated WhatsApp Payment Reminder (Dual-Mode: Platform API with quota vs Tenant Custom API)
+    if (
+      schedule.auto_send_whatsapp !== false &&
+      tenant?.whatsappEnabled &&
+      tenant?.whatsappAutoInvoiceReminders !== false &&
+      schedule.client_phone
+    ) {
+      try {
+        const waRes = await whatsappService.sendInvoiceReminder({
+          tenantId: schedule.tenant_id,
+          tenantName: schedule.tenant_name,
+          clientName: schedule.client_name,
+          clientPhone: schedule.client_phone,
+          invoiceId: createdInvoice.id,
+          invoiceNumber,
+          amountFormatted: totalAmountFormatted,
+          dueDateFormatted,
+          paymentUrl,
+          eventType: 'RECURRING_INVOICE',
+        });
+        if (waRes.sent) whatsappSent = true;
+      } catch (waErr: any) {
+        billingLogger.warn('Could not dispatch recurring invoice WhatsApp message', {
+          invoiceNumber,
+          error: waErr?.message,
+        });
+      }
+    }
+
+    return { emailSent, whatsappSent };
+  }
+
+  /**
+   * Sweep due / overdue automated recurring invoices and dispatch Email + WhatsApp payment reminders.
+   */
+  async runDueInvoiceReminders(specificTenantId?: string): Promise<{
+    checked: number;
+    remindersSent: number;
+    emailsSent: number;
+    whatsappSent: number;
+  }> {
+    const summary = { checked: 0, remindersSent: 0, emailsSent: 0, whatsappSent: 0 };
+    const dueInvoices = await NotificationModel.findDueAutomatedInvoicesForReminder(specificTenantId);
+    summary.checked = dueInvoices.length;
+    const baseUrl = (process.env.APP_URL || appConfig.appUrl || 'http://localhost:3000').replace(/\/$/, '');
+
+    for (const inv of dueInvoices) {
+      const paymentUrl = `${baseUrl}/pay/${inv.public_token}`;
+      const amountNum = parseFloat(String(inv.balance_due || inv.total_amount || 0));
+      const amountFormatted = formatCurrency(amountNum, inv.currency);
+      const dueDateFormatted = new Date(inv.due_date).toLocaleDateString('en-KE', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      });
+
+      let dispatchedAny = false;
+
+      if (inv.auto_send_email !== false && inv.client_email) {
+        const tenant = await TenantModel.findById(inv.tenant_id);
+        const isPlatformEmail = tenant?.emailProviderMode !== 'TENANT_CUSTOM';
+        const html = emailService.generateInvoiceEmailHtml({
+          tenantName: inv.tenant_name,
+          clientName: inv.client_name,
+          invoiceNumber: inv.invoice_number,
+          totalAmountFormatted: amountFormatted,
+          dueDateFormatted,
+          paymentUrl,
+          isPlatformManaged: isPlatformEmail,
+          platformName: appConfig.appName,
+          isReminder: true,
+        });
+
+        const emailRes = await emailService.sendTenantEmail({
+          tenantId: inv.tenant_id,
+          eventType: 'INVOICE_REMINDER',
+          entityType: 'INVOICE',
+          entityId: inv.id,
+          to: inv.client_email,
+          fromName: inv.tenant_name,
+          replyTo: inv.tenant_email,
+          subject: `Payment Reminder: Invoice ${inv.invoice_number} from ${inv.tenant_name} (${amountFormatted})`,
+          html,
+        });
+        if (emailRes.sent) {
+          summary.emailsSent++;
+          dispatchedAny = true;
+        }
+      }
+
+      if (
+        inv.auto_send_whatsapp !== false &&
+        inv.whatsapp_enabled &&
+        inv.whatsapp_auto_invoice_reminders !== false &&
+        inv.client_phone
+      ) {
+        const waRes = await whatsappService.sendInvoiceReminder({
+          tenantId: inv.tenant_id,
+          tenantName: inv.tenant_name,
+          clientName: inv.client_name,
+          clientPhone: inv.client_phone,
+          invoiceId: inv.id,
+          invoiceNumber: inv.invoice_number,
+          amountFormatted,
+          dueDateFormatted,
+          paymentUrl,
+          eventType: 'INVOICE_REMINDER',
+          isOverdue: true,
+        });
+        if (waRes.sent) {
+          summary.whatsappSent++;
+          dispatchedAny = true;
+        }
+      }
+
+      if (dispatchedAny) {
+        await NotificationModel.markInvoiceReminderSent(inv.id);
+        summary.remindersSent++;
+      }
+    }
+
+    return summary;
   }
 
   /**
@@ -439,36 +547,11 @@ export class RecurringBillingService {
     publicToken?: string;
     totalAmount?: number;
     emailSent?: boolean;
+    whatsappSent?: boolean;
     error?: string;
   }> {
     try {
-      let sql = `
-        SELECT 
-          m.*,
-          t.name as tenant_name, t.email as tenant_email, t.phone as tenant_phone,
-          t.address as tenant_address, t.city as tenant_city, t.kra_pin as tenant_kra_pin,
-          t.logo_url as tenant_logo_url, t.primary_color as tenant_primary_color,
-          t.invoice_prefix as tenant_invoice_prefix, t.invoice_template as tenant_invoice_template,
-          t.display_fields as tenant_display_fields, t.bank_details as tenant_bank_details,
-          t.daraja_shortcode as tenant_daraja_shortcode, t.daraja_shortcode_type as tenant_daraja_shortcode_type,
-          c.name as client_name, c.email as client_email, c.phone as client_phone,
-          c.address as client_address, c.city as client_city, c.kra_pin as client_kra_pin,
-          p.name as project_name, p.code as project_code
-        FROM maintenance_schedules m
-        JOIN tenants t ON m.tenant_id = t.id
-        JOIN clients c ON m.client_id = c.id
-        LEFT JOIN projects p ON m.project_id = p.id
-        WHERE m.id = $1
-      `;
-      const params: any[] = [scheduleId];
-
-      if (tenantId) {
-        sql += ` AND m.tenant_id = $2`;
-        params.push(tenantId);
-      }
-
-      const res = await query(sql, params);
-      const schedule = res.rows[0];
+      const schedule = await MaintenanceModel.findScheduleWithBillingDetails(scheduleId, tenantId);
 
       if (!schedule) {
         return { success: false, error: 'Maintenance schedule not found' };
@@ -480,186 +563,95 @@ export class RecurringBillingService {
       );
 
       const chargeAmount = parseFloat(String(schedule.charge_amount)) || 0;
-      const taxRate = parseFloat(String(schedule.tax_rate ?? 16)) || 0;
-      const taxAmount = taxRate > 0 ? chargeAmount * (taxRate / 100) : 0;
-      const totalAmount = chargeAmount + taxAmount;
+      const scheduleTaxType = (schedule.tax_type || TaxType.VAT_16) as TaxType;
+      const schedulePricingMode = normalizePricingMode(schedule.pricing_mode);
+      const scheduleTaxRate =
+        schedule.tax_rate != null ? parseFloat(String(schedule.tax_rate)) : undefined;
+      const taxCalc = calculateSingleChargeTax(
+        chargeAmount,
+        scheduleTaxType,
+        schedulePricingMode,
+        scheduleTaxRate
+      );
+      const subtotal = taxCalc.subtotal;
+      const taxAmount = taxCalc.taxAmount;
+      const totalAmount = taxCalc.totalAmount;
+      const taxRate = taxCalc.taxRate;
 
       const dueDate = new Date();
       dueDate.setDate(dueDate.getDate() + (schedule.notify_days_before || 14));
 
-      // Create invoice with public payment token
-      const invoiceInsertSql = `
-        INSERT INTO invoices (
-          id, tenant_id, client_id, project_id, recurring_schedule_id,
-          invoice_number, title, status, issue_date, due_date,
-          subtotal, tax_amount, discount_amount, total_amount, amount_paid, balance_due,
-          notes, terms, template, tenant_kra_pin, client_kra_pin, public_token, created_at, updated_at
-        ) VALUES (
-          gen_random_uuid()::text, $1, $2, $3, $4,
-          $5, $6, 'SENT', NOW(), $7,
-          $8, $9, 0, $10, 0, $10,
-          $11, $12, $13, $14, $15, gen_random_uuid()::text, NOW(), NOW()
-        )
-        RETURNING *
-      `;
-
-      const invoiceRes = await query(invoiceInsertSql, [
-        schedule.tenant_id,
-        schedule.client_id,
-        schedule.project_id || null,
-        schedule.id,
+      const createdInvoice = await InvoiceModel.createRecurringInvoiceRow({
+        tenantId: schedule.tenant_id,
+        clientId: schedule.client_id,
+        projectId: schedule.project_id || null,
+        recurringScheduleId: schedule.id,
         invoiceNumber,
-        schedule.title,
+        title: schedule.title,
         dueDate,
-        chargeAmount,
+        subtotal,
         taxAmount,
         totalAmount,
-        schedule.notes || `Recurring maintenance contract retainer (${schedule.frequency}).`,
-        'Payment is due upon receipt. M-Pesa and Card payments accepted.',
-        schedule.tenant_invoice_template || 'modern',
-        schedule.tenant_kra_pin || 'P000000000X',
-        schedule.client_kra_pin || null,
-      ]);
+        notes: schedule.notes || `Recurring maintenance contract retainer (${schedule.frequency}).`,
+        terms: 'Payment is due upon receipt. M-Pesa and Card payments accepted.',
+        template: schedule.tenant_invoice_template || 'modern',
+        tenantKraPin: schedule.tenant_kra_pin || 'P000000000X',
+        clientKraPin: schedule.client_kra_pin || null,
+        taxType: taxCalc.taxType,
+        pricingMode: taxCalc.pricingMode,
+        includeVat: taxCalc.taxType === TaxType.VAT_16,
+        currency: normalizeCurrencyCode(schedule.tenant_default_currency),
+      });
 
-      const createdInvoice = invoiceRes.rows[0];
+      await InvoiceModel.addItem(createdInvoice.id, {
+        description: schedule.title,
+        quantity: 1,
+        unitPrice: chargeAmount,
+        discountPercent: 0,
+        taxType: taxCalc.taxType,
+        taxRate,
+        lineTotal: totalAmount,
+        lineTax: taxAmount,
+        sortOrder: 1,
+      });
 
-      // Insert line item
-      await query(
-        `INSERT INTO invoice_items (
-          id, invoice_id, description, quantity, unit_price, discount_percent,
-          tax_type, tax_rate, line_total, line_tax, sort_order
-        ) VALUES (
-          gen_random_uuid()::text, $1, $2, 1, $3, 0,
-          $4, $5, $6, $7, 1
-        )`,
-        [
-          createdInvoice.id,
-          schedule.title,
-          chargeAmount,
-          schedule.tax_type || 'VAT_16',
-          taxRate,
-          totalAmount,
-          taxAmount,
-        ]
-      );
-
-      // Advance cadence
+      const anchorDate = parseCalendarDate(schedule.startdate || schedule.startDate);
       const nextDueDate = this.calculateNextDueDate(
         new Date(schedule.next_due_date || new Date()),
         schedule.frequency,
-        schedule.interval_months || 1
+        schedule.interval_months || 1,
+        anchorDate ? anchorDate.getUTCDate() : undefined
       );
 
-      await query(
-        `UPDATE maintenance_schedules 
-         SET last_completed_date = NOW(),
-             last_invoice_id = $1,
-             next_due_date = $2,
-             updated_at = NOW()
-         WHERE id = $3`,
-        [createdInvoice.id, nextDueDate, schedule.id]
-      );
+      await MaintenanceModel.recordGeneratedInvoice(schedule.id, createdInvoice.id, nextDueDate);
+
+      const contractEndDate = schedule.end_date ? parseCalendarDate(schedule.end_date) : null;
+      if (contractEndDate && nextDueDate.getTime() > contractEndDate.getTime()) {
+        await MaintenanceModel.updateStatus(
+          schedule.id,
+          schedule.tenant_id,
+          MaintenanceStatus.COMPLETED
+        );
+      }
 
       let emailSent = false;
+      let whatsappSent = false;
       const baseUrl = process.env.APP_URL || 'http://localhost:3000';
 
-      // Send automated email if enabled and client email exists
-      if (schedule.auto_send_email !== false && schedule.client_email) {
-        try {
-          const paymentUrl = `${baseUrl}/pay/${createdInvoice.public_token}`;
-
-          let displayFields: any = {};
-          if (schedule.tenant_display_fields) {
-            try {
-              displayFields = typeof schedule.tenant_display_fields === 'string'
-                ? JSON.parse(schedule.tenant_display_fields)
-                : schedule.tenant_display_fields;
-            } catch {}
-          }
-
-          const pdfBuffer = await pdfService.generateDocumentPdfBuffer({
-            type: 'invoice',
-            documentNumber: invoiceNumber,
-            title: schedule.title,
-            status: 'SENT',
-            issueDate: createdInvoice.issue_date,
-            dueDateOrValidUntil: createdInvoice.due_date,
-            dueDateLabel: 'Due Date',
-            notes: createdInvoice.notes,
-            terms: createdInvoice.terms,
-            template: schedule.tenant_invoice_template || 'modern',
-            customColor: schedule.tenant_primary_color || '#4F46E5',
-            displayFields,
-            subtotal: chargeAmount,
-            taxAmount: taxAmount,
-            totalAmount: totalAmount,
-            balanceDue: totalAmount,
-            tenant: {
-              name: schedule.tenant_name,
-              email: schedule.tenant_email,
-              phone: schedule.tenant_phone,
-              address: schedule.tenant_address,
-              city: schedule.tenant_city,
-              kraPin: schedule.tenant_kra_pin,
-              logoUrl: schedule.tenant_logo_url,
-              primaryColor: schedule.tenant_primary_color,
-              bankDetails: schedule.tenant_bank_details,
-              darajaShortcode: schedule.tenant_daraja_shortcode,
-              darajaShortcodeType: schedule.tenant_daraja_shortcode_type,
-            },
-            client: {
-              name: schedule.client_name,
-              email: schedule.client_email,
-              phone: schedule.client_phone,
-              address: schedule.client_address,
-              city: schedule.client_city,
-              kraPin: schedule.client_kra_pin,
-            },
-            project: schedule.project_name ? { name: schedule.project_name, code: schedule.project_code } : null,
-            items: [
-              {
-                description: schedule.title,
-                quantity: 1,
-                unitPrice: chargeAmount,
-                lineTax: taxAmount,
-                lineTotal: totalAmount,
-              },
-            ],
-          });
-
-          const emailHtml = emailService.generateInvoiceEmailHtml({
-            tenantName: schedule.tenant_name,
-            clientName: schedule.client_name,
-            invoiceNumber,
-            totalAmountFormatted: formatKES(totalAmount),
-            dueDateFormatted: new Date(dueDate).toLocaleDateString('en-KE', { year: 'numeric', month: 'short', day: 'numeric' }),
-            paymentUrl,
-          });
-
-          const sent = await emailService.sendEmail({
-            to: schedule.client_email,
-            fromName: schedule.tenant_name,
-            replyTo: schedule.tenant_email,
-            subject: `Invoice ${invoiceNumber} from ${schedule.tenant_name} (${formatKES(totalAmount)})`,
-            html: emailHtml,
-            attachments: [
-              {
-                filename: `Invoice-${invoiceNumber}.pdf`,
-                content: pdfBuffer,
-                contentType: 'application/pdf',
-              },
-            ],
-          });
-
-          if (sent) emailSent = true;
-        } catch (mailErr: any) {
-          billingLogger.warn('Could not dispatch single invoice email', {
-            invoiceNumber,
-            clientEmail: schedule.client_email,
-            error: mailErr?.message,
-          });
-        }
-      }
+      const delivery = await this.dispatchInvoiceNotifications({
+        schedule,
+        createdInvoice,
+        invoiceNumber,
+        dueDate,
+        chargeAmount,
+        subtotal,
+        taxAmount,
+        totalAmount,
+        taxCalc,
+        baseUrl,
+      });
+      emailSent = delivery.emailSent;
+      whatsappSent = delivery.whatsappSent;
 
       return {
         success: true,
@@ -668,6 +660,7 @@ export class RecurringBillingService {
         publicToken: createdInvoice.public_token,
         totalAmount,
         emailSent,
+        whatsappSent,
       };
     } catch (err: any) {
       billingLogger.error('generateSingleInvoice error', { scheduleId, error: err?.message });
@@ -690,26 +683,7 @@ export class RecurringBillingService {
     const generatedInvoices: any[] = [];
 
     try {
-      const scheduleRes = await query(`
-        SELECT 
-          m.*,
-          t.name as tenant_name, t.email as tenant_email, t.phone as tenant_phone,
-          t.address as tenant_address, t.city as tenant_city, t.kra_pin as tenant_kra_pin,
-          t.logo_url as tenant_logo_url, t.primary_color as tenant_primary_color,
-          t.invoice_prefix as tenant_invoice_prefix, t.invoice_template as tenant_invoice_template,
-          t.display_fields as tenant_display_fields, t.bank_details as tenant_bank_details,
-          t.daraja_shortcode as tenant_daraja_shortcode, t.daraja_shortcode_type as tenant_daraja_shortcode_type,
-          c.name as client_name, c.email as client_email, c.phone as client_phone,
-          c.address as client_address, c.city as client_city, c.kra_pin as client_kra_pin,
-          p.name as project_name, p.code as project_code
-        FROM maintenance_schedules m
-        JOIN tenants t ON m.tenant_id = t.id
-        JOIN clients c ON m.client_id = c.id
-        LEFT JOIN projects p ON m.project_id = p.id
-        WHERE m.id = $1 AND m.tenant_id = $2
-      `, [scheduleId, tenantId]);
-
-      const schedule = scheduleRes.rows[0];
+      const schedule = await MaintenanceModel.findScheduleWithBillingDetails(scheduleId, tenantId);
       if (!schedule) {
         return { generatedCount: 0, invoices: [], latestInvoiceId: null };
       }
@@ -730,9 +704,20 @@ export class RecurringBillingService {
       }
 
       const chargeAmount = parseFloat(String(schedule.charge_amount)) || 0;
-      const taxRate = parseFloat(String(schedule.tax_rate ?? 16)) || 0;
-      const taxAmount = taxRate > 0 ? chargeAmount * (taxRate / 100) : 0;
-      const totalAmount = chargeAmount + taxAmount;
+      const scheduleTaxType = (schedule.tax_type || TaxType.VAT_16) as TaxType;
+      const schedulePricingMode = normalizePricingMode(schedule.pricing_mode);
+      const scheduleTaxRate =
+        schedule.tax_rate != null ? parseFloat(String(schedule.tax_rate)) : undefined;
+      const taxCalc = calculateSingleChargeTax(
+        chargeAmount,
+        scheduleTaxType,
+        schedulePricingMode,
+        scheduleTaxRate
+      );
+      const subtotal = taxCalc.subtotal;
+      const taxAmount = taxCalc.taxAmount;
+      const totalAmount = taxCalc.totalAmount;
+      const taxRate = taxCalc.taxRate;
       let latestInvoiceId: string | null = null;
 
       for (const cycle of cycles) {
@@ -741,81 +726,55 @@ export class RecurringBillingService {
           schedule.tenant_invoice_prefix || 'INV'
         );
 
-        const periodStr = `${cycle.periodStart.toLocaleDateString('en-KE', { month: 'short', day: 'numeric', year: 'numeric' })} - ${cycle.periodEnd.toLocaleDateString('en-KE', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+        const cadenceText = formatCadenceLabel(schedule.frequency, schedule.interval_months || 1);
+        const periodStr = `${formatUtcDisplayDate(cycle.periodStart)} - ${formatUtcDisplayDate(cycle.periodEnd)}`;
         const invoiceTitle = `${schedule.title} (${periodStr})`;
         const invoiceNotes = schedule.notes
-          ? `${schedule.notes}\nBilling Period: ${periodStr} (${schedule.frequency}).`
-          : `Recurring maintenance retainer for period: ${periodStr} (${schedule.frequency}).`;
+          ? `${schedule.notes}\nBilling Period: ${periodStr} (${cadenceText}).`
+          : `Recurring maintenance retainer for period: ${periodStr} (${cadenceText}).`;
 
-        const invoiceInsertSql = `
-          INSERT INTO invoices (
-            id, tenant_id, client_id, project_id, recurring_schedule_id,
-            invoice_number, title, status, issue_date, due_date,
-            subtotal, tax_amount, discount_amount, total_amount, amount_paid, balance_due,
-            notes, terms, template, tenant_kra_pin, client_kra_pin, public_token, created_at, updated_at
-          ) VALUES (
-            gen_random_uuid()::text, $1, $2, $3, $4,
-            $5, $6, 'SENT', $7, $8,
-            $9, $10, 0, $11, 0, $11,
-            $12, $13, $14, $15, $16, gen_random_uuid()::text, NOW(), NOW()
-          )
-          RETURNING *
-        `;
-
-        const invoiceRes = await query(invoiceInsertSql, [
-          schedule.tenant_id,
-          schedule.client_id,
-          schedule.project_id || null,
-          schedule.id,
+        const createdInvoice = await InvoiceModel.createRecurringInvoiceRow({
+          tenantId: schedule.tenant_id,
+          clientId: schedule.client_id,
+          projectId: schedule.project_id || null,
+          recurringScheduleId: schedule.id,
           invoiceNumber,
-          invoiceTitle,
-          cycle.dueDate,
-          cycle.dueDate,
-          chargeAmount,
+          title: invoiceTitle,
+          issueDate: cycle.dueDate,
+          dueDate: cycle.dueDate,
+          subtotal,
           taxAmount,
           totalAmount,
-          invoiceNotes,
-          'Payment is due upon receipt. M-Pesa and Card payments accepted.',
-          schedule.tenant_invoice_template || 'modern',
-          schedule.tenant_kra_pin || 'P000000000X',
-          schedule.client_kra_pin || null,
-        ]);
+          notes: invoiceNotes,
+          terms: 'Payment is due upon receipt. M-Pesa and Card payments accepted.',
+          template: schedule.tenant_invoice_template || 'modern',
+          tenantKraPin: schedule.tenant_kra_pin || 'P000000000X',
+          clientKraPin: schedule.client_kra_pin || null,
+          taxType: taxCalc.taxType,
+          pricingMode: taxCalc.pricingMode,
+          includeVat: taxCalc.taxType === TaxType.VAT_16,
+          currency: normalizeCurrencyCode(schedule.tenant_default_currency),
+        });
 
-        const createdInvoice = invoiceRes.rows[0];
         latestInvoiceId = createdInvoice.id;
 
-        // Insert item
-        await query(
-          `INSERT INTO invoice_items (
-            id, invoice_id, description, quantity, unit_price, discount_percent,
-            tax_type, tax_rate, line_total, line_tax, sort_order
-          ) VALUES (
-            gen_random_uuid()::text, $1, $2, 1, $3, 0,
-            $4, $5, $6, $7, 1
-          )`,
-          [
-            createdInvoice.id,
-            invoiceTitle,
-            chargeAmount,
-            schedule.tax_type || 'VAT_16',
-            taxRate,
-            totalAmount,
-            taxAmount,
-          ]
-        );
+        await InvoiceModel.addItem(createdInvoice.id, {
+          description: invoiceTitle,
+          quantity: 1,
+          unitPrice: chargeAmount,
+          discountPercent: 0,
+          taxType: taxCalc.taxType,
+          taxRate,
+          lineTotal: totalAmount,
+          lineTax: taxAmount,
+          sortOrder: 1,
+        });
 
         generatedInvoices.push(createdInvoice);
       }
 
       if (latestInvoiceId) {
-        await query(
-          `UPDATE maintenance_schedules 
-           SET last_completed_date = NOW(),
-               last_invoice_id = $1,
-               updated_at = NOW()
-           WHERE id = $2`,
-          [latestInvoiceId, schedule.id]
-        );
+        await MaintenanceModel.recordGeneratedInvoice(schedule.id, latestInvoiceId);
       }
 
       billingLogger.info(`Generated ${generatedInvoices.length} accrued past invoices for schedule ${schedule.id}`);

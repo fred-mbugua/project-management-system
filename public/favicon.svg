@@ -1,5 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#e8650a"/>
-  <text x="32" y="44" text-anchor="middle" font-family="Inter, -apple-system, sans-serif" font-weight="800" font-size="30" fill="#FFFFFF" letter-spacing="-1">PM</text>
-  <path d="M32 14 L35 19 L32 17 L29 19 Z" fill="#FFB380" opacity="0.8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="PM &amp; ERP SaaS">
+  <defs>
+    <linearGradient id="bgLight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#fff7ed"/>
+    </linearGradient>
+    <linearGradient id="brandOrange" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#e8650a"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Clean Bright White Rounded Square -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bgLight)" stroke="#fed7aa" stroke-width="10"/>
+
+  <!-- Simple Project Management Gantt / Timeline Bars -->
+  <!-- Row 1: Completed Task Bar + Checkmark Circle -->
+  <rect x="88" y="106" width="232" height="54" rx="27" fill="url(#brandOrange)"/>
+  <circle cx="384" cy="133" r="34" fill="#c85206"/>
+  <path d="M369 133 L380 144 L401 121" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Row 2: Active In-Progress Task Bar (Staggered) -->
+  <rect x="148" y="186" width="276" height="54" rx="27" fill="#fb923c"/>
+
+  <!-- Row 3: Upcoming Milestone Task Bar (Staggered) -->
+  <rect x="88" y="266" width="212" height="54" rx="27" fill="#fdba74"/>
+  <rect x="322" y="266" width="102" height="54" rx="27" fill="#ffedd5" stroke="#fb923c" stroke-width="6"/>
+
+  <!-- Clean Brand Wordmark -->
+  <text x="256" y="424" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="800" font-size="72" letter-spacing="3" fill="#c85206">PM<tspan fill="#fb923c">&#183;</tspan>ERP</text>
 </svg>

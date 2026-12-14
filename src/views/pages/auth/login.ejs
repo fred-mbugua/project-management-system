@@ -1,15 +1,57 @@
 <!-- ═══════════════════════════════════════════════════════════════════
      Login Page
      ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const loginPayDocKes = Number(typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10);
+  const loginRate = Number(typeof exchangeRate !== 'undefined' && exchangeRate > 0 ? exchangeRate : 130);
+  const loginPayDocUsd = Number(
+    typeof payPerInvoicePriceUsd !== 'undefined' && payPerInvoicePriceUsd > 0
+      ? payPerInvoicePriceUsd
+      : Math.max(0.1, Math.round((loginPayDocKes / loginRate) * 100) / 100)
+  );
+  const loginCur = (typeof pricingCurrency !== 'undefined' && pricingCurrency === 'USD') ? 'USD' : 'KES';
+  const loginIsUsd = loginCur === 'USD';
+  const loginNeedsTzHint = Boolean(typeof needsTimezoneCurrencyHint !== 'undefined' && needsTimezoneCurrencyHint);
+  const loginHasKesCents = Math.abs(loginPayDocKes - Math.round(loginPayDocKes)) > 0.001;
+  const loginPayDocFullKes = 'KES ' + loginPayDocKes.toLocaleString('en-KE', {
+    minimumFractionDigits: loginHasKesCents ? 2 : 0,
+    maximumFractionDigits: 2
+  });
+  const loginPayDocFullUsd = '$' + loginPayDocUsd.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+%>
 
-<div class="auth-form-wrapper">
+<div
+  class="auth-form-wrapper"
+  id="loginPageRoot"
+  data-pricing-currency="<%= loginCur %>"
+  data-needs-tz-hint="<%= loginNeedsTzHint ? 'true' : 'false' %>"
+>
   <div class="auth-form-header">
     <h1 class="auth-form-title">Sign in</h1>
     <p class="auth-form-subtitle">Access your organization workspace</p>
+    <div class="mt-3 flex-align-center gap-2 flex-wrap">
+      <div class="currency-toggle" role="group" aria-label="Pricing display currency">
+        <button
+          type="button"
+          class="currency-toggle-btn<%= loginIsUsd ? '' : ' is-active' %>"
+          data-set-pricing-currency="KES"
+          aria-pressed="<%= loginIsUsd ? 'false' : 'true' %>"
+        >KES (Kenya)</button>
+        <button
+          type="button"
+          class="currency-toggle-btn<%= loginIsUsd ? ' is-active' : '' %>"
+          data-set-pricing-currency="USD"
+          aria-pressed="<%= loginIsUsd ? 'true' : 'false' %>"
+        >USD (Global)</button>
+      </div>
+    </div>
   </div>
 
   <div class="auth-oauth-stack">
-    <a href="/auth/google" class="btn-google-oauth" id="btnGoogleSignIn">
+    <a href="/auth/google" class="btn-google-oauth" id="btnGoogleSignIn" data-loading-link="Connecting to Google...">
       <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
         <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
         <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
@@ -19,9 +61,9 @@
       <span>Continue with Google</span>
     </a>
     <% if (typeof payPerDocEnabled === 'undefined' || payPerDocEnabled) { %>
-      <a href="/auth/google?mode=pay_per_doc" class="auth-paydoc-link">
-        <i class="uil uil-receipt"></i>
-        <span>Need quick invoices/quotes only? Sign up with Google (KES <%= typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10 %>/doc)</span>
+      <a href="/auth/google?mode=pay_per_doc" class="auth-paydoc-link" data-loading-link="Connecting to Google...">
+        <i class="uil uil-receipt" aria-hidden="true"></i>
+        <span>Invoices and quotes only? Continue with Google <span class="auth-paydoc-price">(<span data-price-kes="<%= loginPayDocFullKes %>" data-price-usd="<%= loginPayDocFullUsd %>"><%= loginIsUsd ? loginPayDocFullUsd : loginPayDocFullKes %></span>/doc)</span></span>
       </a>
     <% } %>
   </div>
@@ -30,7 +72,7 @@
 
   <form class="auth-form" action="/auth/login" method="POST" id="loginForm">
     <div class="form-group">
-      <label class="form-label" for="email">Email Address</label>
+      <label class="form-label" for="email">Email address</label>
       <div class="input-wrapper">
         <i class="uil uil-envelope input-icon"></i>
         <input type="email" class="form-input" id="email" name="email" placeholder="you@company.com" required autocomplete="email" autofocus>
@@ -42,17 +84,17 @@
         <label class="form-label" for="password">Password</label>
       </div>
       <div class="input-wrapper">
-        <i class="uil uil-lock-alt input-icon"></i>
-        <input type="password" class="form-input" id="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
+        <i class="uil uil-lock-alt input-icon" aria-hidden="true"></i>
+        <input type="password" class="form-input has-password-toggle" id="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
         <button type="button" class="input-toggle-password" aria-label="Toggle password visibility" data-target="password">
-          <i class="uil uil-eye eye-open"></i>
-          <i class="uil uil-eye-slash eye-closed"></i>
+          <i class="uil uil-eye eye-open" aria-hidden="true"></i>
+          <i class="uil uil-eye-slash eye-closed" aria-hidden="true"></i>
         </button>
       </div>
     </div>
 
-    <button type="submit" class="btn btn-primary btn-block" id="loginBtn">
-      <span class="btn-text">Sign In</span>
+    <button type="submit" class="btn btn-primary btn-block" id="loginBtn" data-loading-text="Signing in...">
+      <span class="btn-text">Sign in</span>
       <span class="btn-loader">
         <i class="uil uil-spinner-alt spinner"></i>
       </span>
@@ -63,3 +105,5 @@
     <p>Don't have an account? <a href="/auth/register" class="auth-link">Create workspace</a></p>
   </div>
 </div>
+
+<script src="/js/auth-login.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>" defer></script>

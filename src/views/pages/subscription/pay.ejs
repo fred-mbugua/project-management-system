@@ -2,32 +2,177 @@
      Workspace Subscription Renewal Payment Portal
      ═══════════════════════════════════════════════════════════════════ -->
 
-<div class="subscription-pay-page" style="max-width: 860px; margin: 0 auto;">
+<%
+  const payCur = (typeof pricingCurrency !== 'undefined' && pricingCurrency === 'USD') ? 'USD' : 'KES';
+  const payIsUsd = payCur === 'USD';
+  const payRate = (typeof exchangeRate !== 'undefined' && exchangeRate > 0) ? exchangeRate : (paymentSettings.paypalExchangeRate || 130);
+  const resolvedInvoiceUsd = (typeof invoiceUsdAmount !== 'undefined' && invoiceUsdAmount > 0)
+    ? Number(invoiceUsdAmount)
+    : Math.max(0.5, Math.round(((Number(invoice.total_amount || 0)) / payRate) * 100) / 100);
+  const estUsd = resolvedInvoiceUsd.toFixed(2);
+  const payTotalKesLbl = formatKES(invoice.total_amount);
+  const payTotalUsdLbl = '$' + estUsd + ' ' + (paymentSettings.paypalCurrency || 'USD');
+  const paystackChargeLbl = (typeof paystackCurrency !== 'undefined' && paystackCurrency === 'USD')
+    ? ('$' + estUsd + ' USD')
+    : payTotalKesLbl;
+%>
+<div class="subscription-pay-page sub-pay-container" data-invoice-id="<%= invoice.id %>" data-pricing-currency="<%= payCur %>">
   <!-- Header Summary -->
   <div class="card mb-6">
     <div class="card-body">
       <div class="flex-between flex-wrap gap-4">
         <div>
-          <h1 class="page-title mb-1">Subscription Renewal</h1>
+          <h1 class="page-title mb-1">Subscription renewal</h1>
           <p class="page-subtitle m-0">
             <strong><%= tenant.name %></strong> &bull; Invoice <code><%= invoice.invoice_number %></code>
           </p>
         </div>
 
-        <div class="surface-inset" style="min-width: 190px; text-align: right;">
-          <div class="text-xs text-muted font-semibold" style="text-transform: uppercase;">Total Payable</div>
-          <div class="text-primary font-bold" style="font-size: 1.5rem;">
-            <%= formatKES(invoice.total_amount) %>
+        <div class="flex-align-center gap-3 flex-wrap">
+          <div class="currency-toggle" role="group" aria-label="Pricing display currency">
+            <button
+              type="button"
+              class="currency-toggle-btn<%= payIsUsd ? '' : ' is-active' %>"
+              data-set-pricing-currency="KES"
+              aria-pressed="<%= payIsUsd ? 'false' : 'true' %>"
+            >KES</button>
+            <button
+              type="button"
+              class="currency-toggle-btn<%= payIsUsd ? ' is-active' : '' %>"
+              data-set-pricing-currency="USD"
+              aria-pressed="<%= payIsUsd ? 'true' : 'false' %>"
+            >USD</button>
+          </div>
+
+          <div class="surface-inset sub-pay-total-box">
+            <div class="text-xs text-muted font-semibold text-uppercase">Total Payable</div>
+            <div
+              class="text-primary font-bold sub-pay-total-amount"
+              data-price-kes="<%= payTotalKesLbl %>"
+              data-price-usd="<%= payTotalUsdLbl %>"
+            >
+              <%= payIsUsd ? payTotalUsdLbl : payTotalKesLbl %>
+            </div>
+            <div
+              class="text-xs text-muted"
+              data-price-kes="≈ <%= payTotalUsdLbl %>"
+              data-price-usd="≈ <%= payTotalKesLbl %>"
+            >
+              <%= payIsUsd ? ('≈ ' + payTotalKesLbl) : ('≈ ' + payTotalUsdLbl) %>
+            </div>
           </div>
         </div>
       </div>
     </div>
   </div>
 
+  <%
+    const showHistoryCard = Boolean(
+      (typeof lastSubscription !== 'undefined' && lastSubscription && (isExpiredSub || isCancelledSub || (typeof fromCreate !== 'undefined' && fromCreate))) ||
+      (typeof fromCreate !== 'undefined' && fromCreate)
+    );
+  %>
+  <% if (showHistoryCard) { %>
+    <div class="card mb-6" id="subscriptionHistoryCard">
+      <div class="card-header flex-between flex-wrap gap-2">
+        <div class="flex items-center gap-2">
+          <i class="uil uil-history text-warning"></i>
+          <h2 class="card-title m-0">
+            <% if (typeof fromCreate !== 'undefined' && fromCreate) { %>
+              Active Subscription Required to Create or Edit Records
+            <% } else if (typeof isCancelledSub !== 'undefined' && isCancelledSub) { %>
+              Your Subscription Was Cancelled
+            <% } else { %>
+              Your Subscription Has Expired
+            <% } %>
+          </h2>
+        </div>
+        <% if (typeof daysSinceExpired !== 'undefined' && daysSinceExpired > 0) { %>
+          <span class="badge badge-danger">Expired <%= daysSinceExpired %> day<%= daysSinceExpired === 1 ? '' : 's' %> ago</span>
+        <% } else if (typeof isCancelledSub !== 'undefined' && isCancelledSub) { %>
+          <span class="badge badge-danger">Cancelled</span>
+        <% } else if (typeof isExpiredSub !== 'undefined' && isExpiredSub) { %>
+          <span class="badge badge-danger">Expired</span>
+        <% } %>
+      </div>
+      <div class="card-body">
+        <% if (typeof lastSubscription !== 'undefined' && lastSubscription) { %>
+          <div class="form-row-3 mb-4">
+            <div class="surface-inset">
+              <span class="text-xs text-muted block">Last Subscribed Plan</span>
+              <strong><%= lastSubscription.plan_name || 'Standard Plan' %></strong>
+            </div>
+            <div class="surface-inset">
+              <span class="text-xs text-muted block">Last Subscribed On</span>
+              <strong id="lastSubscribedDate">
+                <%= (typeof lastSubscribedAt !== 'undefined' && lastSubscribedAt)
+                  ? new Date(lastSubscribedAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })
+                  : 'N/A' %>
+              </strong>
+            </div>
+            <div class="surface-inset">
+              <span class="text-xs text-muted block"><%= (typeof isCancelledSub !== 'undefined' && isCancelledSub) ? 'Subscription ended on' : 'Subscription expired on' %></span>
+              <strong class="text-danger" id="lastExpiredDate">
+                <%= (typeof lastExpiredAt !== 'undefined' && lastExpiredAt)
+                  ? new Date(lastExpiredAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })
+                  : 'N/A' %>
+              </strong>
+            </div>
+          </div>
+        <% } else { %>
+          <p class="text-sm text-secondary mb-4">
+            Your workspace does not currently have an active subscription. Settle the invoice below to unlock creating and managing projects, clients, expenses, and team records.
+          </p>
+        <% } %>
+
+        <div class="flex-between flex-wrap gap-3">
+          <p class="text-xs text-muted m-0">
+            While expired, your workspace stays in <strong>view-only mode</strong><% if (typeof payPerDocEnabled === 'undefined' || payPerDocEnabled) { %>, except you can still generate individual invoices (KES <%= typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10 %>) or quotations (KES <%= typeof payPerQuotationPrice !== 'undefined' ? payPerQuotationPrice : 10 %>) on the fly<% } %>.
+          </p>
+          <div class="flex gap-2 flex-wrap">
+            <a href="/dashboard" class="btn btn-sm btn-secondary">
+              <i class="uil uil-eye"></i>
+              <span>View workspace</span>
+            </a>
+            <% if (typeof payPerDocEnabled === 'undefined' || payPerDocEnabled) { %>
+              <a href="/invoices/new" class="btn btn-sm btn-secondary">
+                <i class="uil uil-receipt"></i>
+                <span>New single invoice</span>
+              </a>
+              <a href="/quotations/new" class="btn btn-sm btn-secondary">
+                <i class="uil uil-file-alt"></i>
+                <span>New single quotation</span>
+              </a>
+            <% } %>
+          </div>
+        </div>
+      </div>
+    </div>
+  <% } %>
+
+  <% if (typeof lastBillingError !== 'undefined' && lastBillingError) { %>
+    <div class="notice-banner notice-banner-danger mb-6" id="cardBillingErrorBanner">
+      <i class="uil uil-exclamation-triangle notice-banner-icon"></i>
+      <div class="notice-banner-content">
+        <strong class="notice-banner-title">Last Card Payment Failed</strong>
+        <p class="notice-banner-text m-0" id="cardBillingErrorText">
+          <%= lastBillingError %>
+          <% if (typeof lastBillingErrorAt !== 'undefined' && lastBillingErrorAt) { %>
+            <span class="text-xs opacity-75"> (<%= new Date(lastBillingErrorAt).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %>)</span>
+          <% } %>
+        </p>
+      </div>
+      <a href="/subscription#saved-cards" class="btn btn-sm btn-secondary">
+        <i class="uil uil-credit-card"></i>
+        <span>Manage cards</span>
+      </a>
+    </div>
+  <% } %>
+
   <!-- Invoice Overview Card -->
   <div class="card mb-6">
     <div class="card-header flex-between">
-      <h2 class="card-title">Invoice Overview</h2>
+      <h2 class="card-title">Invoice overview</h2>
       <span class="badge <%= invoice.status === 'PAID' ? 'badge-success' : 'badge-danger' %>">
         <%= invoice.status %>
       </span>
@@ -59,13 +204,13 @@
     <div class="card">
       <div class="card-body text-center py-12">
         <div class="empty-state-icon mb-3"><i class="uil uil-check-circle text-success"></i></div>
-        <h2 class="mb-2">Subscription Settled</h2>
+        <h2 class="mb-2">Subscription settled</h2>
         <p class="text-secondary mb-6">
           This renewal invoice is paid and your organization workspace is active.
         </p>
         <a href="/dashboard" class="btn btn-primary">
           <i class="uil uil-arrow-right"></i>
-          <span>Return to Dashboard</span>
+          <span>Return to dashboard</span>
         </a>
       </div>
     </div>
@@ -73,45 +218,93 @@
     <!-- Payment Methods -->
     <div class="card">
       <div class="card-header">
-        <h2 class="card-title">Payment Method</h2>
+        <h2 class="card-title">Payment method</h2>
       </div>
 
       <div class="card-body">
-        <% const initialTab = paymentSettings.mpesaEnabled ? 'mpesa-stk' : (paymentSettings.manualPesaEnabled ? 'mpesa-paybill' : (paymentSettings.cardEnabled ? 'card-pay' : 'paypal-pay')); %>
-        <!-- Method Selection Tabs -->
+        <%
+          const showManualC2b = Boolean(typeof platformC2bEnabled !== 'undefined' && platformC2bEnabled);
+          const effectiveC2bShortcode = (typeof platformC2bShortcode !== 'undefined' && platformC2bShortcode)
+            ? platformC2bShortcode
+            : paymentSettings.mpesaShortcode;
+          const hasBillingCardError = Boolean(typeof lastBillingError !== 'undefined' && lastBillingError);
+          const preferCardTab = paymentSettings.cardEnabled && hasBillingCardError;
+          let initialTab = 'mpesa-stk';
+          if (preferCardTab) {
+            initialTab = 'card-pay';
+          } else if (payIsUsd) {
+            if (paymentSettings.paypalEnabled) initialTab = 'paypal-pay';
+            else if (paymentSettings.cardEnabled) initialTab = 'card-pay';
+            else if (paymentSettings.mpesaEnabled) initialTab = 'mpesa-stk';
+            else if (showManualC2b) initialTab = 'mpesa-paybill';
+          } else {
+            if (paymentSettings.mpesaEnabled) initialTab = 'mpesa-stk';
+            else if (showManualC2b) initialTab = 'mpesa-paybill';
+            else if (paymentSettings.cardEnabled) initialTab = 'card-pay';
+            else initialTab = 'paypal-pay';
+          }
+        %>
+        <!-- Method Selection Tabs (International USD visitors see PayPal/Card first; Kenya KES visitors see M-Pesa first) -->
         <div class="payment-tabs">
-          <% if (paymentSettings.mpesaEnabled) { %>
-            <button type="button" class="tab-btn <%= initialTab === 'mpesa-stk' ? 'active' : '' %>" id="tab-btn-mpesa-stk" onclick="switchPaymentTab('mpesa-stk')">
-              <i class="uil uil-mobile-android tab-icon-mpesa"></i>
-              <span>M-Pesa Express</span>
-            </button>
-          <% } %>
+          <% if (payIsUsd) { %>
+            <% if (paymentSettings.paypalEnabled) { %>
+              <button type="button" class="tab-btn <%= initialTab === 'paypal-pay' ? 'active' : '' %>" id="tab-btn-paypal-pay" data-payment-tab="paypal-pay">
+                <i class="uil uil-paypal tab-icon-paypal"></i>
+                <span>PayPal</span>
+              </button>
+            <% } %>
+            <% if (paymentSettings.cardEnabled) { %>
+              <button type="button" class="tab-btn <%= initialTab === 'card-pay' ? 'active' : '' %>" id="tab-btn-card-pay" data-payment-tab="card-pay">
+                <i class="uil uil-credit-card tab-icon-card"></i>
+                <span>Card checkout</span>
+              </button>
+            <% } %>
+            <% if (paymentSettings.mpesaEnabled) { %>
+              <button type="button" class="tab-btn <%= initialTab === 'mpesa-stk' ? 'active' : '' %>" id="tab-btn-mpesa-stk" data-payment-tab="mpesa-stk">
+                <i class="uil uil-mobile-android tab-icon-mpesa"></i>
+                <span>M-Pesa STK push</span>
+              </button>
+            <% } %>
+            <% if (showManualC2b) { %>
+              <button type="button" class="tab-btn <%= initialTab === 'mpesa-paybill' ? 'active' : '' %>" id="tab-btn-mpesa-paybill" data-payment-tab="mpesa-paybill">
+                <i class="uil uil-bill tab-icon-mpesa"></i>
+                <span>M-Pesa Paybill / Till</span>
+              </button>
+            <% } %>
+          <% } else { %>
+            <% if (paymentSettings.mpesaEnabled) { %>
+              <button type="button" class="tab-btn <%= initialTab === 'mpesa-stk' ? 'active' : '' %>" id="tab-btn-mpesa-stk" data-payment-tab="mpesa-stk">
+                <i class="uil uil-mobile-android tab-icon-mpesa"></i>
+                <span>M-Pesa STK push</span>
+              </button>
+            <% } %>
 
-          <% if (paymentSettings.manualPesaEnabled) { %>
-            <button type="button" class="tab-btn <%= initialTab === 'mpesa-paybill' ? 'active' : '' %>" id="tab-btn-mpesa-paybill" onclick="switchPaymentTab('mpesa-paybill')">
-              <i class="uil uil-bill tab-icon-mpesa"></i>
-              <span>M-Pesa Paybill / Till</span>
-            </button>
-          <% } %>
+            <% if (showManualC2b) { %>
+              <button type="button" class="tab-btn <%= initialTab === 'mpesa-paybill' ? 'active' : '' %>" id="tab-btn-mpesa-paybill" data-payment-tab="mpesa-paybill">
+                <i class="uil uil-bill tab-icon-mpesa"></i>
+                <span>M-Pesa Paybill / Till</span>
+              </button>
+            <% } %>
 
-          <% if (paymentSettings.cardEnabled) { %>
-            <button type="button" class="tab-btn <%= initialTab === 'card-pay' ? 'active' : '' %>" id="tab-btn-card-pay" onclick="switchPaymentTab('card-pay')">
-              <i class="uil uil-credit-card tab-icon-card"></i>
-              <span>Card Checkout</span>
-            </button>
-          <% } %>
+            <% if (paymentSettings.cardEnabled) { %>
+              <button type="button" class="tab-btn <%= initialTab === 'card-pay' ? 'active' : '' %>" id="tab-btn-card-pay" data-payment-tab="card-pay">
+                <i class="uil uil-credit-card tab-icon-card"></i>
+                <span>Card checkout</span>
+              </button>
+            <% } %>
 
-          <% if (paymentSettings.paypalEnabled) { %>
-            <button type="button" class="tab-btn <%= initialTab === 'paypal-pay' ? 'active' : '' %>" id="tab-btn-paypal-pay" onclick="switchPaymentTab('paypal-pay')">
-              <i class="uil uil-paypal tab-icon-paypal"></i>
-              <span>PayPal</span>
-            </button>
+            <% if (paymentSettings.paypalEnabled) { %>
+              <button type="button" class="tab-btn <%= initialTab === 'paypal-pay' ? 'active' : '' %>" id="tab-btn-paypal-pay" data-payment-tab="paypal-pay">
+                <i class="uil uil-paypal tab-icon-paypal"></i>
+                <span>PayPal</span>
+              </button>
+            <% } %>
           <% } %>
         </div>
 
         <!-- TAB 1: M-Pesa STK Push -->
         <% if (paymentSettings.mpesaEnabled) { %>
-          <div id="tab-content-mpesa-stk" class="tab-content-panel" style="display: <%= initialTab === 'mpesa-stk' ? 'block' : 'none' %>;">
+          <div id="tab-content-mpesa-stk" class="tab-content-panel<%= initialTab === 'mpesa-stk' ? '' : ' hidden' %>">
             <div class="notice-banner notice-banner-success mb-4">
               <i class="uil uil-mobile-android notice-banner-icon"></i>
               <div class="notice-banner-content">
@@ -122,9 +315,9 @@
               </div>
             </div>
 
-            <form id="stkPushForm" onsubmit="handleMpesaStkPush(event)" class="form-stack">
+            <form id="stkPushForm" class="form-stack">
               <div class="form-group">
-                <label class="form-label" for="mpesaPhoneInput">Safaricom Phone Number *</label>
+                <label class="form-label" for="mpesaPhoneInput">Safaricom phone number *</label>
                 <input
                   type="tel"
                   id="mpesaPhoneInput"
@@ -136,7 +329,7 @@
               </div>
 
               <div class="form-group">
-                <label class="form-label" for="stkPayableAmount">Amount Payable (KES)</label>
+                <label class="form-label" for="stkPayableAmount">Amount payable (KES)</label>
                 <input
                   type="text"
                   id="stkPayableAmount"
@@ -148,37 +341,52 @@
 
               <button type="submit" id="stkSubmitBtn" class="btn btn-success btn-block">
                 <i class="uil uil-arrow-circle-right"></i>
-                <span>Send M-Pesa PIN Prompt</span>
+                <span>Send M-Pesa PIN prompt</span>
               </button>
             </form>
 
             <% if (paymentSettings.mpesaEnvironment === 'sandbox') { %>
-              <div class="mt-6 pt-4 text-center" style="border-top: 1px dashed var(--border-color);">
-                <span class="badge badge-warning mb-2">Sandbox Mode</span>
+              <div class="mt-6 pt-4 text-center border-top-dashed">
+                <span class="badge badge-warning mb-2">Sandbox mode</span>
                 <p class="text-xs text-muted mb-2">Simulate payment confirmation for sandbox testing:</p>
-                <button type="button" class="btn btn-sm btn-secondary" onclick="simulateInstantConfirm('MPESA_STK')">
+                <button type="button" class="btn btn-sm btn-secondary" data-simulate-method="MPESA_STK">
                   <i class="uil uil-check-circle text-success"></i>
-                  <span>Simulate M-Pesa Success</span>
+                  <span>Simulate M-Pesa success</span>
                 </button>
               </div>
             <% } %>
           </div>
         <% } %>
 
-        <!-- TAB 2: M-Pesa Paybill / Till -->
-        <% if (paymentSettings.manualPesaEnabled) { %>
-          <div id="tab-content-mpesa-paybill" class="tab-content-panel" style="display: <%= initialTab === 'mpesa-paybill' ? 'block' : 'none' %>;">
+        <!-- TAB 2: M-Pesa Paybill / Till (Only rendered when Platform M-Pesa C2B API is active & registered) -->
+        <% if (showManualC2b) { %>
+          <div id="tab-content-mpesa-paybill" class="tab-content-panel<%= initialTab === 'mpesa-paybill' ? '' : ' hidden' %>">
+            <div class="notice-banner notice-banner-info mb-4">
+              <i class="uil uil-check-circle notice-banner-icon"></i>
+              <div class="notice-banner-content">
+                <strong class="notice-banner-title">Automatic C2B Reconciliation Enabled</strong>
+                <p class="notice-banner-text">
+                  Use <strong><%= invoice.invoice_number %></strong> as your Account Number. Your renewal invoice will be automatically reconciled and your workspace unlocked seconds after M-Pesa confirms payment.
+                </p>
+              </div>
+            </div>
+
+            <%
+              const effectiveC2bType = (typeof platformC2bShortcodeType !== 'undefined' && platformC2bShortcodeType)
+                ? platformC2bShortcodeType
+                : paymentSettings.mpesaShortcodeType;
+            %>
             <div class="surface-inset mb-6">
-              <h3 class="text-sm font-bold mb-3">M-Pesa Payment Instructions</h3>
-              <ol class="form-stack text-sm" style="gap: 8px; padding-left: 18px; margin: 0;">
-                <li>Open M-Pesa on your phone and select <strong>Lipa na M-Pesa</strong> &rarr; <strong><%= paymentSettings.mpesaShortcodeType === 'TILL' ? 'Buy Goods' : 'Paybill' %></strong>.</li>
+              <h3 class="text-sm font-bold mb-3">M-Pesa payment instructions</h3>
+              <ol class="form-stack text-sm sub-instructions-list">
+                <li>Open M-Pesa on your phone and select <strong>Lipa na M-Pesa</strong> &rarr; <strong><%= effectiveC2bType === 'TILL' ? 'Buy goods' : 'Paybill' %></strong>.</li>
                 <li>
-                  Enter <%= paymentSettings.mpesaShortcodeType === 'TILL' ? 'Till Number' : 'Business No.' %>:
-                  <button type="button" class="copyable-code" data-copy-text="<%= paymentSettings.mpesaShortcode %>" title="Copy shortcode">
-                    <%= paymentSettings.mpesaShortcode %> <i class="uil uil-copy"></i>
+                  Enter <%= effectiveC2bType === 'TILL' ? 'Till number' : 'Business no.' %>:
+                  <button type="button" class="copyable-code" data-copy-text="<%= effectiveC2bShortcode %>" title="Copy shortcode">
+                    <%= effectiveC2bShortcode %> <i class="uil uil-copy"></i>
                   </button>
                 </li>
-                <% if (paymentSettings.mpesaShortcodeType !== 'TILL') { %>
+                <% if (effectiveC2bType !== 'TILL') { %>
                   <li>
                     Enter Account No:
                     <button type="button" class="copyable-code" data-copy-text="<%= invoice.invoice_number %>" title="Copy invoice number">
@@ -190,78 +398,176 @@
               </ol>
             </div>
 
-            <form id="paybillVerifyForm" onsubmit="handlePaybillVerification(event)" class="form-stack">
+            <form id="paybillVerifyForm" class="form-stack">
               <div class="form-group">
-                <label class="form-label" for="mpesaCodeInput">M-Pesa Confirmation Code *</label>
+                <label class="form-label" for="mpesaCodeInput">M-Pesa confirmation code *</label>
                 <input
                   type="text"
                   id="mpesaCodeInput"
-                  class="form-input font-mono"
+                  class="form-input font-mono text-uppercase"
                   placeholder="e.g. QGH47DX89K"
                   required
                   maxlength="15"
-                  style="text-transform: uppercase;"
                 >
-                <small class="text-xs text-muted">10-character code from your Safaricom SMS confirmation.</small>
+                <small class="text-xs text-muted">Already paid manually or used a different account reference? Enter your 10-character M-Pesa code to reconcile immediately.</small>
               </div>
 
               <button type="submit" id="paybillSubmitBtn" class="btn btn-primary btn-block">
                 <i class="uil uil-check"></i>
-                <span>Verify Code &amp; Activate Workspace</span>
+                <span>Verify code &amp; activate workspace</span>
               </button>
             </form>
           </div>
         <% } %>
 
-        <!-- TAB 3: Card Checkout -->
+        <!-- TAB 3: Card Checkout (Paystack Tokenized Cards & Auto-Renewal) -->
         <% if (paymentSettings.cardEnabled) { %>
-          <div id="tab-content-card-pay" class="tab-content-panel" style="display: <%= initialTab === 'card-pay' ? 'block' : 'none' %>;">
-            <div class="surface-inset mb-4 form-stack">
-              <div class="flex-between">
-                <span class="text-sm text-secondary">Visa / Mastercard</span>
-                <i class="uil uil-credit-card text-primary"></i>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label" for="cardNumberInput">Card Number</label>
-                <input type="text" id="cardNumberInput" class="form-input font-mono" placeholder="4242 4242 4242 4242">
-              </div>
-
-              <div class="form-row">
-                <div class="form-group">
-                  <label class="form-label" for="cardExpiryInput">MM / YY</label>
-                  <input type="text" id="cardExpiryInput" class="form-input" placeholder="12/28">
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="cardCvcInput">CVC</label>
-                  <input type="password" id="cardCvcInput" class="form-input" placeholder="123" maxlength="4">
-                </div>
+          <%
+            const isPaystackProvider = paymentSettings.cardProvider === 'PAYSTACK';
+            const isPaystackReady = Boolean(typeof paystackConfigured !== 'undefined' && paystackConfigured);
+            const activeSavedCards = (typeof savedCards !== 'undefined' && Array.isArray(savedCards)) ? savedCards : [];
+          %>
+          <div id="tab-content-card-pay" class="tab-content-panel<%= initialTab === 'card-pay' ? '' : ' hidden' %>">
+            <div id="paystackCardErrorBox" class="notice-banner notice-banner-danger mb-4 hidden" role="alert">
+              <i class="uil uil-exclamation-circle notice-banner-icon"></i>
+              <div class="notice-banner-content">
+                <strong class="notice-banner-title">Card Charge Failed</strong>
+                <p class="notice-banner-text m-0" id="paystackCardErrorText"></p>
               </div>
             </div>
 
-            <button type="button" class="btn btn-primary btn-block" onclick="simulateInstantConfirm('CARD')">
-              <i class="uil uil-lock"></i>
-              <span>Pay <%= formatKES(invoice.total_amount) %> by Card</span>
-            </button>
+            <% if (isPaystackProvider) { %>
+              <% if (!isPaystackReady) { %>
+                <div class="notice-banner notice-banner-warning mb-4">
+                  <i class="uil uil-exclamation-triangle notice-banner-icon"></i>
+                  <div class="notice-banner-content">
+                    <strong class="notice-banner-title">Paystack Not Configured Yet</strong>
+                    <p class="notice-banner-text m-0">
+                      Card checkout via Paystack is awaiting API keys from the platform administrator. Please use M-Pesa STK Push or PayPal in the meantime.
+                    </p>
+                  </div>
+                </div>
+              <% } else { %>
+                <% if (activeSavedCards.length > 0) { %>
+                  <div class="surface-inset mb-5 form-stack">
+                    <div class="flex-between flex-wrap gap-2">
+                      <div>
+                        <h3 class="text-sm font-bold m-0">Pay with a saved card</h3>
+                        <p class="text-xs text-muted m-0">Select any saved card below for instant renewal.</p>
+                      </div>
+                      <a href="/subscription#saved-cards" class="btn btn-sm btn-secondary">
+                        <i class="uil uil-setting"></i>
+                        <span>Manage cards</span>
+                      </a>
+                    </div>
+
+                    <div class="saved-cards-list" id="checkoutSavedCardsList">
+                      <% activeSavedCards.forEach(function(card, idx) { %>
+                        <% const isChecked = card.isDefault || (idx === 0 && !activeSavedCards.some(function(c){ return c.isDefault; })); %>
+                        <label class="saved-card-option<%= isChecked ? ' is-selected' : '' %>" data-saved-card-option="true">
+                          <input
+                            type="radio"
+                            name="selectedSavedCardId"
+                            value="<%= card.id %>"
+                            class="saved-card-radio"
+                            <%= isChecked ? 'checked' : '' %>
+                          >
+                          <div class="saved-card-meta">
+                            <div class="flex-align-center gap-2 flex-wrap">
+                              <span class="card-brand-pill"><%= (card.cardBrand || 'CARD').toUpperCase() %></span>
+                              <strong class="font-mono text-sm">&bull;&bull;&bull;&bull; <%= card.last4 %></strong>
+                              <span class="text-xs text-muted">Exp <%= card.expMonth %>/<%= card.expYear %></span>
+                              <% if (card.isDefault) { %>
+                                <span class="badge badge-success">Default</span>
+                              <% } %>
+                            </div>
+                            <% if (card.bank) { %>
+                              <div class="text-xs text-muted mt-1"><%= card.bank %></div>
+                            <% } %>
+                            <% if (card.lastError) { %>
+                              <div class="saved-card-error-note mt-1">
+                                <i class="uil uil-exclamation-circle"></i>
+                                <span><%= card.lastError %></span>
+                              </div>
+                            <% } %>
+                          </div>
+                        </label>
+                      <% }); %>
+                    </div>
+
+                    <button type="button" id="btnChargeSavedCard" class="btn btn-primary btn-block">
+                      <i class="uil uil-bolt"></i>
+                      <span>Pay <%= paystackChargeLbl %> with Selected Card</span>
+                    </button>
+                  </div>
+                <% } %>
+
+                <div class="surface-inset form-stack">
+                  <div class="flex-between flex-wrap gap-2">
+                    <div>
+                      <h3 class="text-sm font-bold m-0"><%= activeSavedCards.length > 0 ? 'Or pay with a new card via Paystack' : 'Pay by Card via Paystack' %></h3>
+                      <p class="text-xs text-muted m-0">Visa, Mastercard &amp; Verve &bull; PCI-DSS secured checkout</p>
+                    </div>
+                    <span class="badge badge-info">Paystack</span>
+                  </div>
+
+                  <label class="form-check">
+                    <input type="checkbox" id="paystackSaveCardCheckbox" class="form-check-input" checked>
+                    <span class="form-check-label text-sm">
+                      <strong>Save this card for repeated automated billing</strong>
+                      <span class="block text-xs text-muted">Automatically renew future billing cycles so your workspace never gets interrupted.</span>
+                    </span>
+                  </label>
+
+                  <label class="form-check" id="paystackSetDefaultWrap">
+                    <input type="checkbox" id="paystackSetDefaultCheckbox" class="form-check-input" checked>
+                    <span class="form-check-label text-xs text-secondary">Set as my default billing card</span>
+                  </label>
+
+                  <button type="button" id="btnPaystackNewCard" class="btn <%= activeSavedCards.length > 0 ? 'btn-secondary' : 'btn-primary' %> btn-block">
+                    <i class="uil uil-lock"></i>
+                    <span><%= activeSavedCards.length > 0 ? 'Pay with New Card (' + paystackChargeLbl + ')' : 'Pay ' + paystackChargeLbl + ' via Paystack Card' %></span>
+                  </button>
+
+                  <p class="text-xs text-muted m-0 text-center">
+                    <i class="uil uil-shield-check"></i>
+                    Secured by Paystack. Your full card number and CVV are never stored on our servers.
+                  </p>
+                </div>
+              <% } %>
+            <% } else { %>
+              <div class="notice-banner notice-banner-info mb-4">
+                <i class="uil uil-credit-card notice-banner-icon"></i>
+                <div class="notice-banner-content">
+                  <strong class="notice-banner-title">Card Gateway (<%= paymentSettings.cardProvider %>)</strong>
+                  <p class="notice-banner-text m-0">
+                    Switch Card Gateway Provider to Paystack in Platform Payment Gateways to enable hosted card checkout and saved-card auto-renewals.
+                  </p>
+                </div>
+              </div>
+            <% } %>
           </div>
         <% } %>
 
         <!-- TAB 4: PayPal -->
         <% if (paymentSettings.paypalEnabled) { %>
-          <div id="tab-content-paypal-pay" class="tab-content-panel" style="display: <%= initialTab === 'paypal-pay' ? 'block' : 'none' %>;">
+          <div id="tab-content-paypal-pay" class="tab-content-panel<%= initialTab === 'paypal-pay' ? '' : ' hidden' %>">
             <div class="surface-inset form-stack">
               <div class="flex-between flex-wrap gap-3">
                 <div>
-                  <h3 class="text-base font-bold m-0">PayPal Checkout</h3>
+                  <h3 class="text-base font-bold m-0">PayPal checkout</h3>
                   <span class="text-xs text-muted">
-                    Rate: 1 <%= paymentSettings.paypalCurrency || 'USD' %> = <%= paymentSettings.paypalExchangeRate || 130 %> KES
+                    <% if (typeof hasFixedUsdPrice !== 'undefined' && hasFixedUsdPrice) { %>
+                      Fixed USD Plan Price
+                    <% } else { %>
+                      Rate: 1 <%= paymentSettings.paypalCurrency || 'USD' %> = <%= paymentSettings.paypalExchangeRate || 130 %> KES
+                    <% } %>
                     <% if (paymentSettings.paypalBusinessEmail) { %>
                       &bull; <%= paymentSettings.paypalBusinessEmail %>
                     <% } %>
                   </span>
                 </div>
-                <% const estUsd = ((invoice.total_amount || 0) / (paymentSettings.paypalExchangeRate || 130)).toFixed(2); %>
-                <span class="badge badge-info" style="font-size: 0.9rem;">
+                <span class="badge badge-info paypal-est-badge">
                   $<%= estUsd %> <%= paymentSettings.paypalCurrency || 'USD' %>
                 </span>
               </div>
@@ -273,38 +579,37 @@
                     <span class="text-sm font-bold">PayPal &amp; Card</span>
                     <span class="text-sm font-bold">$<%= estUsd %> <%= paymentSettings.paypalCurrency || 'USD' %></span>
                   </div>
-                  <div id="paypal-button-container" style="max-width: 440px; margin: 0 auto; min-height: 90px;"></div>
+                  <div id="paypal-button-container" class="paypal-btn-wrap"></div>
                 </div>
               <% } %>
 
-              <div class="pt-4" style="border-top: 1px dashed var(--border-color);">
-                <form id="paypalVerifyForm" onsubmit="handlePaypalManualSubmit(event)" class="form-stack">
+              <div class="pt-4 border-top-dashed">
+                <form id="paypalVerifyForm" class="form-stack">
                   <div class="form-group">
-                    <label class="form-label" for="paypalRefInput">PayPal Transaction / Order ID *</label>
+                    <label class="form-label" for="paypalRefInput">PayPal transaction / order ID *</label>
                     <input
                       type="text"
                       id="paypalRefInput"
-                      class="form-input font-mono"
+                      class="form-input font-mono text-uppercase"
                       placeholder="e.g. 9XX98241L8240182K"
                       required
-                      style="text-transform: uppercase;"
                     >
                     <small class="text-xs text-muted">Already paid via PayPal? Enter the confirmation reference to activate immediately.</small>
                   </div>
                   <button type="submit" id="paypalVerifyBtn" class="btn btn-primary btn-block">
                     <i class="uil uil-check"></i>
-                    <span>Verify PayPal Reference</span>
+                    <span>Verify PayPal reference</span>
                   </button>
                 </form>
               </div>
 
               <% if (paymentSettings.paypalEnvironment === 'sandbox') { %>
-                <div class="pt-4 text-center" style="border-top: 1px dashed var(--border-color);">
-                  <span class="badge badge-warning mb-2">Sandbox Mode</span>
+                <div class="pt-4 text-center border-top-dashed">
+                  <span class="badge badge-warning mb-2">Sandbox mode</span>
                   <div>
-                    <button type="button" class="btn btn-sm btn-secondary" onclick="simulateInstantConfirm('PAYPAL')">
+                    <button type="button" class="btn btn-sm btn-secondary" data-simulate-method="PAYPAL">
                       <i class="uil uil-check-circle text-success"></i>
-                      <span>Simulate PayPal Success</span>
+                      <span>Simulate PayPal success</span>
                     </button>
                   </div>
                 </div>
@@ -319,13 +624,13 @@
 
 <!-- STK Push Waiting Modal -->
 <div id="stkWaitingModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="stkWaitTitle">
-  <div class="modal" style="max-width: 440px;">
-    <div class="modal-body text-center" style="padding: 32px 24px;">
+  <div class="modal modal-w-440">
+    <div class="modal-body text-center stk-modal-body">
       <div class="stk-wait-icon">
         <i class="uil uil-mobile-android-alt"></i>
       </div>
 
-      <h3 class="modal-title mb-2" id="stkWaitTitle">Check Your Phone</h3>
+      <h3 class="modal-title mb-2" id="stkWaitTitle">Check your phone</h3>
       <p class="text-sm text-secondary mb-4">
         An M-Pesa prompt for <strong><%= formatKES(invoice.total_amount) %></strong> was sent to <strong id="modalPhoneDisplay">your phone</strong>. Enter your PIN to confirm.
       </p>
@@ -336,258 +641,24 @@
       </div>
 
       <div class="flex-align-center justify-center gap-2">
-        <button type="button" class="btn btn-sm btn-secondary" onclick="closeStkModal()">Cancel</button>
-        <button type="button" class="btn btn-sm btn-primary" onclick="simulateInstantConfirm('MPESA_STK')">
-          <i class="uil uil-check"></i>
-          <span>I Have Approved Payment</span>
-        </button>
+        <button type="button" class="btn btn-sm btn-secondary" data-close-stk-modal="true">Cancel</button>
+        <% if (paymentSettings.mpesaEnvironment === 'sandbox') { %>
+          <button type="button" class="btn btn-sm btn-primary" data-simulate-method="MPESA_STK">
+            <i class="uil uil-check"></i>
+            <span>Simulate approval</span>
+          </button>
+        <% } else { %>
+          <button type="button" class="btn btn-sm btn-primary" data-check-stk-status="true">
+            <i class="uil uil-sync"></i>
+            <span>Check payment status</span>
+          </button>
+        <% } %>
       </div>
     </div>
   </div>
 </div>
 
-<script>
-  var INVOICE_ID = "<%= invoice.id %>";
-  var pollInterval = null;
-  var pollCountdown = 45;
-  var paypalRendered = false;
-
-  function notify(msg, type) {
-    if (window.PlatformUI) {
-      window.PlatformUI.toast(msg, type || 'info');
-    }
-  }
-
-  function initPaypalButtonsIfVisible() {
-    if (paypalRendered) return;
-    var container = document.getElementById('paypal-button-container');
-    var panel = document.getElementById('tab-content-paypal-pay');
-    if (!container || !panel) return;
-    if (panel.style.display === 'none') return;
-    if (!window.paypal) {
-      setTimeout(initPaypalButtonsIfVisible, 150);
-      return;
-    }
-
-    paypalRendered = true;
-    container.replaceChildren();
-
-    try {
-      paypal.Buttons({
-        style: { layout: 'vertical', color: 'gold', shape: 'rect', label: 'paypal' },
-        createOrder: async function () {
-          var res = await fetch('/subscription/paypal/create-order', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ invoiceId: INVOICE_ID }),
-          });
-          var data = await res.json();
-          if (!res.ok || !data.success) {
-            notify(data.message || 'Failed to initialize PayPal checkout.', 'error');
-            throw new Error(data.message || 'Failed to initialize PayPal order');
-          }
-          return data.orderId;
-        },
-        onApprove: async function (data) {
-          var res = await fetch('/subscription/paypal/capture-order', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ invoiceId: INVOICE_ID, orderId: data.orderID }),
-          });
-          var result = await res.json();
-          if (res.ok && result.success) {
-            window.location.href = result.redirectUrl || '/dashboard';
-          } else {
-            notify(result.message || 'Failed to capture PayPal payment.', 'error');
-          }
-        },
-        onCancel: function () {},
-        onError: function () {
-          notify('PayPal checkout encountered an error.', 'error');
-        },
-      }).render('#paypal-button-container');
-    } catch (renderErr) {
-      paypalRendered = false;
-    }
-  }
-
-  function switchPaymentTab(tabId) {
-    document.querySelectorAll('.tab-btn').forEach(function (btn) { btn.classList.remove('active'); });
-    document.querySelectorAll('.tab-content-panel').forEach(function (panel) { panel.style.display = 'none'; });
-
-    var activeBtn = document.getElementById('tab-btn-' + tabId);
-    if (activeBtn) activeBtn.classList.add('active');
-
-    var activeContent = document.getElementById('tab-content-' + tabId);
-    if (activeContent) {
-      activeContent.style.display = 'block';
-      if (tabId === 'paypal-pay') {
-        setTimeout(initPaypalButtonsIfVisible, 60);
-      }
-    }
-  }
-
-  async function handleMpesaStkPush(e) {
-    e.preventDefault();
-    var phone = document.getElementById('mpesaPhoneInput').value.trim();
-    if (!phone) {
-      notify('Enter a valid Safaricom phone number.', 'warning');
-      return;
-    }
-
-    var btn = document.getElementById('stkSubmitBtn');
-    if (window.PlatformUI) window.PlatformUI.setButtonLoading(btn, true, 'Sending Prompt...');
-    else btn.disabled = true;
-
-    try {
-      var res = await fetch('/subscription/mpesa-stk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ invoiceId: INVOICE_ID, phoneNumber: phone }),
-      });
-
-      var data = await res.json();
-      if (!res.ok || !data.success) {
-        notify(data.message || 'Failed to send M-Pesa prompt.', 'error');
-        if (window.PlatformUI) window.PlatformUI.setButtonLoading(btn, false);
-        else btn.disabled = false;
-        return;
-      }
-
-      document.getElementById('modalPhoneDisplay').textContent = data.phoneNumber || phone;
-      document.getElementById('stkWaitingModal').classList.add('active');
-      document.body.style.overflow = 'hidden';
-      startPollingInvoice();
-    } catch (err) {
-      notify('Network error communicating with payment server.', 'error');
-      if (window.PlatformUI) window.PlatformUI.setButtonLoading(btn, false);
-      else btn.disabled = false;
-    }
-  }
-
-  function startPollingInvoice() {
-    pollCountdown = 45;
-    if (pollInterval) clearInterval(pollInterval);
-
-    pollInterval = setInterval(async function () {
-      pollCountdown--;
-      var label = document.getElementById('stkTimerLabel');
-      if (label) label.textContent = 'Waiting for confirmation (' + pollCountdown + 's)...';
-
-      try {
-        var checkRes = await fetch('/subscription/status/' + encodeURIComponent(INVOICE_ID));
-        var checkData = await checkRes.json();
-        if (checkData.isPaid) {
-          clearInterval(pollInterval);
-          window.location.href = '/dashboard';
-          return;
-        }
-      } catch (e) {}
-
-      if (pollCountdown <= 0) {
-        clearInterval(pollInterval);
-        if (label) label.textContent = 'Timed out. If you entered your PIN, click "I Have Approved Payment".';
-      }
-    }, 2000);
-  }
-
-  function closeStkModal() {
-    if (pollInterval) clearInterval(pollInterval);
-    document.getElementById('stkWaitingModal').classList.remove('active');
-    document.body.style.overflow = '';
-    var btn = document.getElementById('stkSubmitBtn');
-    if (btn) {
-      if (window.PlatformUI) window.PlatformUI.setButtonLoading(btn, false);
-      else btn.disabled = false;
-    }
-  }
-
-  async function handlePaybillVerification(e) {
-    e.preventDefault();
-    var code = document.getElementById('mpesaCodeInput').value.trim();
-    if (!code || code.length < 5) {
-      notify('Enter a valid M-Pesa confirmation code.', 'warning');
-      return;
-    }
-
-    var btn = document.getElementById('paybillSubmitBtn');
-    if (window.PlatformUI) window.PlatformUI.setButtonLoading(btn, true, 'Verifying...');
-    else btn.disabled = true;
-
-    await confirmPaymentWithServer('MPESA_PAYBILL', code, btn);
-  }
-
-  async function handlePaypalManualSubmit(e) {
-    e.preventDefault();
-    var ref = document.getElementById('paypalRefInput').value.trim();
-    if (!ref || ref.length < 5) {
-      notify('Enter a valid PayPal Transaction ID (min 5 characters).', 'warning');
-      return;
-    }
-    var btn = document.getElementById('paypalVerifyBtn');
-    if (btn && window.PlatformUI) window.PlatformUI.setButtonLoading(btn, true, 'Verifying...');
-    await confirmPaymentWithServer('PAYPAL', ref, btn);
-  }
-
-  async function confirmPaymentWithServer(method, ref, activeBtn) {
-    try {
-      var res = await fetch('/subscription/verify-payment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          invoiceId: INVOICE_ID,
-          paymentMethod: method,
-          transactionRef: ref || ('REC_' + Math.random().toString(36).substring(2, 10).toUpperCase()),
-          phoneNumber: document.getElementById('mpesaPhoneInput') ? document.getElementById('mpesaPhoneInput').value : '',
-        }),
-      });
-
-      var data = await res.json();
-      if (res.ok && data.success) {
-        window.location.href = data.redirectUrl || '/dashboard';
-      } else {
-        notify(data.message || 'Payment confirmation failed.', 'error');
-        if (activeBtn && window.PlatformUI) window.PlatformUI.setButtonLoading(activeBtn, false);
-        else if (activeBtn) activeBtn.disabled = false;
-      }
-    } catch (err) {
-      notify('Server error verifying payment.', 'error');
-      if (activeBtn && window.PlatformUI) window.PlatformUI.setButtonLoading(activeBtn, false);
-      else if (activeBtn) activeBtn.disabled = false;
-    }
-  }
-
-  function simulateInstantConfirm(method) {
-    var randomRef = 'SIM_' + Math.random().toString(36).substring(2, 10).toUpperCase();
-    confirmPaymentWithServer(method, randomRef);
-  }
-
-  document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('[data-copy-text]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var text = btn.getAttribute('data-copy-text') || '';
-        if (text && navigator.clipboard) {
-          navigator.clipboard.writeText(text).then(function () {
-            notify('Copied ' + text, 'success');
-          }).catch(function () {});
-        }
-      });
-    });
-
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeStkModal();
-    });
-  });
-</script>
-
 <% if (paymentSettings.paypalEnabled && paymentSettings.paypalClientId && !paymentSettings.paypalClientId.includes('your_')) { %>
   <script src="https://www.paypal.com/sdk/js?client-id=<%= encodeURIComponent(paymentSettings.paypalClientId) %>&currency=<%= encodeURIComponent(paymentSettings.paypalCurrency || 'USD') %>&intent=capture"></script>
-  <script>
-    document.addEventListener('DOMContentLoaded', function() {
-      var paypalPanel = document.getElementById('tab-content-paypal-pay');
-      if (paypalPanel && paypalPanel.style.display !== 'none') {
-        setTimeout(initPaypalButtonsIfVisible, 100);
-      }
-    });
-  </script>
 <% } %>
+<script src="/js/subscription-pay.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

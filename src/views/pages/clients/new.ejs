@@ -7,37 +7,36 @@
     <div class="page-title-group">
       <a href="/clients" class="btn btn-sm btn-secondary mb-2">
         <i class="uil uil-arrow-left"></i>
-        <span>Back to Clients</span>
+        <span>Back to clients</span>
       </a>
-      <h1 class="page-title">Add Client</h1>
-      <p class="page-subtitle">Create a corporate or individual client account.</p>
+      <h1 class="page-title">Add client</h1>
     </div>
   </div>
 
   <div class="card max-w-wide">
     <div class="card-header">
-      <h2 class="card-title">Client Details</h2>
+      <h2 class="card-title">Client details</h2>
     </div>
     <div class="card-body">
       <form action="/clients/new" method="POST" class="form-stack">
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="name">Company / Client Name *</label>
-            <input type="text" class="form-input" id="name" name="name" required placeholder="e.g. Kenya Airways">
+            <label class="form-label" for="name">Company / client name *</label>
+            <input type="text" class="form-input" id="name" name="name" required placeholder="e.g. Harbor Logistics Ltd">
           </div>
           <div class="form-group">
-            <label class="form-label" for="contactPerson">Primary Contact Person</label>
+            <label class="form-label" for="contactPerson">Primary contact person</label>
             <input type="text" class="form-input" id="contactPerson" name="contactPerson" placeholder="e.g. Mary Njeri">
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="email">Email Address</label>
+            <label class="form-label" for="email">Email address</label>
             <input type="email" class="form-input" id="email" name="email" placeholder="billing@client.com">
           </div>
           <div class="form-group">
-            <label class="form-label" for="phone">Phone Number</label>
+            <label class="form-label" for="phone">Phone number</label>
             <input type="tel" class="form-input" id="phone" name="phone" placeholder="+254 700 123 456">
           </div>
         </div>
@@ -52,13 +51,13 @@
             <input type="text" class="form-input" id="city" name="city" value="Nairobi">
           </div>
           <div class="form-group">
-            <label class="form-label" for="kraPin">KRA PIN</label>
-            <input type="text" class="form-input" id="kraPin" name="kraPin" placeholder="P051234567X">
+            <label class="form-label" for="kraPin">Tax ID</label>
+            <input type="text" class="form-input" id="kraPin" name="kraPin" placeholder="A123456789">
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="notes">Internal Notes</label>
+          <label class="form-label" for="notes">Internal notes</label>
           <textarea class="form-input" id="notes" name="notes" rows="3" placeholder="Contract details, billing terms, special handling..."></textarea>
         </div>
 
@@ -66,7 +65,7 @@
           <a href="/clients" class="btn btn-secondary">Cancel</a>
           <button type="submit" class="btn btn-primary" id="btn-save-client">
             <i class="uil uil-check"></i>
-            <span>Save Client</span>
+            <span>Save client</span>
           </button>
         </div>
       </form>

@@ -1,10 +1,10 @@
 // ══════════════════════════════════════════════════════════════════════
-// Client Controller - Raw PostgreSQL Queries
+// Client Controller (Thin HTTP Layer)
 // ══════════════════════════════════════════════════════════════════════
 
 import { Request, Response, NextFunction } from 'express';
-import { query } from '../config/database';
-import { ClientModel, AuditAction } from '../models';
+import { AuditAction } from '../models/types';
+import { ClientService } from '../services/client.service';
 import ActionLogService from '../services/actionLog.service';
 import { extractPaginationParams, calculatePagination } from '../utils/pagination';
 import logger from '../utils/logger';
@@ -22,62 +22,21 @@ export class ClientController {
       }
 
       const params = extractPaginationParams(req, 10);
-      const conditions: string[] = [];
-      const values: any[] = [];
-      let paramIdx = 1;
-
-      if (tenantId && !isSuper) {
-        conditions.push(`c.tenant_id = $${paramIdx++}`);
-        values.push(tenantId);
-      }
-
-      if (params.search) {
-        conditions.push(`(
-          c.name ILIKE $${paramIdx} OR
-          c.contact_person ILIKE $${paramIdx} OR
-          c.email ILIKE $${paramIdx} OR
-          c.phone ILIKE $${paramIdx} OR
-          c.kra_pin ILIKE $${paramIdx} OR
-          c.city ILIKE $${paramIdx}
-        )`);
-        values.push(`%${params.search}%`);
-        paramIdx++;
-      }
-
-      if (params.startDate) {
-        conditions.push(`c.created_at >= $${paramIdx++}::timestamptz`);
-        values.push(`${params.startDate}T00:00:00Z`);
-      }
-
-      if (params.endDate) {
-        conditions.push(`c.created_at <= $${paramIdx++}::timestamptz`);
-        values.push(`${params.endDate}T23:59:59Z`);
-      }
-
-      const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-
-      const countSql = `SELECT COUNT(*)::int as total FROM clients c ${whereClause}`;
-      const countRes = await query(countSql, values);
-      const total = countRes.rows[0]?.total || 0;
-
-      const dataSql = `
-        SELECT 
-          c.*,
-          (SELECT COUNT(*)::int FROM projects p WHERE p.client_id = c.id) as project_count,
-          (SELECT COUNT(*)::int FROM invoices i WHERE i.client_id = c.id) as invoice_count
-        FROM clients c
-        ${whereClause}
-        ORDER BY c.created_at DESC
-        LIMIT $${paramIdx++} OFFSET $${paramIdx++}
-      `;
-      const dataValues = [...values, params.limit, params.offset];
-      const result = await query(dataSql, dataValues);
+      const { rows, total } = await ClientService.listClients({
+        isSuper,
+        tenantId,
+        search: params.search,
+        startDate: params.startDate || undefined,
+        endDate: params.endDate || undefined,
+        limit: params.limit,
+        offset: params.offset,
+      });
 
       const pagination = calculatePagination(total, params, req);
 
       res.render('pages/clients/index', {
         title: 'Clients',
-        clients: result.rows,
+        clients: rows,
         pagination,
         filters: params,
       });
@@ -89,7 +48,7 @@ export class ClientController {
 
   showNew = async (_req: Request, res: Response): Promise<void> => {
     res.render('pages/clients/new', {
-      title: 'New Client',
+      title: 'New client',
     });
   };
 
@@ -101,35 +60,21 @@ export class ClientController {
         return;
       }
 
-      const { name, contactPerson, email, phone, address, city, country, kraPin, notes } = req.body;
-
-      if (!name || !name.trim()) {
-        req.flash('error', 'Client/Company name is required.');
+      const result = await ClientService.createClient(tenantId, req.body);
+      if (!result.success || !result.client) {
+        req.flash('error', result.error || 'Failed to create client.');
         res.redirect('/clients/new');
         return;
       }
 
-      const newClient = await ClientModel.create({
-        tenantId,
-        name: name.trim(),
-        contactPerson: contactPerson?.trim() || null,
-        email: email?.toLowerCase().trim() || null,
-        phone: phone?.trim() || null,
-        address: address?.trim() || null,
-        city: city?.trim() || null,
-        country: country?.trim() || 'Kenya',
-        kraPin: kraPin?.toUpperCase().trim() || null,
-        notes: notes?.trim() || null,
-      });
-
       await ActionLogService.record(req, {
         action: AuditAction.CREATE,
         entityType: 'client',
-        entityId: newClient.id,
-        description: `Created new client profile "${newClient.name}"`,
+        entityId: result.client.id,
+        description: `Created new client profile "${result.client.name}"`,
       });
 
-      req.flash('success', `Client "${name.trim()}" added successfully.`);
+      req.flash('success', `Client "${result.client.name}" added successfully.`);
       res.redirect('/clients');
     } catch (error) {
       clientLogger.error('Failed to create client', { error: String(error) });
@@ -148,7 +93,7 @@ export class ClientController {
         return;
       }
 
-      const client = await ClientModel.findById(id, isSuper ? null : (tenantId || null));
+      const client = await ClientService.getClient(id, tenantId || null, isSuper);
       if (!client) {
         req.flash('error', 'Client not found.');
         res.redirect('/clients');
@@ -176,44 +121,10 @@ export class ClientController {
         return;
       }
 
-      const existingClient = await ClientModel.findById(id, isSuper ? null : (tenantId || null));
-      if (!existingClient) {
-        req.flash('error', 'Client not found.');
-        res.redirect('/clients');
-        return;
-      }
-
-      const { name, contactPerson, email, phone, address, city, country, kraPin, notes, isActive } = req.body;
-
-      if (!name || !name.trim()) {
-        req.flash('error', 'Client/Company name is required.');
-        res.redirect(`/clients/${id}/edit`);
-        return;
-      }
-
-      // Optional email validation
-      if (email && email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-        req.flash('error', 'Please provide a valid email address.');
-        res.redirect(`/clients/${id}/edit`);
-        return;
-      }
-
-      const updated = await ClientModel.update(id, isSuper ? null : (tenantId || null), {
-        name: name.trim(),
-        contactPerson: contactPerson ? contactPerson.trim() : null,
-        email: email ? email.toLowerCase().trim() : null,
-        phone: phone ? phone.trim() : null,
-        address: address ? address.trim() : null,
-        city: city ? city.trim() : null,
-        country: country ? country.trim() : 'Kenya',
-        kraPin: kraPin ? kraPin.toUpperCase().trim() : null,
-        notes: notes ? notes.trim() : null,
-        isActive: isActive !== undefined ? (isActive === 'true' || isActive === true || isActive === '1') : existingClient.isActive,
-      });
-
-      if (!updated) {
-        req.flash('error', 'Failed to update client.');
-        res.redirect('/clients');
+      const result = await ClientService.updateClient(id, tenantId || null, isSuper, req.body);
+      if (!result.success) {
+        req.flash('error', result.error || 'Failed to update client.');
+        res.redirect(result.redirectBack ? `/clients/${id}/edit` : '/clients');
         return;
       }
 
@@ -221,10 +132,10 @@ export class ClientController {
         action: AuditAction.UPDATE,
         entityType: 'client',
         entityId: id,
-        description: `Updated client details for "${name.trim()}"`,
+        description: `Updated client details for "${result.name}"`,
       });
 
-      req.flash('success', `Client "${name.trim()}" updated successfully.`);
+      req.flash('success', `Client "${result.name}" updated successfully.`);
       res.redirect('/clients');
     } catch (error) {
       clientLogger.error('Failed to update client', { error: String(error) });
@@ -243,23 +154,21 @@ export class ClientController {
         return;
       }
 
-      const existingClient = await ClientModel.findById(id, isSuper ? null : (tenantId || null));
-      if (!existingClient) {
+      const result = await ClientService.toggleClientStatus(id, tenantId || null, isSuper);
+      if (!result.success) {
         req.flash('error', 'Client not found.');
         res.redirect('/clients');
         return;
       }
 
-      const newStatus = await ClientModel.toggleActive(id, isSuper ? null : (tenantId || null));
-
       await ActionLogService.record(req, {
         action: AuditAction.UPDATE,
         entityType: 'client',
         entityId: id,
-        description: `Toggled status of client "${existingClient.name}" to ${newStatus ? 'Active' : 'Inactive'}`,
+        description: `Toggled status of client "${result.clientName}" to ${result.newStatus ? 'Active' : 'Inactive'}`,
       });
 
-      req.flash('success', `Client "${existingClient.name}" is now ${newStatus ? 'active' : 'inactive'}.`);
+      req.flash('success', `Client "${result.clientName}" is now ${result.newStatus ? 'active' : 'inactive'}.`);
       res.redirect('/clients');
     } catch (error) {
       clientLogger.error('Failed to toggle client status', { error: String(error) });

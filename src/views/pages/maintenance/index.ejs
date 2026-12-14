@@ -5,8 +5,7 @@
 <div class="maintenance-page">
   <div class="page-header">
     <div class="page-title-group">
-      <h1 class="page-title">Recurring Contracts</h1>
-      <p class="page-subtitle">Automate retainers, SLA schedules, and recurring client invoices.</p>
+      <h1 class="page-title">Recurring contracts</h1>
     </div>
     <div class="page-actions">
       <a href="#maintenanceContractsCard" class="btn btn-secondary maint-contracts-jump">
@@ -20,12 +19,12 @@
           class="btn btn-secondary"
           title="Run the automated billing job now"
           data-maint-confirm-form="runBillingNowForm"
-          data-maint-confirm-title="Run Billing Engine"
+          data-maint-confirm-title="Run billing engine"
           data-maint-confirm-message="Run the billing engine now? Active due contracts will generate invoices and notify clients."
           data-maint-confirm-label="Run Billing Now"
           data-maint-confirm-variant="btn-primary">
           <i class="uil uil-bolt-alt"></i>
-          <span>Run Billing Now</span>
+          <span>Run billing now</span>
         </button>
       </form>
     </div>
@@ -34,31 +33,22 @@
   <!-- Summary KPI Cards -->
   <div class="kpi-grid mb-6">
     <div class="kpi-card">
-      <div class="kpi-icon kpi-icon-success">
-        <i class="uil uil-sync"></i>
-      </div>
       <div class="kpi-content">
-        <span class="kpi-label">Active Retainers</span>
+        <span class="kpi-label">Active retainers</span>
         <div class="kpi-value"><%= stats.activeCount %></div>
         <span class="text-xs text-muted mt-1 block">Scheduled for auto-invoicing</span>
       </div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-icon kpi-icon-primary">
-        <i class="uil uil-money-bill"></i>
-      </div>
       <div class="kpi-content">
-        <span class="kpi-label">Monthly Recurring (MRR)</span>
+        <span class="kpi-label">Monthly recurring (MRR)</span>
         <div class="kpi-value text-primary"><%= formatKES(stats.totalMRR) %></div>
         <span class="text-xs text-muted mt-1 block">Baseline recurring revenue</span>
       </div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-icon kpi-icon-info">
-        <i class="uil uil-file-check-alt"></i>
-      </div>
       <div class="kpi-content">
-        <span class="kpi-label">Total Contracts</span>
+        <span class="kpi-label">Total contracts</span>
         <div class="kpi-value"><%= stats.totalSchedules %></div>
         <span class="text-xs text-muted mt-1 block">All registered SLA schedules</span>
       </div>
@@ -68,29 +58,29 @@
   <!-- Add Schedule Card -->
   <div class="card mb-6">
     <div class="card-header">
-      <h2 class="card-title">Schedule Recurring Contract</h2>
+      <h2 class="card-title">Schedule recurring contract</h2>
     </div>
     <div class="card-body">
       <form action="/maintenance/new" method="POST" id="maintenanceForm" class="form-stack">
         <!-- Row 1: Basic Info -->
         <div class="form-row-2-1-1">
           <div class="form-group">
-            <label for="title" class="form-label">Contract / Retainer Title *</label>
+            <label for="title" class="form-label">Contract / retainer title *</label>
             <input type="text" id="title" name="title" class="form-input" placeholder="e.g. Website Maintenance & Hosting SLA" required>
           </div>
           <div class="form-group">
             <label for="clientId" class="form-label">Client *</label>
             <select id="clientId" name="clientId" class="form-select" required>
-              <option value="">Select Client</option>
+              <option value="">Select client</option>
               <% clients.forEach(function(c) { %>
                 <option value="<%= c.id %>"><%= c.name %></option>
               <% }); %>
             </select>
           </div>
           <div class="form-group">
-            <label for="projectId" class="form-label">Linked Project (Optional)</label>
+            <label for="projectId" class="form-label">Linked project (optional)</label>
             <select id="projectId" name="projectId" class="form-select">
-              <option value="">None / General Retainer</option>
+              <option value="">None / general retainer</option>
               <% projects.forEach(function(p) { %>
                 <option value="<%= p.id %>"><%= p.name %> (<%= p.code %>)</option>
               <% }); %>
@@ -107,68 +97,98 @@
 
           <div class="form-row-3 mb-4" id="cadenceRowGrid">
             <div class="form-group">
-              <label for="frequency" class="form-label">Billing Cadence *</label>
-              <select id="frequency" name="frequency" class="form-select" onchange="handleFrequencyChange(this.value)" required>
-                <option value="MONTHLY" selected>Monthly (Every 1 Month)</option>
-                <option value="QUARTERLY">Quarterly (Every 3 Months)</option>
-                <option value="BIANNUAL">Biannually (Every 6 Months)</option>
-                <option value="ANNUAL">Annually (Every 12 Months)</option>
-                <option value="CUSTOM">Custom Months Interval</option>
-                <option value="WEEKLY">Weekly (Every 7 Days)</option>
-                <option value="BIWEEKLY">Bi-Weekly (Every 14 Days)</option>
+              <label for="frequency" class="form-label">Billing cadence *</label>
+              <select id="frequency" name="frequency" class="form-select" required>
+                <option value="MONTHLY" selected>Monthly (every 1 month)</option>
+                <option value="QUARTERLY">Quarterly (every 3 months)</option>
+                <option value="BIANNUAL">Biannually (every 6 months)</option>
+                <option value="ANNUAL">Annually (every 12 months)</option>
+                <option value="CUSTOM">Custom months interval</option>
+                <option value="WEEKLY">Weekly (every 7 days)</option>
+                <option value="BIWEEKLY">Bi-weekly (every 14 days)</option>
               </select>
             </div>
 
-            <div class="form-group" id="customIntervalGroup" style="display: none;">
-              <label for="intervalMonths" class="form-label">Custom Interval (Months) *</label>
-              <input type="number" id="intervalMonths" name="intervalMonths" class="form-input" value="2" min="1" max="120" placeholder="e.g. 2, 4, 5" oninput="recalculateBillingTimeline()">
+            <div class="form-group hidden" id="customIntervalGroup">
+              <label for="intervalMonths" class="form-label">Custom interval (months) *</label>
+              <input type="number" id="intervalMonths" name="intervalMonths" class="form-input" value="1" min="1" max="120" placeholder="e.g. 2, 4, 5">
               <small class="text-xs text-muted">Invoice every X months</small>
             </div>
 
             <div class="form-group">
-              <label for="chargeAmount" class="form-label">Retainer Amount (KES) *</label>
-              <input type="number" id="chargeAmount" name="chargeAmount" class="form-input" placeholder="e.g. 25000" step="any" min="0" required oninput="recalculateBillingTimeline()">
+              <label for="chargeAmount" class="form-label">Retainer amount (KES) *</label>
+              <input type="number" id="chargeAmount" name="chargeAmount" class="form-input" placeholder="e.g. 25000" step="any" min="0" required>
             </div>
+          </div>
 
-            <div class="form-group">
-              <label for="taxRate" class="form-label">Tax / VAT (%)</label>
-              <input type="number" id="taxRate" name="taxRate" class="form-input" value="16" min="0" max="100" oninput="recalculateBillingTimeline()">
-            </div>
+          <%
+            const maintInitTaxType = (typeof defaultTaxType !== 'undefined' && defaultTaxType)
+              ? defaultTaxType
+              : 'VAT_16';
+            const maintInitPricingMode = (typeof defaultPricingMode !== 'undefined' && defaultPricingMode)
+              ? defaultPricingMode
+              : 'EXCLUSIVE';
+            const maintInitVatLabel = maintInitTaxType === 'VAT_16'
+              ? (maintInitPricingMode === 'INCLUSIVE' ? 'VAT (16% Included):' : 'VAT (16% Standard):')
+              : (maintInitTaxType === 'NON_VAT' ? 'Non-VAT (0%):' : 'VAT (0% Exempt):');
+          %>
+          <div class="mb-4">
+            <%- include('../../partials/tax-config-fields', {
+              selectedTaxType: maintInitTaxType,
+              selectedPricingMode: maintInitPricingMode,
+              title: 'Automated Invoice Tax & Pricing',
+            }) %>
           </div>
 
           <div class="form-row-3">
             <div class="form-group">
-              <label for="startDate" class="form-label">Billing Start Date *</label>
-              <input type="date" id="startDate" name="startDate" class="form-input" placeholder="Start date" required onchange="recalculateBillingTimeline()">
+              <label for="startDate" class="form-label">Billing start date *</label>
+              <input type="date" id="startDate" name="startDate" class="form-input" placeholder="Start date" required>
             </div>
 
             <div class="form-group">
-              <label for="nextDueDate" class="form-label">Next Invoice Due Date *</label>
+              <label for="nextDueDate" class="form-label">Next invoice due date *</label>
               <input type="date" id="nextDueDate" name="nextDueDate" class="form-input" placeholder="Next due date" required>
             </div>
 
             <div class="form-group">
-              <label for="endDate" class="form-label">Contract End Date (Optional)</label>
-              <input type="date" id="endDate" name="endDate" class="form-input" placeholder="Leave empty for ongoing" onchange="recalculateBillingTimeline()">
+              <label for="endDate" class="form-label">Contract end date (optional)</label>
+              <input type="date" id="endDate" name="endDate" class="form-input" placeholder="Leave empty for ongoing">
+            </div>
+          </div>
+
+          <!-- Per-Cycle Live Tax & Total Preview -->
+          <div class="invoice-live-summary mt-4" id="maintPerCycleSummary">
+            <div class="live-summary-row">
+              <span id="maintLiveSubtotalLabel"><%= (maintInitTaxType === 'VAT_16' && maintInitPricingMode === 'INCLUSIVE') ? 'Base retainer (excl. tax):' : 'Retainer subtotal (net):' %></span>
+              <strong id="maintLiveSubtotal">KES 0.00</strong>
+            </div>
+            <div class="live-summary-row">
+              <span id="maintLiveTaxLabel"><%= maintInitVatLabel %></span>
+              <strong id="maintLiveTax">KES 0.00</strong>
+            </div>
+            <div class="live-summary-row live-summary-grand">
+              <span>Total billed per invoice:</span>
+              <strong class="text-primary-color" id="maintLiveTotal">KES 0.00</strong>
             </div>
           </div>
         </div>
 
         <!-- Row 3: Notes -->
         <div class="form-group">
-          <label for="notes" class="form-label">SLA Scope / Deliverables</label>
+          <label for="notes" class="form-label">SLA scope / deliverables</label>
           <input type="text" id="notes" name="notes" class="form-input" placeholder="e.g. Uptime monitoring, monthly security updates, 5 hours support">
         </div>
 
         <!-- Dynamic Accrued Invoices Alert Banner -->
-        <div id="accruedNoticeBanner" class="notice-banner notice-banner-warning" style="display: none;">
+        <div id="accruedNoticeBanner" class="notice-banner notice-banner-warning hidden">
           <i class="uil uil-exclamation-triangle notice-banner-icon"></i>
           <div class="notice-banner-content">
             <div class="maint-accrued-head">
               <strong class="notice-banner-title">
                 Past Billing Intervals Accrued (<span id="noticeElapsedCountBadge">0</span> <span id="noticeInvoiceWordBadge">Invoices</span>)
               </strong>
-              <span class="badge badge-warning" id="noticeTotalAccruedPill">KES 0.00 Due</span>
+              <span class="badge badge-warning" id="noticeTotalAccruedPill">KES 0.00 due</span>
             </div>
             <p class="notice-banner-text">
               Start date <strong id="noticeStartDateText">...</strong> (<strong id="noticeCadenceText">Monthly</strong>) has
@@ -182,8 +202,8 @@
         </div>
 
         <!-- Real-time Live Projected Invoices Schedule & Due Dates Table -->
-        <div id="projectedScheduleCard" class="card" style="display: none;">
-          <div class="card-header maint-schedule-header" onclick="toggleProjectedTimeline()">
+        <div id="projectedScheduleCard" class="card hidden">
+          <div class="card-header maint-schedule-header" id="projectedScheduleHeader">
             <div class="maint-schedule-title-wrap">
               <strong class="text-sm">Projected Billing Schedule</strong>
               <span class="badge badge-subtle maint-cycle-badge" id="projectedCycleCountBadge">0 Cycles</span>
@@ -193,14 +213,14 @@
               <i class="uil uil-angle-down" id="timelineToggleIcon"></i>
             </div>
           </div>
-          <div id="projectedScheduleBody" class="card-body-table" style="max-height: 280px; overflow-y: auto;">
+          <div id="projectedScheduleBody" class="card-body-table maint-scroll-280">
             <div class="table-responsive">
               <table class="table">
                 <thead>
                   <tr>
                     <th>Cycle</th>
-                    <th>Due Date</th>
-                    <th>Coverage Period</th>
+                    <th>Due date</th>
+                    <th>Coverage period</th>
                     <th>Amount</th>
                     <th>Status</th>
                   </tr>
@@ -211,16 +231,22 @@
           </div>
         </div>
 
-        <!-- Email Delivery Checkbox -->
-        <label class="form-check">
-          <input type="checkbox" name="autoSendEmail" class="form-check-input" checked>
-          <span class="form-check-label">Email generated invoice PDF and online payment link to client</span>
-        </label>
+        <!-- Email & WhatsApp Delivery Checkboxes -->
+        <div class="form-stack">
+          <label class="form-check">
+            <input type="checkbox" name="autoSendEmail" class="form-check-input" checked>
+            <span class="form-check-label">Email generated invoice PDF and online payment link to client</span>
+          </label>
+          <label class="form-check">
+            <input type="checkbox" name="autoSendWhatsapp" class="form-check-input" checked>
+            <span class="form-check-label">Send automated WhatsApp payment link reminder when invoice is generated or due</span>
+          </label>
+        </div>
 
         <div class="form-actions">
           <button type="submit" class="btn btn-primary" id="btn-save-maintenance">
             <i class="uil uil-plus"></i>
-            <span>Schedule Contract</span>
+            <span>Schedule contract</span>
           </button>
         </div>
       </form>
@@ -248,7 +274,7 @@
 
       <div class="filter-status-wrapper">
         <select name="status" class="form-select form-select-sm">
-          <option value="">All Statuses</option>
+          <option value="">All statuses</option>
           <option value="ACTIVE" <%= (typeof filters !== 'undefined' && filters.status === 'ACTIVE') ? 'selected' : '' %>>Active</option>
           <option value="PAUSED" <%= (typeof filters !== 'undefined' && filters.status === 'PAUSED') ? 'selected' : '' %>>Paused</option>
           <option value="COMPLETED" <%= (typeof filters !== 'undefined' && filters.status === 'COMPLETED') ? 'selected' : '' %>>Completed</option>
@@ -274,7 +300,7 @@
   <!-- Contracts Table -->
   <div class="card" id="maintenanceContractsCard">
     <div class="card-header">
-      <h2 class="card-title">Maintenance Contracts</h2>
+      <h2 class="card-title">Maintenance contracts</h2>
     </div>
     <div class="card-body-table">
       <% if (schedules && schedules.length > 0) { %>
@@ -282,13 +308,13 @@
           <table class="table maint-contracts-table">
             <thead>
               <tr>
-                <th>Contract &amp; Scope</th>
+                <th>Contract &amp; scope</th>
                 <th>Client</th>
                 <th>Cadence</th>
                 <th>Retainer</th>
-                <th>Next Due Date</th>
+                <th>Next due date</th>
                 <th>Invoices</th>
-                <th>Last Invoice</th>
+                <th>Last invoice</th>
                 <th>Status</th>
                 <th class="text-right">Actions</th>
               </tr>
@@ -327,26 +353,50 @@
                   <td data-label="Cadence">
                     <div class="cell-stack">
                       <span class="badge badge-info"><%= s.frequency %></span>
-                      <% if (s.interval_months && s.interval_months > 1) { %>
-                        <div class="text-xs text-muted">Every <%= s.interval_months %> months</div>
-                      <% } %>
+                      <%
+                        let cadenceDesc = 'Every 1 month';
+                        if (s.frequency === 'WEEKLY') cadenceDesc = 'Every 7 days';
+                        else if (s.frequency === 'BIWEEKLY') cadenceDesc = 'Every 14 days';
+                        else if (s.frequency === 'QUARTERLY') cadenceDesc = 'Every 3 months';
+                        else if (s.frequency === 'BIANNUAL') cadenceDesc = 'Every 6 months';
+                        else if (s.frequency === 'ANNUAL') cadenceDesc = 'Every 12 months';
+                        else if (s.frequency === 'CUSTOM') {
+                          const customMo = parseInt(s.interval_months, 10) || 1;
+                          cadenceDesc = customMo === 1 ? 'Every 1 month' : 'Every ' + customMo + ' months';
+                        }
+                      %>
+                      <div class="text-xs text-muted"><%= cadenceDesc %></div>
                       <% if (s.startdate) { %>
-                        <div class="text-xs text-muted">Start: <%= new Date(s.startdate).toLocaleDateString('en-KE', { month: 'short', day: 'numeric', year: 'numeric' }) %></div>
+                        <div class="text-xs text-muted">Start: <%= new Date(s.startdate).toLocaleDateString('en-KE', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) %></div>
                       <% } %>
                     </div>
                   </td>
                   <td data-label="Retainer">
+                    <%
+                      const rowTaxType = (typeof resolveDocumentTaxMeta === 'function')
+                        ? resolveDocumentTaxMeta(s).taxType
+                        : (s.tax_type || (parseFloat(s.tax_rate || 0) > 0 ? 'VAT_16' : 'EXEMPT'));
+                      const rowPricingMode = (typeof resolveDocumentTaxMeta === 'function')
+                        ? resolveDocumentTaxMeta(s).pricingMode
+                        : (s.pricing_mode === 'INCLUSIVE' ? 'INCLUSIVE' : 'EXCLUSIVE');
+                      let rowTaxCaption = '+16% VAT (Excl.)';
+                      if (rowTaxType === 'VAT_16' && rowPricingMode === 'INCLUSIVE') {
+                        rowTaxCaption = '16% VAT (Incl.)';
+                      } else if (rowTaxType === 'NON_VAT') {
+                        rowTaxCaption = 'Non-VAT (0%)';
+                      } else if (rowTaxType !== 'VAT_16') {
+                        rowTaxCaption = 'Exempt (0%)';
+                      }
+                    %>
                     <div class="cell-stack">
                       <div class="font-bold"><%= formatKES(parseFloat(s.charge_amount)) %></div>
-                      <% if (s.tax_rate > 0) { %>
-                        <small class="text-xs text-muted">+<%= s.tax_rate %>% VAT</small>
-                      <% } %>
+                      <small class="text-xs text-muted"><%= rowTaxCaption %></small>
                     </div>
                   </td>
-                  <td data-label="Next Due Date">
+                  <td data-label="Next due date">
                     <div class="cell-stack">
                       <div class="<%= isDue ? 'font-bold text-danger' : '' %>">
-                        <%= new Date(s.next_due_date).toLocaleDateString('en-KE', { month: 'short', day: 'numeric', year: 'numeric' }) %>
+                        <%= new Date(s.next_due_date).toLocaleDateString('en-KE', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) %>
                       </div>
                       <% if (isDue && s.status === 'ACTIVE') { %>
                         <span class="badge badge-warning">Due</span>
@@ -367,7 +417,7 @@
                       <span><strong><%= invoiceCount %></strong> <%= invoiceCount === 1 ? 'Invoice' : 'Invoices' %></span>
                     </button>
                   </td>
-                  <td data-label="Last Invoice">
+                  <td data-label="Last invoice">
                     <div class="cell-stack">
                       <% if (s.last_invoice_number) { %>
                         <div>
@@ -382,7 +432,7 @@
                             <span class="badge badge-warning"><%= s.last_invoice_status %></span>
                           <% } %>
                           <% if (s.last_invoice_token) { %>
-                            <a href="/pay/<%= s.last_invoice_token %>" target="_blank" rel="noopener noreferrer" title="Client Payment Portal" class="text-muted">
+                            <a href="/pay/<%= s.last_invoice_token %>" target="_blank" rel="noopener noreferrer" title="Client payment portal" class="text-muted">
                               <i class="uil uil-external-link-alt"></i>
                             </a>
                           <% } %>
@@ -408,7 +458,7 @@
                   <td data-label="Actions" class="text-right maint-actions-cell">
                     <div class="table-actions justify-end">
                       <% if (typeof hasModuleAccess === 'function' && hasModuleAccess('maintenance', 'manage')) { %>
-                        <a href="/maintenance/<%= s.id %>/edit" class="btn btn-xs btn-secondary" title="Edit Contract">
+                        <a href="/maintenance/<%= s.id %>/edit" class="btn btn-xs btn-secondary" title="Edit contract">
                           <i class="uil uil-edit"></i>
                           <span>Edit</span>
                         </a>
@@ -418,16 +468,16 @@
                             class="btn btn-xs btn-primary btn-maint-invoice-now"
                             title="Generate invoice &amp; email client"
                             data-maint-confirm-form="generateNowForm-<%= s.id %>"
-                            data-maint-confirm-title="Generate Invoice Now"
+                            data-maint-confirm-title="Generate invoice now"
                             data-maint-confirm-message="Generate and dispatch an invoice for &quot;<%= s.title %>&quot; now?"
                             data-maint-confirm-label="Invoice Now"
                             data-maint-confirm-variant="btn-primary">
                             <i class="uil uil-file-plus-alt"></i>
-                            <span>Invoice Now</span>
+                            <span>Invoice now</span>
                           </button>
                         </form>
                         <form action="/maintenance/<%= s.id %>/toggle-status" method="POST" class="inline-form">
-                          <button type="submit" class="btn btn-xs btn-secondary" title="<%= s.status === 'ACTIVE' ? 'Pause Auto-Invoicing' : 'Resume Auto-Invoicing' %>" aria-label="<%= s.status === 'ACTIVE' ? 'Pause Auto-Invoicing' : 'Resume Auto-Invoicing' %>">
+                          <button type="submit" class="btn btn-xs btn-secondary" title="<%= s.status === 'ACTIVE' ? 'Pause auto-invoicing' : 'Resume auto-invoicing' %>" aria-label="<%= s.status === 'ACTIVE' ? 'Pause auto-invoicing' : 'Resume auto-invoicing' %>">
                             <i class="uil <%= s.status === 'ACTIVE' ? 'uil-pause' : 'uil-play' %>"></i>
                           </button>
                         </form>
@@ -435,10 +485,10 @@
                           <button
                             type="button"
                             class="btn btn-xs btn-outline-danger"
-                            title="Delete Contract"
+                            title="Delete contract"
                             aria-label="Delete <%= s.title %>"
                             data-maint-confirm-form="deleteScheduleForm-<%= s.id %>"
-                            data-maint-confirm-title="Delete Contract"
+                            data-maint-confirm-title="Delete contract"
                             data-maint-confirm-message="Delete recurring contract &quot;<%= s.title %>&quot;? Existing invoices will remain intact."
                             data-maint-confirm-label="Delete Contract"
                             data-maint-confirm-variant="btn-danger">
@@ -474,36 +524,36 @@
      Modal 1: Contract Invoices Modal
      ═══════════════════════════════════════════════════════════════════ -->
 <div class="modal-overlay" id="contractInvoicesModal" role="dialog" aria-modal="true" aria-labelledby="modalContractTitle">
-  <div class="modal" style="max-width: 960px;">
+  <div class="modal modal-w-960">
     <div class="modal-header">
       <div>
         <div class="flex-align-center gap-2 flex-wrap">
-          <h3 class="modal-title" id="modalContractTitle">Contract Invoices</h3>
+          <h3 class="modal-title" id="modalContractTitle">Contract invoices</h3>
           <span class="badge badge-info" id="modalContractCadence">Monthly</span>
         </div>
         <p class="text-xs text-muted m-0" id="modalContractSubtitle">Generated billing invoices</p>
       </div>
-      <button type="button" class="modal-close" onclick="closeScheduleInvoicesModal()" aria-label="Close modal">
+      <button type="button" class="modal-close" data-close-schedule-modal="true" aria-label="Close modal">
         <i class="uil uil-times"></i>
       </button>
     </div>
     <div class="modal-body">
-      <div id="modalInvoicesLoading" class="text-center py-6" style="display: none;">
-        <i class="uil uil-spinner-alt spinner text-primary" style="font-size: 1.75rem;"></i>
+      <div id="modalInvoicesLoading" class="text-center py-6 hidden">
+        <i class="uil uil-spinner-alt spinner text-primary icon-spinner-lg"></i>
         <p class="text-sm text-muted mt-2">Loading contract invoices...</p>
       </div>
-      <div id="modalInvoicesEmpty" class="empty-state" style="display: none;">
+      <div id="modalInvoicesEmpty" class="empty-state hidden">
         <div class="empty-state-icon"><i class="uil uil-receipt"></i></div>
         <h4 class="empty-state-title">No invoices generated yet</h4>
         <p class="empty-state-message">Invoices generate automatically when due, or via "Invoice Now".</p>
       </div>
-      <div id="modalInvoicesTableContainer" class="table-responsive" style="max-height: 440px; overflow-y: auto;">
+      <div id="modalInvoicesTableContainer" class="table-responsive maint-scroll-440">
         <table class="table">
           <thead>
             <tr>
               <th>Invoice #</th>
-              <th>Due Date</th>
-              <th>Period / Scope</th>
+              <th>Due date</th>
+              <th>Period / scope</th>
               <th>Total (KES)</th>
               <th>Status</th>
               <th class="text-right">Actions</th>
@@ -514,7 +564,7 @@
       </div>
     </div>
     <div class="modal-footer">
-      <button type="button" class="btn btn-secondary" onclick="closeScheduleInvoicesModal()">Close</button>
+      <button type="button" class="btn btn-secondary" data-close-schedule-modal="true">Close</button>
     </div>
   </div>
 </div>
@@ -523,46 +573,46 @@
      Modal 2: Invoice Customization Modal
      ═══════════════════════════════════════════════════════════════════ -->
 <div class="modal-overlay" id="customizeInvoiceModal" role="dialog" aria-modal="true" aria-labelledby="custModalTitle">
-  <div class="modal" style="max-width: 620px;">
+  <div class="modal modal-w-620">
     <div class="modal-header">
       <div>
-        <h3 class="modal-title" id="custModalTitle">Customize Invoice</h3>
+        <h3 class="modal-title" id="custModalTitle">Customize invoice</h3>
         <p class="text-xs text-muted m-0">Update template, brand color, due date, and terms.</p>
       </div>
-      <button type="button" class="modal-close" onclick="closeCustomizeModal()" aria-label="Close modal">
+      <button type="button" class="modal-close" data-close-customize-modal="true" aria-label="Close modal">
         <i class="uil uil-times"></i>
       </button>
     </div>
-    <form id="customizeInvoiceForm" onsubmit="submitInvoiceCustomization(event)">
+    <form id="customizeInvoiceForm">
       <div class="modal-body form-stack">
         <input type="hidden" id="custInvoiceId" name="invoiceId">
 
         <!-- Template Selector -->
         <div class="form-group">
-          <label class="form-label">Design Template</label>
+          <label class="form-label">Design template</label>
           <div class="template-selector-group" id="custTemplateGroup">
-            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="modern" onclick="selectCustTemplate('modern')">
+            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="modern">
               <i class="uil uil-layer-group"></i><span>Modern</span>
             </button>
-            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="corporate" onclick="selectCustTemplate('corporate')">
+            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="corporate">
               <i class="uil uil-building"></i><span>Corporate</span>
             </button>
-            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="classic" onclick="selectCustTemplate('classic')">
+            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="classic">
               <i class="uil uil-file-alt"></i><span>Classic</span>
             </button>
-            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="creative" onclick="selectCustTemplate('creative')">
+            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="creative">
               <i class="uil uil-palette"></i><span>Creative</span>
             </button>
-            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="executive" onclick="selectCustTemplate('executive')">
+            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="executive">
               <i class="uil uil-award"></i><span>Executive</span>
             </button>
-            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="compact" onclick="selectCustTemplate('compact')">
+            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="compact">
               <i class="uil uil-table"></i><span>Compact</span>
             </button>
-            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="minimal" onclick="selectCustTemplate('minimal')">
+            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="minimal">
               <i class="uil uil-minus"></i><span>Minimal</span>
             </button>
-            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="bold" onclick="selectCustTemplate('bold')">
+            <button type="button" class="btn btn-xs btn-outline-secondary cust-tpl-btn" data-tpl="bold">
               <i class="uil uil-brush-alt"></i><span>Bold</span>
             </button>
           </div>
@@ -571,20 +621,20 @@
 
         <!-- Brand Color Selector -->
         <div class="form-group">
-          <label class="form-label">Brand Accent Color</label>
+          <label class="form-label">Brand accent color</label>
           <div class="color-swatches-group">
             <div class="flex-align-center gap-2 flex-wrap" id="custColorSwatches">
-              <button type="button" class="color-swatch cust-swatch" data-c="#e8650a" style="background:#e8650a;" onclick="selectCustColor('#e8650a')" aria-label="Orange"></button>
-              <button type="button" class="color-swatch cust-swatch" data-c="#059669" style="background:#059669;" onclick="selectCustColor('#059669')" aria-label="Emerald"></button>
-              <button type="button" class="color-swatch cust-swatch" data-c="#2563EB" style="background:#2563EB;" onclick="selectCustColor('#2563EB')" aria-label="Blue"></button>
-              <button type="button" class="color-swatch cust-swatch" data-c="#DC2626" style="background:#DC2626;" onclick="selectCustColor('#DC2626')" aria-label="Red"></button>
-              <button type="button" class="color-swatch cust-swatch" data-c="#D97706" style="background:#D97706;" onclick="selectCustColor('#D97706')" aria-label="Amber"></button>
-              <button type="button" class="color-swatch cust-swatch" data-c="#475569" style="background:#475569;" onclick="selectCustColor('#475569')" aria-label="Slate"></button>
-              <button type="button" class="color-swatch cust-swatch" data-c="#9333EA" style="background:#9333EA;" onclick="selectCustColor('#9333EA')" aria-label="Purple"></button>
-              <button type="button" class="color-swatch cust-swatch" data-c="#0891B2" style="background:#0891B2;" onclick="selectCustColor('#0891B2')" aria-label="Teal"></button>
+              <button type="button" class="color-swatch cust-swatch" data-c="#e8650a" data-bg-color="#e8650a" aria-label="Orange"></button>
+              <button type="button" class="color-swatch cust-swatch" data-c="#059669" data-bg-color="#059669" aria-label="Emerald"></button>
+              <button type="button" class="color-swatch cust-swatch" data-c="#2563EB" data-bg-color="#2563EB" aria-label="Blue"></button>
+              <button type="button" class="color-swatch cust-swatch" data-c="#DC2626" data-bg-color="#DC2626" aria-label="Red"></button>
+              <button type="button" class="color-swatch cust-swatch" data-c="#D97706" data-bg-color="#D97706" aria-label="Amber"></button>
+              <button type="button" class="color-swatch cust-swatch" data-c="#475569" data-bg-color="#475569" aria-label="Slate"></button>
+              <button type="button" class="color-swatch cust-swatch" data-c="#9333EA" data-bg-color="#9333EA" aria-label="Purple"></button>
+              <button type="button" class="color-swatch cust-swatch" data-c="#0891B2" data-bg-color="#0891B2" aria-label="Teal"></button>
             </div>
-            <div class="color-picker-wrapper" title="Custom Color">
-              <input type="color" id="custColorPicker" class="color-picker-input" onchange="selectCustColor(this.value)" aria-label="Custom accent color">
+            <div class="color-picker-wrapper" title="Custom color">
+              <input type="color" id="custColorPicker" class="color-picker-input" aria-label="Custom accent color">
               <input type="hidden" id="custSelectedColor" name="customColor" value="#e8650a">
             </div>
           </div>
@@ -592,11 +642,11 @@
 
         <div class="form-row">
           <div class="form-group">
-            <label for="custDueDate" class="form-label">Due Date</label>
+            <label for="custDueDate" class="form-label">Due date</label>
             <input type="date" id="custDueDate" name="dueDate" class="form-input" placeholder="Select due date">
           </div>
           <div class="form-group">
-            <label for="custDocTitle" class="form-label">Invoice Title</label>
+            <label for="custDocTitle" class="form-label">Invoice title</label>
             <input type="text" id="custDocTitle" name="title" class="form-input" placeholder="Invoice Title">
           </div>
         </div>
@@ -607,19 +657,19 @@
         </div>
 
         <div class="form-group">
-          <label for="custTerms" class="form-label">Payment Terms</label>
+          <label for="custTerms" class="form-label">Payment terms</label>
           <input type="text" id="custTerms" name="terms" class="form-input" placeholder="e.g. Payment due upon receipt.">
         </div>
       </div>
       <div class="modal-footer">
         <a href="#" id="custFullViewLink" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">
           <i class="uil uil-external-link-alt"></i>
-          <span>Open Full Invoice</span>
+          <span>Open full invoice</span>
         </a>
-        <button type="button" class="btn btn-secondary" onclick="closeCustomizeModal()">Cancel</button>
+        <button type="button" class="btn btn-secondary" data-close-customize-modal="true">Cancel</button>
         <button type="submit" class="btn btn-primary" id="btnSaveCustomization">
           <i class="uil uil-check"></i>
-          <span>Save Customization</span>
+          <span>Save customization</span>
         </button>
       </div>
     </form>
@@ -632,8 +682,8 @@
 <div class="modal-overlay" id="maintConfirmModal" role="dialog" aria-modal="true" aria-labelledby="maintConfirmTitle">
   <div class="modal modal-sm">
     <div class="modal-header">
-      <h3 class="modal-title" id="maintConfirmTitle">Confirm Action</h3>
-      <button type="button" class="modal-close" onclick="closeMaintConfirmModal()" aria-label="Close modal">
+      <h3 class="modal-title" id="maintConfirmTitle">Confirm action</h3>
+      <button type="button" class="modal-close" data-close-maint-confirm="true" aria-label="Close modal">
         <i class="uil uil-times"></i>
       </button>
     </div>
@@ -641,653 +691,11 @@
       <p class="m-0 text-sm text-secondary" id="maintConfirmMessage"></p>
     </div>
     <div class="modal-footer">
-      <button type="button" class="btn btn-secondary" onclick="closeMaintConfirmModal()">Cancel</button>
+      <button type="button" class="btn btn-secondary" data-close-maint-confirm="true">Cancel</button>
       <button type="button" class="btn btn-primary" id="maintConfirmSubmitBtn">Confirm</button>
     </div>
   </div>
 </div>
 
-<script>
-  function createIconEl(cls) {
-    var i = document.createElement('i');
-    i.className = cls;
-    return i;
-  }
-
-  function handleFrequencyChange(val) {
-    var customGroup = document.getElementById('customIntervalGroup');
-    var intervalInput = document.getElementById('intervalMonths');
-
-    if (val === 'CUSTOM') {
-      customGroup.style.display = 'block';
-      if (!intervalInput.value || parseInt(intervalInput.value, 10) < 1) {
-        intervalInput.value = 2;
-      }
-      setTimeout(function () {
-        intervalInput.focus();
-        intervalInput.select();
-      }, 50);
-    } else {
-      customGroup.style.display = 'none';
-      if (val === 'MONTHLY') intervalInput.value = 1;
-      else if (val === 'QUARTERLY') intervalInput.value = 3;
-      else if (val === 'BIANNUAL') intervalInput.value = 6;
-      else if (val === 'ANNUAL') intervalInput.value = 12;
-      else if (val === 'WEEKLY') intervalInput.value = 1;
-      else if (val === 'BIWEEKLY') intervalInput.value = 1;
-    }
-
-    recalculateBillingTimeline();
-  }
-
-  function calculateBillingCycles(startDateVal, frequencyVal, intervalMonthsVal, endDateVal) {
-    if (!startDateVal) return { elapsed: [], upcoming: [], nextDueDate: null };
-
-    var start = new Date(startDateVal + 'T00:00:00');
-    if (isNaN(start.getTime())) return { elapsed: [], upcoming: [], nextDueDate: null };
-
-    var end = endDateVal ? new Date(endDateVal + 'T23:59:59') : null;
-    var now = new Date();
-    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-
-    var interval = parseInt(intervalMonthsVal, 10) || 1;
-    if (interval < 1) interval = 1;
-
-    var current = new Date(start);
-    var elapsed = [];
-    var upcoming = [];
-
-    var idx = 1;
-    while (idx <= 180) {
-      if (end && current > end) break;
-
-      var dueDate = new Date(current);
-      var nextStart = new Date(current);
-      if (frequencyVal === 'WEEKLY') {
-        nextStart.setDate(nextStart.getDate() + 7);
-      } else if (frequencyVal === 'BIWEEKLY') {
-        nextStart.setDate(nextStart.getDate() + 14);
-      } else if (frequencyVal === 'QUARTERLY') {
-        nextStart.setMonth(nextStart.getMonth() + 3);
-      } else if (frequencyVal === 'BIANNUAL') {
-        nextStart.setMonth(nextStart.getMonth() + 6);
-      } else if (frequencyVal === 'ANNUAL') {
-        nextStart.setFullYear(nextStart.getFullYear() + 1);
-      } else {
-        nextStart.setMonth(nextStart.getMonth() + interval);
-      }
-
-      var periodEnd = new Date(nextStart);
-      periodEnd.setDate(periodEnd.getDate() - 1);
-
-      var isElapsed = dueDate <= today;
-      var item = {
-        index: idx,
-        dueDate: dueDate,
-        dueDateStr: dueDate.toLocaleDateString('en-KE', { month: 'short', day: 'numeric', year: 'numeric' }),
-        periodStr: dueDate.toLocaleDateString('en-KE', { month: 'short', day: 'numeric', year: 'numeric' }) + ' - ' + periodEnd.toLocaleDateString('en-KE', { month: 'short', day: 'numeric', year: 'numeric' }),
-        isElapsed: isElapsed,
-      };
-
-      if (isElapsed) {
-        elapsed.push(item);
-      } else {
-        upcoming.push(item);
-        if (!end && upcoming.length >= 6) break;
-      }
-
-      current = nextStart;
-      idx++;
-    }
-
-    var nextDue = upcoming.length > 0 ? upcoming[0].dueDate : (elapsed.length > 0 ? elapsed[elapsed.length - 1].dueDate : start);
-    return { elapsed: elapsed, upcoming: upcoming, nextDueDate: nextDue };
-  }
-
-  function recalculateBillingTimeline() {
-    var startDateInput = document.getElementById('startDate');
-    var frequencyInput = document.getElementById('frequency');
-    var intervalInput = document.getElementById('intervalMonths');
-    var endDateInput = document.getElementById('endDate');
-    var amountInput = document.getElementById('chargeAmount');
-    var taxRateInput = document.getElementById('taxRate');
-    var nextDueInput = document.getElementById('nextDueDate');
-
-    if (!startDateInput) return;
-
-    var startVal = startDateInput.value;
-    var freqVal = frequencyInput ? frequencyInput.value : 'MONTHLY';
-    var intervalVal = intervalInput ? intervalInput.value : '1';
-    var endVal = endDateInput ? endDateInput.value : '';
-
-    if (!startVal) {
-      document.getElementById('accruedNoticeBanner').style.display = 'none';
-      document.getElementById('projectedScheduleCard').style.display = 'none';
-      return;
-    }
-
-    var result = calculateBillingCycles(startVal, freqVal, intervalVal, endVal);
-    var amount = parseFloat(amountInput.value || 0) || 0;
-    var taxRate = parseFloat(taxRateInput.value || 16) || 0;
-    var totalPerInvoice = amount + (amount * (taxRate / 100));
-
-    if (result.nextDueDate && nextDueInput) {
-      var formattedNext = result.nextDueDate.toISOString().split('T')[0];
-      if (window.PlatformUI) {
-        window.PlatformUI.setDate(nextDueInput, formattedNext, true);
-      } else {
-        nextDueInput.value = formattedNext;
-      }
-    }
-
-    var banner = document.getElementById('accruedNoticeBanner');
-    if (result.elapsed.length > 0) {
-      banner.style.display = 'flex';
-      var formattedStart = new Date(startVal + 'T00:00:00').toLocaleDateString('en-KE', { month: 'short', day: 'numeric', year: 'numeric' });
-      document.getElementById('noticeStartDateText').textContent = formattedStart;
-
-      var cadenceLabel = freqVal;
-      if (freqVal === 'CUSTOM') cadenceLabel = 'Every ' + intervalVal + ' Months';
-      else if (freqVal === 'MONTHLY') cadenceLabel = 'Monthly';
-      else if (freqVal === 'QUARTERLY') cadenceLabel = 'Quarterly';
-      else if (freqVal === 'BIANNUAL') cadenceLabel = 'Biannual';
-      else if (freqVal === 'ANNUAL') cadenceLabel = 'Annual';
-      document.getElementById('noticeCadenceText').textContent = cadenceLabel;
-
-      var elapsedCount = result.elapsed.length;
-      document.getElementById('noticeElapsedCount').textContent = String(elapsedCount);
-      document.getElementById('noticeElapsedCountBadge').textContent = String(elapsedCount);
-      document.getElementById('noticeCheckCount').textContent = String(elapsedCount);
-      var invWord = elapsedCount === 1 ? 'Invoice' : 'Invoices';
-      var intWord = elapsedCount === 1 ? 'interval' : 'intervals';
-      var chkWord = elapsedCount === 1 ? 'invoice' : 'invoices';
-      var elInvWord = document.getElementById('noticeInvoiceWordBadge');
-      var elIntWord = document.getElementById('noticeIntervalWord');
-      var elChkWord = document.getElementById('noticeCheckWord');
-      if (elInvWord) elInvWord.textContent = invWord;
-      if (elIntWord) elIntWord.textContent = intWord;
-      if (elChkWord) elChkWord.textContent = chkWord;
-
-      var totalAccrued = elapsedCount * totalPerInvoice;
-      var formattedTotal = 'KES ' + totalAccrued.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      var elapsedTotalEl = document.getElementById('noticeElapsedTotal');
-      if (elapsedTotalEl) elapsedTotalEl.textContent = formattedTotal;
-      document.getElementById('noticeTotalAccruedPill').textContent = formattedTotal + ' Due';
-    } else {
-      banner.style.display = 'none';
-    }
-
-    var previewCard = document.getElementById('projectedScheduleCard');
-    var tbody = document.getElementById('projectedScheduleTbody');
-    var allCycles = result.elapsed.concat(result.upcoming);
-
-    if (allCycles.length > 0) {
-      previewCard.style.display = 'block';
-      document.getElementById('projectedCycleCountBadge').textContent =
-        allCycles.length + ' Cycles (' + result.elapsed.length + ' Accrued, ' + result.upcoming.length + ' Upcoming)';
-
-      var frag = document.createDocumentFragment();
-      allCycles.forEach(function (c) {
-        var tr = document.createElement('tr');
-
-        var tdIdx = document.createElement('td');
-        tdIdx.setAttribute('data-label', 'Cycle');
-        tdIdx.className = 'cell-primary';
-        var idxStrong = document.createElement('strong');
-        idxStrong.textContent = '#' + c.index;
-        tdIdx.appendChild(idxStrong);
-        tr.appendChild(tdIdx);
-
-        var tdDate = document.createElement('td');
-        tdDate.setAttribute('data-label', 'Due Date');
-        var dateStrong = document.createElement('strong');
-        if (c.isElapsed) dateStrong.className = 'text-warning';
-        dateStrong.textContent = c.dueDateStr;
-        tdDate.appendChild(dateStrong);
-        tr.appendChild(tdDate);
-
-        var tdPeriod = document.createElement('td');
-        tdPeriod.setAttribute('data-label', 'Coverage Period');
-        var periodSpan = document.createElement('span');
-        periodSpan.className = 'text-xs text-muted';
-        periodSpan.textContent = c.periodStr;
-        tdPeriod.appendChild(periodSpan);
-        tr.appendChild(tdPeriod);
-
-        var tdAmt = document.createElement('td');
-        tdAmt.setAttribute('data-label', 'Amount');
-        if (totalPerInvoice > 0) {
-          var amtStrong = document.createElement('strong');
-          amtStrong.textContent = 'KES ' + totalPerInvoice.toLocaleString('en-KE', { minimumFractionDigits: 2 });
-          tdAmt.appendChild(amtStrong);
-        } else {
-          var muted = document.createElement('span');
-          muted.className = 'text-muted';
-          muted.textContent = 'Set Amount';
-          tdAmt.appendChild(muted);
-        }
-        tr.appendChild(tdAmt);
-
-        var tdStatus = document.createElement('td');
-        tdStatus.setAttribute('data-label', 'Status');
-        var badge = document.createElement('span');
-        if (c.isElapsed) {
-          badge.className = 'badge badge-warning';
-          badge.textContent = 'Accrued (Past Due)';
-        } else if (result.upcoming.length > 0 && c.index === result.upcoming[0].index) {
-          badge.className = 'badge badge-info';
-          badge.textContent = 'Next Invoice Due';
-        } else {
-          badge.className = 'badge badge-subtle';
-          badge.textContent = 'Scheduled';
-        }
-        tdStatus.appendChild(badge);
-        tr.appendChild(tdStatus);
-
-        frag.appendChild(tr);
-      });
-
-      tbody.replaceChildren(frag);
-    } else {
-      previewCard.style.display = 'none';
-    }
-  }
-
-  function toggleProjectedTimeline() {
-    var body = document.getElementById('projectedScheduleBody');
-    var icon = document.getElementById('timelineToggleIcon');
-    var hint = document.getElementById('timelineToggleHint');
-    if (body.style.display === 'none') {
-      body.style.display = 'block';
-      icon.className = 'uil uil-angle-down';
-      hint.textContent = 'Collapse';
-    } else {
-      body.style.display = 'none';
-      icon.className = 'uil uil-angle-right';
-      hint.textContent = 'Expand';
-    }
-  }
-
-  var currentContractInvoices = [];
-
-  function openScheduleInvoicesModal(scheduleId, title, clientName, cadence, embeddedInvoices) {
-    var modal = document.getElementById('contractInvoicesModal');
-    document.getElementById('modalContractTitle').textContent = title || 'Contract Invoices';
-    document.getElementById('modalContractCadence').textContent = cadence || 'Recurring';
-    document.getElementById('modalContractSubtitle').textContent = 'Client: ' + (clientName || 'Client') + ' • Generated Invoices';
-
-    modal.classList.add('active');
-    document.body.style.overflow = 'hidden';
-
-    if (embeddedInvoices && embeddedInvoices.length > 0) {
-      currentContractInvoices = embeddedInvoices;
-      renderModalInvoices(embeddedInvoices);
-    } else {
-      document.getElementById('modalInvoicesLoading').style.display = 'block';
-      document.getElementById('modalInvoicesTableContainer').style.display = 'none';
-      document.getElementById('modalInvoicesEmpty').style.display = 'none';
-
-      fetch('/maintenance/' + encodeURIComponent(scheduleId) + '/invoices')
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-          document.getElementById('modalInvoicesLoading').style.display = 'none';
-          if (data.success && data.invoices && data.invoices.length > 0) {
-            currentContractInvoices = data.invoices;
-            renderModalInvoices(data.invoices);
-          } else {
-            document.getElementById('modalInvoicesEmpty').style.display = 'block';
-          }
-        })
-        .catch(function () {
-          document.getElementById('modalInvoicesLoading').style.display = 'none';
-          document.getElementById('modalInvoicesEmpty').style.display = 'block';
-        });
-    }
-  }
-
-  function renderModalInvoices(invoices) {
-    var tbody = document.getElementById('modalInvoicesTbody');
-    var tableContainer = document.getElementById('modalInvoicesTableContainer');
-    var emptyState = document.getElementById('modalInvoicesEmpty');
-
-    if (!invoices || invoices.length === 0) {
-      tableContainer.style.display = 'none';
-      emptyState.style.display = 'block';
-      return;
-    }
-
-    tableContainer.style.display = 'block';
-    emptyState.style.display = 'none';
-
-    var frag = document.createDocumentFragment();
-    invoices.forEach(function (inv) {
-      var isPaid = inv.status === 'PAID';
-      var isOverdue = !isPaid && (new Date(inv.due_date) < new Date());
-      var badgeClass = isPaid ? 'badge-success' : (isOverdue ? 'badge-danger' : 'badge-info');
-      var statusLabel = isPaid ? 'Paid' : (isOverdue ? 'Overdue' : String(inv.status || '').replace(/_/g, ' '));
-      var dueDateStr = new Date(inv.due_date).toLocaleDateString('en-KE', { month: 'short', day: 'numeric', year: 'numeric' });
-      var amountStr = 'KES ' + parseFloat(inv.total_amount || 0).toLocaleString('en-KE', { minimumFractionDigits: 2 });
-
-      var tr = document.createElement('tr');
-      tr.id = 'modal-inv-row-' + inv.id;
-
-      var tdNum = document.createElement('td');
-      tdNum.setAttribute('data-label', 'Invoice #');
-      tdNum.className = 'cell-primary';
-      var link = document.createElement('a');
-      link.href = '/invoices/' + encodeURIComponent(inv.id);
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.className = 'font-mono font-bold text-primary';
-      link.textContent = inv.invoice_number;
-      tdNum.appendChild(link);
-      tr.appendChild(tdNum);
-
-      var tdDue = document.createElement('td');
-      tdDue.setAttribute('data-label', 'Due Date');
-      var dueDiv = document.createElement('div');
-      dueDiv.className = isOverdue ? 'font-semibold text-danger' : 'font-semibold';
-      dueDiv.textContent = dueDateStr;
-      tdDue.appendChild(dueDiv);
-      tr.appendChild(tdDue);
-
-      var tdScope = document.createElement('td');
-      tdScope.setAttribute('data-label', 'Period / Scope');
-      var scopeDiv = document.createElement('div');
-      scopeDiv.className = 'text-xs text-muted truncate-cell';
-      scopeDiv.title = inv.notes || '';
-      scopeDiv.textContent = inv.title || inv.notes || 'Recurring Retainer';
-      tdScope.appendChild(scopeDiv);
-      tr.appendChild(tdScope);
-
-      var tdTotal = document.createElement('td');
-      tdTotal.setAttribute('data-label', 'Total');
-      var totalStrong = document.createElement('strong');
-      totalStrong.textContent = amountStr;
-      tdTotal.appendChild(totalStrong);
-      tr.appendChild(tdTotal);
-
-      var tdStatus = document.createElement('td');
-      tdStatus.setAttribute('data-label', 'Status');
-      var statusBadge = document.createElement('span');
-      statusBadge.className = 'badge ' + badgeClass;
-      statusBadge.textContent = statusLabel;
-      tdStatus.appendChild(statusBadge);
-      tr.appendChild(tdStatus);
-
-      var tdActions = document.createElement('td');
-      tdActions.setAttribute('data-label', 'Actions');
-      tdActions.className = 'text-right';
-      var actionsWrap = document.createElement('div');
-      actionsWrap.className = 'table-actions justify-end';
-
-      var viewBtn = document.createElement('a');
-      viewBtn.href = '/invoices/' + encodeURIComponent(inv.id);
-      viewBtn.target = '_blank';
-      viewBtn.rel = 'noopener noreferrer';
-      viewBtn.className = 'btn btn-xs btn-secondary';
-      viewBtn.appendChild(createIconEl('uil uil-eye'));
-      var viewTxt = document.createElement('span');
-      viewTxt.textContent = 'View';
-      viewBtn.appendChild(viewTxt);
-      actionsWrap.appendChild(viewBtn);
-
-      var pdfBtn = document.createElement('a');
-      pdfBtn.href = '/invoices/' + encodeURIComponent(inv.id) + '/pdf';
-      pdfBtn.target = '_blank';
-      pdfBtn.rel = 'noopener noreferrer';
-      pdfBtn.className = 'btn btn-xs btn-secondary';
-      pdfBtn.appendChild(createIconEl('uil uil-file-download-alt'));
-      var pdfTxt = document.createElement('span');
-      pdfTxt.textContent = 'PDF';
-      pdfBtn.appendChild(pdfTxt);
-      actionsWrap.appendChild(pdfBtn);
-
-      var printBtn = document.createElement('button');
-      printBtn.type = 'button';
-      printBtn.className = 'btn btn-xs btn-secondary';
-      printBtn.appendChild(createIconEl('uil uil-print'));
-      var printTxt = document.createElement('span');
-      printTxt.textContent = 'Print';
-      printBtn.appendChild(printTxt);
-      printBtn.addEventListener('click', function () { printInvoice(inv.id); });
-      actionsWrap.appendChild(printBtn);
-
-      var custBtn = document.createElement('button');
-      custBtn.type = 'button';
-      custBtn.className = 'btn btn-xs btn-primary';
-      custBtn.appendChild(createIconEl('uil uil-palette'));
-      var custTxt = document.createElement('span');
-      custTxt.textContent = 'Customize';
-      custBtn.appendChild(custTxt);
-      custBtn.addEventListener('click', function () { openCustomizeModal(inv.id); });
-      actionsWrap.appendChild(custBtn);
-
-      if (inv.public_token) {
-        var payLink = document.createElement('a');
-        payLink.href = '/pay/' + encodeURIComponent(inv.public_token);
-        payLink.target = '_blank';
-        payLink.rel = 'noopener noreferrer';
-        payLink.className = 'btn btn-xs btn-outline-primary';
-        payLink.title = 'Client Payment Portal';
-        payLink.appendChild(createIconEl('uil uil-external-link-alt'));
-        actionsWrap.appendChild(payLink);
-      }
-
-      tdActions.appendChild(actionsWrap);
-      tr.appendChild(tdActions);
-      frag.appendChild(tr);
-    });
-
-    tbody.replaceChildren(frag);
-  }
-
-  function closeScheduleInvoicesModal() {
-    var modal = document.getElementById('contractInvoicesModal');
-    if (modal) {
-      modal.classList.remove('active');
-      document.body.style.overflow = '';
-    }
-  }
-
-  function printInvoice(id) {
-    var printWin = window.open('/invoices/' + encodeURIComponent(id) + '?print=1', '_blank');
-    if (printWin) printWin.focus();
-  }
-
-  function openCustomizeModal(invoiceId) {
-    var inv = currentContractInvoices.find(function (i) { return i.id === invoiceId; });
-    if (!inv) return;
-
-    document.getElementById('custInvoiceId').value = inv.id;
-    document.getElementById('custModalTitle').textContent = 'Customize ' + inv.invoice_number;
-    document.getElementById('custDocTitle').value = inv.title || '';
-    document.getElementById('custNotes').value = inv.notes || '';
-    document.getElementById('custTerms').value = inv.terms || '';
-    document.getElementById('custFullViewLink').href = '/invoices/' + encodeURIComponent(inv.id);
-
-    if (inv.due_date) {
-      var d = new Date(inv.due_date).toISOString().split('T')[0];
-      var dueDateInput = document.getElementById('custDueDate');
-      if (window.PlatformUI) {
-        window.PlatformUI.setDate(dueDateInput, d, true);
-      } else if (dueDateInput) {
-        dueDateInput.value = d;
-      }
-    }
-
-    selectCustTemplate(inv.template || 'modern');
-    selectCustColor(inv.custom_color || '#e8650a');
-
-    document.getElementById('customizeInvoiceModal').classList.add('active');
-    document.body.style.overflow = 'hidden';
-  }
-
-  function closeCustomizeModal() {
-    var modal = document.getElementById('customizeInvoiceModal');
-    if (modal) {
-      modal.classList.remove('active');
-      if (!document.getElementById('contractInvoicesModal').classList.contains('active')) {
-        document.body.style.overflow = '';
-      }
-    }
-  }
-
-  function selectCustTemplate(tpl) {
-    document.getElementById('custSelectedTemplate').value = tpl;
-    document.querySelectorAll('.cust-tpl-btn').forEach(function (btn) {
-      if (btn.getAttribute('data-tpl') === tpl) {
-        btn.classList.remove('btn-outline-secondary');
-        btn.classList.add('btn-primary');
-      } else {
-        btn.classList.remove('btn-primary');
-        btn.classList.add('btn-outline-secondary');
-      }
-    });
-  }
-
-  function selectCustColor(color) {
-    document.getElementById('custSelectedColor').value = color;
-    document.getElementById('custColorPicker').value = color;
-    document.querySelectorAll('.cust-swatch').forEach(function (sw) {
-      sw.classList.toggle('active', sw.getAttribute('data-c').toLowerCase() === color.toLowerCase());
-    });
-  }
-
-  function submitInvoiceCustomization(e) {
-    e.preventDefault();
-    var id = document.getElementById('custInvoiceId').value;
-    var saveBtn = document.getElementById('btnSaveCustomization');
-
-    if (window.PlatformUI) {
-      window.PlatformUI.setButtonLoading(saveBtn, true, 'Saving...');
-    } else {
-      saveBtn.disabled = true;
-    }
-
-    var payload = {
-      template: document.getElementById('custSelectedTemplate').value,
-      customColor: document.getElementById('custSelectedColor').value,
-      title: document.getElementById('custDocTitle').value,
-      dueDate: document.getElementById('custDueDate').value,
-      notes: document.getElementById('custNotes').value,
-      terms: document.getElementById('custTerms').value,
-    };
-
-    fetch('/invoices/' + encodeURIComponent(id) + '/customize', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    })
-      .then(function (r) { return r.json(); })
-      .then(function () {
-        if (window.PlatformUI) window.PlatformUI.setButtonLoading(saveBtn, false);
-        else saveBtn.disabled = false;
-        closeCustomizeModal();
-
-        var idx = currentContractInvoices.findIndex(function (i) { return i.id === id; });
-        if (idx !== -1) {
-          currentContractInvoices[idx] = Object.assign({}, currentContractInvoices[idx], payload);
-          renderModalInvoices(currentContractInvoices);
-        }
-
-        if (window.PlatformUI) {
-          window.PlatformUI.toast('Invoice customization saved.', 'success');
-        }
-      })
-      .catch(function () {
-        if (window.PlatformUI) {
-          window.PlatformUI.setButtonLoading(saveBtn, false);
-          window.PlatformUI.toast('Could not save invoice customization.', 'error');
-        } else {
-          saveBtn.disabled = false;
-        }
-      });
-  }
-
-  var pendingMaintConfirmFormId = null;
-
-  function closeMaintConfirmModal() {
-    var m = document.getElementById('maintConfirmModal');
-    if (m) m.classList.remove('active');
-    pendingMaintConfirmFormId = null;
-    if (!document.querySelector('.modal-overlay.active')) {
-      document.body.style.overflow = '';
-    }
-  }
-
-  document.addEventListener('DOMContentLoaded', function () {
-    var maintConfirmModal = document.getElementById('maintConfirmModal');
-    var maintConfirmBtn = document.getElementById('maintConfirmSubmitBtn');
-    if (maintConfirmModal && maintConfirmBtn) {
-      document.querySelectorAll('[data-maint-confirm-form]').forEach(function (trigger) {
-        trigger.addEventListener('click', function () {
-          pendingMaintConfirmFormId = trigger.getAttribute('data-maint-confirm-form');
-          var t = document.getElementById('maintConfirmTitle');
-          var msg = document.getElementById('maintConfirmMessage');
-          if (t) t.textContent = trigger.getAttribute('data-maint-confirm-title') || 'Confirm Action';
-          if (msg) msg.textContent = trigger.getAttribute('data-maint-confirm-message') || 'Are you sure you want to continue?';
-          maintConfirmBtn.textContent = trigger.getAttribute('data-maint-confirm-label') || 'Confirm';
-          maintConfirmBtn.className = 'btn ' + (trigger.getAttribute('data-maint-confirm-variant') || 'btn-primary');
-          maintConfirmModal.classList.add('active');
-          document.body.style.overflow = 'hidden';
-        });
-      });
-      maintConfirmBtn.addEventListener('click', function () {
-        var formEl = pendingMaintConfirmFormId ? document.getElementById(pendingMaintConfirmFormId) : null;
-        closeMaintConfirmModal();
-        if (formEl) formEl.submit();
-      });
-      maintConfirmModal.addEventListener('click', function (e) {
-        if (e.target === maintConfirmModal) closeMaintConfirmModal();
-      });
-    }
-
-    document.querySelectorAll('.btn-open-schedule-invoices').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var scheduleId = btn.getAttribute('data-schedule-id') || '';
-        var title = btn.getAttribute('data-schedule-title') || '';
-        var clientName = btn.getAttribute('data-schedule-client') || '';
-        var frequency = btn.getAttribute('data-schedule-frequency') || '';
-        var invoices = [];
-        try {
-          invoices = JSON.parse(btn.getAttribute('data-schedule-invoices') || '[]');
-        } catch (err) {
-          invoices = [];
-        }
-        openScheduleInvoicesModal(scheduleId, title, clientName, frequency, invoices);
-      });
-    });
-
-    var startDateInput = document.getElementById('startDate');
-    if (startDateInput && !startDateInput.value) {
-      var todayStr = new Date().toISOString().split('T')[0];
-      if (window.PlatformUI) {
-        window.PlatformUI.setDate(startDateInput, todayStr, true);
-      } else {
-        startDateInput.value = todayStr;
-      }
-    }
-
-    ['startDate', 'frequency', 'intervalMonths', 'endDate', 'chargeAmount', 'taxRate'].forEach(function (id) {
-      var el = document.getElementById(id);
-      if (el) {
-        el.addEventListener('change', recalculateBillingTimeline);
-        el.addEventListener('input', recalculateBillingTimeline);
-      }
-    });
-
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') {
-        closeMaintConfirmModal();
-        closeCustomizeModal();
-        closeScheduleInvoicesModal();
-      }
-    });
-
-    setTimeout(recalculateBillingTimeline, 250);
-  });
-</script>
+<script src="/js/billing-schedule.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
+<script src="/js/maintenance-index.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

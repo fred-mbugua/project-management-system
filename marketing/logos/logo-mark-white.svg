@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#FFFFFF"/>
+  <g transform="translate(0, 12)">
+    <path d="
+  M 88 178
+  H 176
+  C 214 178, 238 200, 238 236
+  C 238 272, 214 294, 176 294
+  H 134
+  V 366
+  H 88
+  Z
+  M 134 218
+  V 254
+  H 172
+  C 186 254, 194 247, 194 236
+  C 194 225, 186 218, 172 218
+  Z
+" fill="#E8650A" fill-rule="evenodd"/>
+    <path d="
+  M 254 366
+  V 178
+  H 298
+  L 339 258
+  L 380 178
+  H 424
+  V 366
+  H 380
+  V 254
+  L 349 314
+  H 329
+  L 298 254
+  V 366
+  Z
+" fill="#E8650A"/>
+    <path d="M 339 126 L 361 162 L 339 198 L 317 162 Z" fill="#B84700"/>
+  </g>
+</svg>

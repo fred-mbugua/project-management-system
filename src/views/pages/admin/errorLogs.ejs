@@ -6,8 +6,7 @@
 <div class="error-logs-page">
   <div class="page-header">
     <div class="page-title-group">
-      <h1 class="page-title">System Error Logs</h1>
-      <p class="page-subtitle">Recorded exceptions, HTTP status codes, and stack traces.</p>
+      <h1 class="page-title">System error logs</h1>
     </div>
   </div>
 
@@ -16,8 +15,8 @@
     <div class="card-body py-4">
       <form method="GET" action="/admin/error-logs" class="filter-toolbar">
         <div class="filter-group">
-          <select name="level" class="form-select filter-select" onchange="this.form.submit()">
-            <option value="">All Severity Levels</option>
+          <select name="level" class="form-select filter-select" data-auto-submit="true">
+            <option value="">All severity levels</option>
             <option value="ERROR" <%= selectedLevel === 'ERROR' ? 'selected' : '' %>>ERROR (5xx)</option>
             <option value="WARN" <%= selectedLevel === 'WARN' ? 'selected' : '' %>>WARN (4xx / Operational)</option>
             <option value="FATAL" <%= selectedLevel === 'FATAL' ? 'selected' : '' %>>FATAL (Process Crashes)</option>
@@ -48,10 +47,10 @@
           <tr>
             <th>Timestamp</th>
             <th>Severity</th>
-            <th>HTTP Request</th>
-            <th>Error Message</th>
-            <th>Client Context</th>
-            <th>Diagnostic Stack</th>
+            <th>HTTP request</th>
+            <th>Error message</th>
+            <th>Client context</th>
+            <th>Diagnostic stack</th>
           </tr>
         </thead>
         <tbody>
@@ -73,7 +72,7 @@
                     <span class="badge badge-warning"><%= item.level %></span>
                   <% } %>
                 </td>
-                <td data-label="HTTP Request">
+                <td data-label="HTTP request">
                   <span class="badge badge-subtle font-mono text-xs"><%= item.method || 'N/A' %></span>
                   <code class="text-xs text-primary font-mono ml-1"><%= item.path || '/' %></code>
                   <span class="badge <%= item.statusCode >= 500 ? 'badge-danger' : 'badge-warning' %> ml-1">
@@ -92,7 +91,7 @@
                     <span class="block">User: <code class="text-xs font-mono"><%= item.userId.substring(0, 8) %>...</code></span>
                   <% } %>
                 </td>
-                <td data-label="Stack Trace">
+                <td data-label="Stack trace">
                   <% if (item.stack) { %>
                     <details class="text-xs cursor-pointer">
                       <summary class="text-primary hover:underline">View Trace</summary>

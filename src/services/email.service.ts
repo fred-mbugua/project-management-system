@@ -3,7 +3,12 @@
 // ══════════════════════════════════════════════════════════════════════
 
 import nodemailer, { Transporter } from 'nodemailer';
-import '../config/app'; // Ensure dotenv environment variables are loaded before transporter init
+import appConfig from '../config/app'; // Ensure dotenv environment variables are loaded before transporter init
+import PlatformPaymentSettingsModel from '../models/platformSettings.model';
+import { TenantModel } from '../models/tenant.model';
+import { NotificationModel, getCurrentUsageMonth } from '../models/notification.model';
+import { NotificationQuotaService } from './notificationQuota.service';
+import { decryptSecret } from '../utils/crypto';
 import logger from '../utils/logger';
 
 const emailLogger = logger.child('EmailService');
@@ -63,6 +68,33 @@ export interface SendEmailOptions {
   fromName?: string;
   replyTo?: string;
   attachments?: EmailAttachment[];
+}
+
+export interface SmtpTransportConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+  fromName?: string;
+  fromEmail?: string;
+  replyTo?: string;
+}
+
+export interface SendTenantEmailOptions extends SendEmailOptions {
+  tenantId: string;
+  eventType?: 'RECURRING_INVOICE' | 'INVOICE_REMINDER' | 'PAYMENT_RECEIPT' | 'MANUAL_INVOICE' | 'TEST';
+  entityType?: string | null;
+  entityId?: string | null;
+}
+
+export interface TenantEmailSendResult {
+  sent: boolean;
+  simulated?: boolean;
+  blockedByQuota?: boolean;
+  providerMode: 'PLATFORM' | 'TENANT_CUSTOM';
+  messageId?: string;
+  error?: string;
 }
 
 export class EmailService {
@@ -126,54 +158,124 @@ export class EmailService {
     };
   }
 
+  private createTransportFromConfig(cfg: {
+    host: string;
+    port: number;
+    secure: boolean;
+    user: string;
+    pass: string;
+  }): Transporter {
+    const connectionTimeout = parsePositiveInt(process.env.SMTP_CONNECTION_TIMEOUT, 15000);
+    const greetingTimeout = parsePositiveInt(process.env.SMTP_GREETING_TIMEOUT, 15000);
+    const socketTimeout = parsePositiveInt(process.env.SMTP_SOCKET_TIMEOUT, 30000);
+    const dnsTimeout = parsePositiveInt(process.env.SMTP_DNS_TIMEOUT, 10000);
+
+    return nodemailer.createTransport({
+      host: cfg.host,
+      port: cfg.port,
+      secure: cfg.secure,
+      requireTLS: !cfg.secure && cfg.port === 587,
+      auth: { user: cfg.user, pass: cfg.pass },
+      connectionTimeout,
+      greetingTimeout,
+      socketTimeout,
+      dnsTimeout,
+      tls: {
+        minVersion: 'TLSv1.2',
+        rejectUnauthorized: true,
+      },
+    });
+  }
+
   /**
-   * Send an email with optional attachments and automatic retries on transient SMTP timeouts/network errors
+   * Resolve active platform SMTP config (DB Platform Settings take priority over .env)
    */
-  async sendEmail(options: SendEmailOptions): Promise<boolean> {
-    const { from, address: defaultFromAddress } = this.formatFromAddress(options.fromName);
-    const replyTo = options.replyTo ? extractEmailAddress(options.replyTo) : defaultFromAddress;
-    const to = sanitizeHeaderValue(options.to);
-    const subject = sanitizeHeaderValue(options.subject);
+  private async resolvePlatformSmtp(): Promise<{
+    transporter: Transporter | null;
+    fromEmail: string;
+    fromName: string;
+    configured: boolean;
+    enabled: boolean;
+  }> {
+    try {
+      const settings = await PlatformPaymentSettingsModel.getSettings();
+      const dbHost = (settings.platformSmtpHost || '').trim();
+      const dbUser = (settings.platformSmtpUser || '').trim();
+      const dbPass = decryptSecret(settings.platformSmtpPassEnc) || '';
 
-    if (!this.isConfigured || !this.transporter) {
-      emailLogger.info('📨 [EMAIL SIMULATED / DEV MODE]', {
-        to,
-        from,
-        subject,
-        attachmentsCount: options.attachments?.length || 0,
-        attachmentNames: options.attachments?.map((a) => a.filename) || [],
-      });
-      return true;
+      if (dbHost && dbUser && dbPass) {
+        const port = settings.platformSmtpPort || 587;
+        const secure = settings.platformSmtpSecure || port === 465;
+        return {
+          transporter: this.createTransportFromConfig({
+            host: dbHost,
+            port,
+            secure,
+            user: dbUser,
+            pass: dbPass,
+          }),
+          fromEmail: settings.platformSmtpFromEmail || dbUser,
+          fromName: settings.platformSmtpFromName || appConfig.appName,
+          configured: true,
+          enabled: settings.platformEmailEnabled !== false,
+        };
+      }
+
+      const fallbackFrom = extractEmailAddress(
+        process.env.SMTP_FROM || process.env.SMTP_USER || 'billing@freestylecodetechnologies.com'
+      );
+      return {
+        transporter: this.transporter,
+        fromEmail: settings.platformSmtpFromEmail || fallbackFrom,
+        fromName: settings.platformSmtpFromName || appConfig.appName,
+        configured: this.isConfigured && Boolean(this.transporter),
+        enabled: settings.platformEmailEnabled !== false,
+      };
+    } catch {
+      const fallbackFrom = extractEmailAddress(
+        process.env.SMTP_FROM || process.env.SMTP_USER || 'billing@freestylecodetechnologies.com'
+      );
+      return {
+        transporter: this.transporter,
+        fromEmail: fallbackFrom,
+        fromName: appConfig.appName,
+        configured: this.isConfigured && Boolean(this.transporter),
+        enabled: true,
+      };
     }
+  }
 
+  private async dispatchWithRetry(
+    transporter: Transporter,
+    mailOptions: {
+      from: string;
+      to: string;
+      replyTo: string;
+      subject: string;
+      text: string;
+      html: string;
+      attachments?: EmailAttachment[];
+    }
+  ): Promise<{ ok: boolean; messageId?: string; error?: string }> {
     const totalAttempts = this.maxRetries + 1;
 
     for (let attempt = 1; attempt <= totalAttempts; attempt++) {
       try {
-        const info = await this.transporter.sendMail({
-          from,
-          to,
-          replyTo,
-          subject,
-          text: options.text || '',
-          html: options.html,
-          attachments: options.attachments,
-        });
-
+        const info = await transporter.sendMail(mailOptions);
         emailLogger.info('Email dispatched successfully', {
           messageId: info.messageId,
-          to,
-          subject,
+          to: mailOptions.to,
+          subject: mailOptions.subject,
           attempt,
         });
-        return true;
+        return { ok: true, messageId: info.messageId };
       } catch (error: any) {
         const canRetry = attempt < totalAttempts && isTransientEmailError(error);
         if (canRetry) {
           const delayMs = this.retryBaseDelayMs * Math.pow(2, attempt - 1);
           emailLogger.warn('Transient SMTP failure, retrying email send', {
-            to,
-            subject,
+            to: mailOptions.to,
+            subject: mailOptions.subject,
             attempt,
             maxAttempts: totalAttempts,
             nextRetryMs: delayMs,
@@ -185,17 +287,309 @@ export class EmailService {
         }
 
         emailLogger.error('Failed to send email', {
-          to,
-          subject,
+          to: mailOptions.to,
+          subject: mailOptions.subject,
           attempts: attempt,
           code: error?.code,
           error: error?.message || String(error),
         });
-        return false;
+        return { ok: false, error: error?.message || String(error) };
       }
     }
 
-    return false;
+    return { ok: false, error: 'Email delivery failed after retries.' };
+  }
+
+  /**
+   * Send a platform-level system email (e.g. subscription reminders, platform receipts).
+   * Does not count against tenant client-notification quotas.
+   */
+  async sendEmail(options: SendEmailOptions): Promise<boolean> {
+    const platformSmtp = await this.resolvePlatformSmtp();
+    const displayName = sanitizeHeaderValue(options.fromName || platformSmtp.fromName).replace(/"/g, '');
+    const address = extractEmailAddress(platformSmtp.fromEmail);
+    const from = displayName ? `"${displayName}" <${address}>` : address;
+    const replyTo = options.replyTo ? extractEmailAddress(options.replyTo) : address;
+    const to = sanitizeHeaderValue(options.to);
+    const subject = sanitizeHeaderValue(options.subject);
+
+    if (!platformSmtp.configured || !platformSmtp.transporter) {
+      emailLogger.info('📨 [EMAIL SIMULATED / DEV MODE]', {
+        to,
+        from,
+        subject,
+        attachmentsCount: options.attachments?.length || 0,
+        attachmentNames: options.attachments?.map((a) => a.filename) || [],
+      });
+      return true;
+    }
+
+    const res = await this.dispatchWithRetry(platformSmtp.transporter, {
+      from,
+      to,
+      replyTo,
+      subject,
+      text: options.text || '',
+      html: options.html,
+      attachments: options.attachments,
+    });
+    return res.ok;
+  }
+
+  /**
+   * Send a tenant-to-client email using either Tenant Custom SMTP (unlimited)
+   * or Platform SMTP (subject to per-package monthly free email quota).
+   */
+  async sendTenantEmail(options: SendTenantEmailOptions): Promise<TenantEmailSendResult> {
+    const usageMonth = getCurrentUsageMonth();
+    const eventType = options.eventType || 'INVOICE_REMINDER';
+    const to = sanitizeHeaderValue(options.to);
+    const subject = sanitizeHeaderValue(options.subject);
+
+    const tenant = await TenantModel.findById(options.tenantId);
+    if (!tenant) {
+      return { sent: false, providerMode: 'PLATFORM', error: 'Tenant not found.' };
+    }
+
+    const providerMode: 'PLATFORM' | 'TENANT_CUSTOM' =
+      tenant.emailProviderMode === 'TENANT_CUSTOM' ? 'TENANT_CUSTOM' : 'PLATFORM';
+
+    if (providerMode === 'TENANT_CUSTOM') {
+      const host = (tenant.customSmtpHost || '').trim();
+      const user = (tenant.customSmtpUser || '').trim();
+      const pass = decryptSecret(tenant.customSmtpPassEnc) || '';
+      const port = tenant.customSmtpPort || 587;
+      const secure = Boolean(tenant.customSmtpSecure) || port === 465;
+
+      if (!host || !user || !pass) {
+        const errMsg =
+          'Custom SMTP email credentials are incomplete. Please enter Host, Username, and Password in Workspace Settings.';
+        await NotificationModel.recordLog({
+          tenantId: options.tenantId,
+          channel: 'EMAIL',
+          providerMode: 'TENANT_CUSTOM',
+          eventType,
+          recipient: to,
+          entityType: options.entityType || null,
+          entityId: options.entityId || null,
+          status: 'FAILED',
+          errorMessage: errMsg,
+          usageMonth,
+        });
+        return { sent: false, providerMode: 'TENANT_CUSTOM', error: errMsg };
+      }
+
+      const customTransporter = this.createTransportFromConfig({ host, port, secure, user, pass });
+      const fromAddress = extractEmailAddress(tenant.customSmtpFromEmail || user);
+      const fromDisplay = sanitizeHeaderValue(
+        options.fromName || tenant.customSmtpFromName || tenant.name
+      ).replace(/"/g, '');
+      const from = fromDisplay ? `"${fromDisplay}" <${fromAddress}>` : fromAddress;
+      const replyTo = extractEmailAddress(
+        options.replyTo || tenant.customSmtpReplyTo || tenant.email || fromAddress
+      );
+
+      const res = await this.dispatchWithRetry(customTransporter, {
+        from,
+        to,
+        replyTo,
+        subject,
+        text: options.text || '',
+        html: options.html,
+        attachments: options.attachments,
+      });
+
+      await NotificationModel.recordLog({
+        tenantId: options.tenantId,
+        channel: 'EMAIL',
+        providerMode: 'TENANT_CUSTOM',
+        eventType,
+        recipient: to,
+        entityType: options.entityType || null,
+        entityId: options.entityId || null,
+        status: res.ok ? 'SENT' : 'FAILED',
+        providerMessageId: res.messageId || null,
+        errorMessage: res.error || null,
+        usageMonth,
+      });
+
+      return {
+        sent: res.ok,
+        providerMode: 'TENANT_CUSTOM',
+        messageId: res.messageId,
+        error: res.error,
+      };
+    }
+
+    // PLATFORM mode: check platform enabled & enforce monthly free email quota
+    const platformSmtp = await this.resolvePlatformSmtp();
+    if (!platformSmtp.enabled) {
+      const errMsg =
+        'Platform-managed email delivery is disabled. Configure your own SMTP credentials in Workspace Settings.';
+      await NotificationModel.recordLog({
+        tenantId: options.tenantId,
+        channel: 'EMAIL',
+        providerMode: 'PLATFORM',
+        eventType,
+        recipient: to,
+        entityType: options.entityType || null,
+        entityId: options.entityId || null,
+        status: 'FAILED',
+        errorMessage: errMsg,
+        usageMonth,
+      });
+      return { sent: false, providerMode: 'PLATFORM', error: errMsg };
+    }
+
+    const quota = await NotificationQuotaService.checkPlatformQuota(
+      options.tenantId,
+      'EMAIL',
+      usageMonth
+    );
+    if (!quota.allowed) {
+      await NotificationModel.recordLog({
+        tenantId: options.tenantId,
+        channel: 'EMAIL',
+        providerMode: 'PLATFORM',
+        eventType,
+        recipient: to,
+        entityType: options.entityType || null,
+        entityId: options.entityId || null,
+        status: 'BLOCKED_QUOTA',
+        errorMessage: quota.reason,
+        usageMonth,
+      });
+      return {
+        sent: false,
+        blockedByQuota: true,
+        providerMode: 'PLATFORM',
+        error: quota.reason,
+      };
+    }
+
+    const displayName = sanitizeHeaderValue(
+      options.fromName ? `${options.fromName} via ${platformSmtp.fromName}` : platformSmtp.fromName
+    ).replace(/"/g, '');
+    const fromAddress = extractEmailAddress(platformSmtp.fromEmail);
+    const from = displayName ? `"${displayName}" <${fromAddress}>` : fromAddress;
+    const replyTo = extractEmailAddress(options.replyTo || tenant.email || fromAddress);
+
+    if (!platformSmtp.configured || !platformSmtp.transporter) {
+      emailLogger.info('📨 [TENANT EMAIL SIMULATED / DEV MODE - PLATFORM]', {
+        tenantId: options.tenantId,
+        to,
+        from,
+        subject,
+      });
+      await NotificationModel.recordLog({
+        tenantId: options.tenantId,
+        channel: 'EMAIL',
+        providerMode: 'PLATFORM',
+        eventType,
+        recipient: to,
+        entityType: options.entityType || null,
+        entityId: options.entityId || null,
+        status: 'SIMULATED',
+        providerMessageId: `sim_email_${Date.now()}`,
+        usageMonth,
+      });
+      return { sent: true, simulated: true, providerMode: 'PLATFORM' };
+    }
+
+    const res = await this.dispatchWithRetry(platformSmtp.transporter, {
+      from,
+      to,
+      replyTo,
+      subject,
+      text: options.text || '',
+      html: options.html,
+      attachments: options.attachments,
+    });
+
+    await NotificationModel.recordLog({
+      tenantId: options.tenantId,
+      channel: 'EMAIL',
+      providerMode: 'PLATFORM',
+      eventType,
+      recipient: to,
+      entityType: options.entityType || null,
+      entityId: options.entityId || null,
+      status: res.ok ? 'SENT' : 'FAILED',
+      providerMessageId: res.messageId || null,
+      errorMessage: res.error || null,
+      usageMonth,
+    });
+
+    return {
+      sent: res.ok,
+      providerMode: 'PLATFORM',
+      messageId: res.messageId,
+      error: res.error,
+    };
+  }
+
+  /**
+   * Verify an SMTP configuration and optionally dispatch a test email
+   */
+  async testSmtpConnection(
+    config: SmtpTransportConfig,
+    testRecipient?: string
+  ): Promise<{ success: boolean; message: string }> {
+    const host = String(config.host || '').trim();
+    const user = String(config.user || '').trim();
+    const pass = String(config.pass || '').trim();
+    const port = Number(config.port) || 587;
+    const secure = Boolean(config.secure) || port === 465;
+
+    if (!host || !user || !pass) {
+      return {
+        success: false,
+        message: 'SMTP Host, Username, and Password are required to test the connection.',
+      };
+    }
+
+    try {
+      const testTransporter = this.createTransportFromConfig({ host, port, secure, user, pass });
+      await testTransporter.verify();
+
+      if (testRecipient && testRecipient.trim()) {
+        const cleanTo = sanitizeHeaderValue(testRecipient);
+        const fromAddress = extractEmailAddress(config.fromEmail || user);
+        const fromName = sanitizeHeaderValue(config.fromName || appConfig.appName).replace(/"/g, '');
+        const from = fromName ? `"${fromName}" <${fromAddress}>` : fromAddress;
+
+        await testTransporter.sendMail({
+          from,
+          to: cleanTo,
+          replyTo: config.replyTo ? extractEmailAddress(config.replyTo) : fromAddress,
+          subject: `SMTP Test Email from ${fromName || appConfig.appName}`,
+          text: `Your SMTP email configuration (${host}:${port}) was verified successfully.`,
+          html: `<div style="font-family:Inter,Arial,sans-serif;padding:24px;max-width:560px;margin:0 auto;border:1px solid #e2e8f0;border-radius:8px;color:#0f172a;">
+            <h2 style="margin:0 0 12px 0;font-size:18px;">SMTP Connection Verified</h2>
+            <p style="margin:0 0 12px 0;font-size:14px;color:#334155;line-height:1.5;">
+              Your outbound email server (<strong>${this.escape(host)}:${port}</strong>) authenticated and delivered this test message.
+            </p>
+            <p style="margin:0;font-size:12px;color:#64748b;">Sent by ${this.escape(fromName || appConfig.appName)}</p>
+          </div>`,
+        });
+
+        return {
+          success: true,
+          message: `SMTP authenticated (${host}:${port}) and test email sent to ${cleanTo}.`,
+        };
+      }
+
+      return {
+        success: true,
+        message: `SMTP connection verified successfully (${host}:${port}).`,
+      };
+    } catch (err: any) {
+      emailLogger.warn('SMTP connection test failed', { host, port, error: err?.message });
+      return {
+        success: false,
+        message: `SMTP verification failed: ${err?.message || 'Unable to connect to mail server.'}`,
+      };
+    }
   }
 
   /**
@@ -209,7 +603,18 @@ export class EmailService {
     dueDateFormatted: string;
     paymentUrl: string;
     itemsSummary?: string;
+    isPlatformManaged?: boolean;
+    platformName?: string;
+    isReminder?: boolean;
   }): string {
+    const platformLabel = params.platformName || appConfig.appName || 'PM & ERP SaaS';
+    const introCopy = params.isReminder
+      ? `This is an automated payment reminder for invoice <strong>${this.escape(params.invoiceNumber)}</strong> from <strong>${this.escape(params.tenantName)}</strong>, due on <strong>${this.escape(params.dueDateFormatted)}</strong>.`
+      : `Your recurring service maintenance invoice <strong>${this.escape(params.invoiceNumber)}</strong> has been generated and is ready for payment. A PDF copy of this invoice is attached to this email for your records.`;
+    const footerNotice = params.isPlatformManaged
+      ? `This is an automated message sent on behalf of <strong>${this.escape(params.tenantName)}</strong> via ${this.escape(platformLabel)}.<br>For billing inquiries, reply directly to ${this.escape(params.tenantName)}.`
+      : `This is an automated commercial invoice sent by ${this.escape(params.tenantName)}.<br>For billing inquiries, contact your account manager.`;
+
     return `<!DOCTYPE html>
 <html>
 <head>
@@ -217,32 +622,31 @@ export class EmailService {
   <style>
     body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #f8fafc; color: #1e293b; margin: 0; padding: 0; }
     .email-container { max-width: 600px; margin: 24px auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
-    .email-header { background: #4f46e5; color: #ffffff; padding: 32px 24px; text-align: center; }
+    .email-header { background: #1e293b; color: #ffffff; padding: 28px 24px; text-align: center; }
     .email-header h1 { margin: 0; font-size: 22px; font-weight: 700; }
     .email-header p { margin: 6px 0 0 0; opacity: 0.9; font-size: 14px; }
     .email-body { padding: 32px 24px; }
     .greeting { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
-    .info-box { background: #f1f5f9; border-radius: 8px; padding: 20px; margin: 20px 0; }
+    .info-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin: 20px 0; }
     .info-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
     .info-row:last-child { margin-bottom: 0; }
     .info-label { color: #64748b; }
     .info-value { font-weight: 700; color: #0f172a; }
     .btn-container { text-align: center; margin: 32px 0 24px 0; }
-    .pay-btn { display: inline-block; background: #4f46e5; color: #ffffff !important; text-decoration: none; padding: 14px 36px; border-radius: 8px; font-weight: 700; font-size: 15px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25); }
-    .email-footer { background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 20px 24px; font-size: 12px; color: #64748b; text-align: center; }
+    .pay-btn { display: inline-block; background: #c85206; color: #ffffff !important; text-decoration: none; padding: 14px 36px; border-radius: 8px; font-weight: 700; font-size: 15px; }
+    .email-footer { background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 20px 24px; font-size: 12px; color: #475569; text-align: center; line-height: 1.5; }
   </style>
 </head>
 <body>
   <div class="email-container">
     <div class="email-header">
       <h1>${this.escape(params.tenantName)}</h1>
-      <p>Official Invoice &bull; ${this.escape(params.invoiceNumber)}</p>
+      <p>${params.isReminder ? 'Payment Reminder' : 'Official Invoice'} &bull; ${this.escape(params.invoiceNumber)}</p>
     </div>
     <div class="email-body">
       <div class="greeting">Dear ${this.escape(params.clientName)},</div>
       <p style="font-size: 14px; line-height: 1.6; color: #334155;">
-        Your recurring service maintenance invoice <strong>${this.escape(params.invoiceNumber)}</strong> has been generated and is ready for payment. 
-        A PDF copy of this invoice is attached to this email for your records.
+        ${introCopy}
       </p>
 
       <div class="info-box">
@@ -256,7 +660,7 @@ export class EmailService {
         </div>
         <div class="info-row" style="border-top: 1px solid #cbd5e1; padding-top: 8px; margin-top: 8px;">
           <span class="info-label" style="font-weight: 700;">Total Payable:</span>
-          <span class="info-value" style="font-size: 18px; color: #4f46e5;">${this.escape(params.totalAmountFormatted)}</span>
+          <span class="info-value" style="font-size: 18px; color: #c85206;">${this.escape(params.totalAmountFormatted)}</span>
         </div>
       </div>
 
@@ -264,14 +668,13 @@ export class EmailService {
         <a href="${this.escape(params.paymentUrl)}" class="pay-btn" target="_blank">Pay Invoice Online (M-Pesa / Card) &rarr;</a>
       </div>
 
-      <p style="font-size: 13px; color: #64748b; text-align: center;">
+      <p style="font-size: 13px; color: #475569; text-align: center;">
         Or copy and paste this link in your browser:<br>
-        <a href="${this.escape(params.paymentUrl)}" style="color: #4f46e5; word-break: break-all;">${this.escape(params.paymentUrl)}</a>
+        <a href="${this.escape(params.paymentUrl)}" style="color: #c85206; word-break: break-all;">${this.escape(params.paymentUrl)}</a>
       </p>
     </div>
     <div class="email-footer">
-      This is an automated commercial invoice sent by ${this.escape(params.tenantName)}.<br>
-      Please do not reply directly to this email. For billing inquiries, contact your account manager.
+      ${footerNotice}
     </div>
   </div>
 </body>
@@ -279,7 +682,7 @@ export class EmailService {
   }
 
   /**
-   * Compose modern HTML email for payment receipt
+   * Compose modern HTML email for payment receipt (individual payment or full invoice settlement)
    */
   generateReceiptEmailHtml(params: {
     tenantName: string;
@@ -291,7 +694,28 @@ export class EmailService {
     paymentReference: string;
     paymentDateFormatted: string;
     receiptDownloadUrl?: string;
+    isFullSettlement?: boolean;
+    balanceDueFormatted?: string;
+    accentColor?: string;
+    isPlatformManaged?: boolean;
+    platformName?: string;
   }): string {
+    const safeAccent =
+      params.accentColor && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(params.accentColor.trim())
+        ? params.accentColor.trim()
+        : '#059669';
+    const isFull = Boolean(params.isFullSettlement);
+    const headingText = isFull
+      ? 'Invoice Paid in Full &bull; Final Receipt'
+      : 'Payment Received &bull; Thank You!';
+    const introText = isFull
+      ? `Your invoice <strong>${this.escape(params.invoiceNumber)}</strong> has been settled in full for <strong>${this.escape(params.amountPaidFormatted)}</strong>. Your official completed payment receipt is attached to this email.`
+      : `We have successfully received and recorded your payment of <strong>${this.escape(params.amountPaidFormatted)}</strong> for invoice <strong>${this.escape(params.invoiceNumber)}</strong>. Your official payment receipt is attached to this email.`;
+    const platformLabel = params.platformName || appConfig.appName || 'PM & ERP SaaS';
+    const footerNotice = params.isPlatformManaged
+      ? `Official Payment Receipt sent on behalf of <strong>${this.escape(params.tenantName)}</strong> via ${this.escape(platformLabel)}.<br>For billing queries, reply directly to ${this.escape(params.tenantName)}.`
+      : `Official Payment Receipt issued by ${this.escape(params.tenantName)}.<br>For any billing queries, contact accounts or your account representative.`;
+
     return `<!DOCTYPE html>
 <html>
 <head>
@@ -299,30 +723,31 @@ export class EmailService {
   <style>
     body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #f8fafc; color: #1e293b; margin: 0; padding: 0; }
     .email-container { max-width: 600px; margin: 24px auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
-    .email-header { background: #059669; color: #ffffff; padding: 32px 24px; text-align: center; }
-    .email-header h1 { margin: 0; font-size: 22px; font-weight: 700; }
-    .email-header p { margin: 6px 0 0 0; opacity: 0.9; font-size: 14px; }
-    .email-body { padding: 32px 24px; }
-    .greeting { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
-    .info-box { background: #f0fdf4; border-radius: 8px; padding: 20px; margin: 20px 0; border: 1px solid #bbf7d0; }
-    .info-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
+    .email-header { background: ${safeAccent}; color: #ffffff; padding: 30px 24px; text-align: center; }
+    .email-header h1 { margin: 0; font-size: 21px; font-weight: 700; }
+    .email-header p { margin: 6px 0 0 0; opacity: 0.92; font-size: 14px; }
+    .email-body { padding: 30px 24px; }
+    .greeting { font-size: 16px; font-weight: 600; margin-bottom: 14px; }
+    .info-box { background: #f8fafc; border-radius: 8px; padding: 18px 20px; margin: 20px 0; border: 1px solid #e2e8f0; border-left: 4px solid ${safeAccent}; }
+    .info-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; gap: 12px; }
     .info-row:last-child { margin-bottom: 0; }
-    .info-label { color: #166534; }
-    .info-value { font-weight: 700; color: #14532d; }
-    .email-footer { background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 20px 24px; font-size: 12px; color: #64748b; text-align: center; }
+    .info-label { color: #475569; }
+    .info-value { font-weight: 700; color: #0f172a; text-align: right; }
+    .btn-container { text-align: center; margin: 24px 0 18px 0; }
+    .receipt-btn { display: inline-block; background: ${safeAccent}; color: #ffffff !important; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: 700; font-size: 14px; }
+    .email-footer { background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 18px 24px; font-size: 12px; color: #64748b; text-align: center; line-height: 1.5; }
   </style>
 </head>
 <body>
   <div class="email-container">
     <div class="email-header">
-      <h1>Payment Received &bull; Thank You!</h1>
+      <h1>${headingText}</h1>
       <p>${this.escape(params.tenantName)} &bull; Receipt ${this.escape(params.receiptNumber)}</p>
     </div>
     <div class="email-body">
       <div class="greeting">Dear ${this.escape(params.clientName)},</div>
       <p style="font-size: 14px; line-height: 1.6; color: #334155;">
-        We have successfully received and processed your payment of <strong>${this.escape(params.amountPaidFormatted)}</strong> for invoice <strong>${this.escape(params.invoiceNumber)}</strong>. 
-        Your official receipt has been attached to this email.
+        ${introText}
       </p>
 
       <div class="info-box">
@@ -331,11 +756,11 @@ export class EmailService {
           <span class="info-value">${this.escape(params.receiptNumber)}</span>
         </div>
         <div class="info-row">
-          <span class="info-label">Invoice Settled:</span>
+          <span class="info-label">Invoice Reference:</span>
           <span class="info-value">${this.escape(params.invoiceNumber)}</span>
         </div>
         <div class="info-row">
-          <span class="info-label">Payment Date:</span>
+          <span class="info-label">${isFull ? 'Settlement Date:' : 'Payment Date:'}</span>
           <span class="info-value">${this.escape(params.paymentDateFormatted)}</span>
         </div>
         <div class="info-row">
@@ -346,19 +771,30 @@ export class EmailService {
           <span class="info-label">Transaction Reference:</span>
           <span class="info-value">${this.escape(params.paymentReference)}</span>
         </div>
-        <div class="info-row" style="border-top: 1px solid #86efac; padding-top: 8px; margin-top: 8px;">
-          <span class="info-label" style="font-weight: 700;">Amount Settled:</span>
-          <span class="info-value" style="font-size: 18px; color: #059669;">${this.escape(params.amountPaidFormatted)}</span>
+        <div class="info-row" style="border-top: 1px solid #cbd5e1; padding-top: 8px; margin-top: 8px;">
+          <span class="info-label" style="font-weight: 700;">${isFull ? 'Total Settled:' : 'Amount Received:'}</span>
+          <span class="info-value" style="font-size: 17px; color: ${safeAccent};">${this.escape(params.amountPaidFormatted)}</span>
         </div>
+        ${params.balanceDueFormatted ? `
+        <div class="info-row">
+          <span class="info-label">Remaining Balance:</span>
+          <span class="info-value">${this.escape(params.balanceDueFormatted)}</span>
+        </div>
+        ` : ''}
       </div>
 
+      ${params.receiptDownloadUrl ? `
+      <div class="btn-container">
+        <a href="${this.escape(params.receiptDownloadUrl)}" class="receipt-btn" target="_blank">Download Receipt (PDF) &rarr;</a>
+      </div>
+      ` : ''}
+
       <p style="font-size: 13px; color: #64748b; line-height: 1.5;">
-        Thank you for your ongoing partnership. Your service contract and maintenance remain fully active and supported.
+        Thank you for your business and continued partnership.
       </p>
     </div>
     <div class="email-footer">
-      Official Payment Receipt issued by ${this.escape(params.tenantName)}.<br>
-      For any billing queries, contact accounts or your account representative.
+      ${footerNotice}
     </div>
   </div>
 </body>
@@ -446,7 +882,7 @@ export class EmailService {
       </div>
 
       <p style="font-size: 14px; line-height: 1.6; color: #334155;">
-        To ensure uninterrupted access to your projects, invoices, eTIMS integrations, and team collaboration, please renew your subscription now:
+        To ensure uninterrupted access to your projects, invoices, tax compliance, and team collaboration, please renew your subscription now:
       </p>
 
       <div class="btn-container">

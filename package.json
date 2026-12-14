@@ -5,7 +5,8 @@
   "main": "dist/app.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only --clear src/app.ts",
-    "build": "tsc && node -e \"require('fs').cpSync('src/views', 'dist/views', { recursive: true })\"",
+    "build:assets": "webpack --mode production",
+    "build": "tsc && node -e \"require('fs').cpSync('src/views', 'dist/views', { recursive: true })\" && npm run build:assets",
     "start": "node dist/app.js",
     "db:migrate": "ts-node src/scripts/migrate.ts",
     "db:seed": "ts-node src/scripts/seed.ts",
@@ -30,6 +31,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1141.0",
     "@prisma/client": "6.19.3",
+    "@types/qrcode": "^1.5.6",
     "axios": "^1.20.0",
     "bcryptjs": "^3.0.3",
     "compression": "^1.8.2",
@@ -52,6 +54,7 @@
     "pdfkit": "^0.20.2",
     "pg": "^8.13.1",
     "puppeteer-core": "^25.12.0",
+    "qrcode": "^1.5.4",
     "uuid": "^14.0.2",
     "xlsx": "^0.18.5",
     "zod": "^4.6.5"
@@ -75,13 +78,20 @@
     "@types/pdfkit": "^0.17.6",
     "@types/pg": "^8.11.10",
     "@types/uuid": "^10.0.0",
+    "css-loader": "^7.1.5",
+    "css-minimizer-webpack-plugin": "^8.0.0",
     "eslint": "^10.10.0",
+    "javascript-obfuscator": "^5.11.0",
     "jest": "^30.5.1",
+    "mini-css-extract-plugin": "^2.10.2",
     "prettier": "^3.9.6",
     "prisma": "6.19.3",
     "ts-jest": "^29.4.12",
     "ts-node-dev": "^2.0.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "webpack": "^5.113.0",
+    "webpack-cli": "^7.3.1",
+    "webpack-obfuscator": "^3.6.1"
   },
   "allowScripts": {
     "@parcel/watcher@2.6.0": true,

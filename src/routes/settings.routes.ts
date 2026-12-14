@@ -36,5 +36,12 @@ const handleLogoUpload = (req: Request, res: Response, next: NextFunction) => {
 
 router.post('/', requireModuleAccess('settings', 'manage'), handleLogoUpload, settingsController.update);
 router.post('/test-payment', requireModuleAccess('settings', 'manage'), settingsController.testPaymentConfig);
+router.post('/register-c2b', requireModuleAccess('settings', 'manage'), settingsController.registerC2bUrls);
+router.post('/etims/activate', requireModuleAccess('settings', 'manage'), settingsController.activateEtims);
+router.post('/etims/disconnect', requireModuleAccess('settings', 'manage'), settingsController.disconnectEtims);
+router.post('/test-email', requireModuleAccess('settings', 'manage'), settingsController.testEmailConfig);
+router.post('/test-whatsapp', requireModuleAccess('settings', 'manage'), settingsController.testWhatsappConfig);
+// TODO(security): Enforce CSRF synchronizer token when global CSRF middleware is enabled
+router.post('/whatsapp-webhook/rotate', requireModuleAccess('settings', 'manage'), settingsController.rotateWhatsappWebhook);
 
 export default router;

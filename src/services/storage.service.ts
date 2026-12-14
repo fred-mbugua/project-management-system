@@ -9,12 +9,17 @@ import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
 import appConfig from '../config/app';
 import logger from '../utils/logger';
-import { query } from '../config/database';
+import { resolveMediaUrl } from '../utils/mediaUrl';
+import { ProjectModel } from '../models/project.model';
+import { TenantModel } from '../models/tenant.model';
 
 const storageLogger = logger.child('StorageService');
 
 export interface UploadResult {
+  /** Browser-ready URL for immediate display. Do not store this. */
   url: string;
+  /** Value to save in the database: the R2 key, or "/uploads/<key>" for local files. */
+  storagePath: string;
   key: string;
   storageType: 'r2' | 'local';
 }
@@ -100,15 +105,14 @@ class StorageService {
 
         await this.s3Client.send(command);
 
-        // Determine public URL
-        const publicUrl = appConfig.r2.publicUrl
-          ? `${appConfig.r2.publicUrl.replace(/\/$/, '')}/${key}`
-          : `https://${appConfig.r2.bucketName}.${appConfig.r2.accountId}.r2.cloudflarestorage.com/${key}`;
+        // Store the bare key; the public domain is added when the link is shown.
+        const publicUrl = resolveMediaUrl(key);
 
         storageLogger.info('File successfully uploaded to Cloudflare R2', { key, url: publicUrl });
 
         return {
           url: publicUrl,
+          storagePath: key,
           key,
           storageType: 'r2',
         };
@@ -134,6 +138,7 @@ class StorageService {
 
       return {
         url: localUrl,
+        storagePath: localUrl,
         key,
         storageType: 'local',
       };
@@ -374,13 +379,9 @@ class StorageService {
       this.ensureTenantStorageFolder(tenantId);
 
       // 2. Query project_documents sum and count
-      const docsRes = await query(
-        `SELECT COALESCE(SUM(file_size), 0)::bigint as total_bytes, COUNT(*)::int as count 
-         FROM project_documents WHERE tenant_id = $1`,
-        [tenantId]
-      );
-      const dbBytes = parseInt(docsRes.rows[0]?.total_bytes || '0', 10);
-      const dbCount = parseInt(docsRes.rows[0]?.count || '0', 10);
+      const docStats = await ProjectModel.getDocumentStorageStats(tenantId);
+      const dbBytes = docStats.totalBytes;
+      const dbCount = docStats.count;
 
       // 3. Inspect local disk directory
       const localTenantDir = path.join(process.cwd(), 'public', 'uploads', 'tenants', tenantId);
@@ -391,20 +392,10 @@ class StorageService {
       const usedMb = Number((usedBytes / (1024 * 1024)).toFixed(2));
 
       // 4. Fetch subscription allocation and exemption
-      const subRes = await query(
-        `SELECT 
-           t.subscription_exempt,
-           COALESCE(sp.max_storage_mb, 1000)::int as max_storage_mb
-         FROM tenants t
-         LEFT JOIN tenant_subscriptions ts ON t.id = ts.tenant_id
-         LEFT JOIN subscription_plans sp ON ts.plan_id = sp.id
-         WHERE t.id = $1
-         LIMIT 1`,
-        [tenantId]
-      );
+      const allocation = await TenantModel.getStorageAllocation(tenantId);
 
-      const isExempt = Boolean(subRes.rows[0]?.subscription_exempt);
-      const allocatedMb = subRes.rows[0]?.max_storage_mb || 1000;
+      const isExempt = allocation.subscriptionExempt;
+      const allocatedMb = allocation.maxStorageMb;
       const remainingMb = Math.max(0, Number((allocatedMb - usedMb).toFixed(2)));
       const percentUsed = Math.min(100, Math.round((usedMb / allocatedMb) * 100));
       const isOverQuota = !isExempt && (usedBytes >= allocatedMb * 1024 * 1024);

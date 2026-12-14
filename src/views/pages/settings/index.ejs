@@ -2,11 +2,13 @@
      Organization & System Settings View
      ═══════════════════════════════════════════════════════════════════ -->
 
+<link rel="stylesheet" href="/css/calendar.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+
 <div class="settings-page">
+  <% const isPlatformAdminUser = typeof isSuperAdmin !== 'undefined' && Boolean(isSuperAdmin); %>
   <div class="page-header">
     <div class="page-title-group">
-      <h1 class="page-title">Workspace Settings</h1>
-      <p class="page-subtitle">Organization profile, branding, tax settings, and payment gateways.</p>
+      <h1 class="page-title">Workspace settings</h1>
     </div>
   </div>
 
@@ -14,23 +16,23 @@
     <!-- General Profile -->
     <div class="card mb-6">
       <div class="card-header">
-        <h2 class="card-title">Company Profile</h2>
+        <h2 class="card-title">Company profile</h2>
       </div>
       <div class="card-body">
         <div class="form-row mb-4">
           <div class="form-group">
-            <label for="name" class="form-label">Legal Business Name *</label>
+            <label for="name" class="form-label">Legal business name *</label>
             <input type="text" id="name" name="name" class="form-input" value="<%= tenant.name %>" required>
           </div>
           <div class="form-group">
-            <label for="phone" class="form-label">Official Phone Number</label>
+            <label for="phone" class="form-label">Official phone number</label>
             <input type="text" id="phone" name="phone" class="form-input" value="<%= tenant.phone || '' %>">
           </div>
         </div>
 
         <div class="form-row-2-1">
           <div class="form-group">
-            <label for="address" class="form-label">Physical / Postal Address</label>
+            <label for="address" class="form-label">Physical / postal address</label>
             <input type="text" id="address" name="address" class="form-input" value="<%= tenant.address || '' %>">
           </div>
           <div class="form-group">
@@ -44,7 +46,7 @@
     <!-- Tenant Logo & Branding -->
     <div class="card mb-6">
       <div class="card-header">
-        <h2 class="card-title">Logo &amp; Brand Colors</h2>
+        <h2 class="card-title">Logo &amp; brand colors</h2>
       </div>
       <div class="card-body">
         <!-- Modern Logo Uploader & Preview Grid -->
@@ -58,7 +60,7 @@
                 <div class="dropzone-icon-circle">
                   <i class="uil uil-cloud-upload"></i>
                 </div>
-                <h4 class="dropzone-title">Upload Company Logo</h4>
+                <h4 class="dropzone-title">Upload company logo</h4>
                 <p class="dropzone-instructions">
                   Drag and drop your image here, or <span class="dropzone-browse-text">Browse files</span>
                 </p>
@@ -77,7 +79,7 @@
               <div class="uploader-status-info">
                 <div class="status-text-group">
                   <span class="status-title" id="statusTitle">
-                    <%= tenant.logoUrl ? 'Logo Active' : 'No Logo Uploaded' %>
+                    <%= tenant.logoUrl ? 'Logo active' : 'No logo uploaded' %>
                   </span>
                   <span class="status-subtitle" id="statusSubtitle">
                     <%= tenant.logoUrl ? 'Shown on invoices, quotations, and workspace headers' : 'Choose a PNG, JPG, SVG, or WebP image (max 5 MB)' %>
@@ -87,7 +89,7 @@
               <div class="uploader-status-actions" id="uploaderStatusActions">
                 <button type="button" class="btn btn-xs btn-secondary" id="btnBrowseLogo">
                   <i class="uil uil-folder-open"></i>
-                  <span>Choose File</span>
+                  <span>Choose file</span>
                 </button>
                 <button type="button" class="btn btn-xs btn-outline-danger hidden" id="btnClearSelectedLogo">
                   <i class="uil uil-times"></i>
@@ -102,10 +104,10 @@
             <div class="preview-panel-header">
               <span class="preview-panel-title">
                 <i class="uil uil-eye"></i>
-                <span>Document Header Preview</span>
+                <span>Document header preview</span>
               </span>
               <span class="badge badge-subtle preview-badge" id="previewBadge">
-                <%= tenant.logoUrl ? 'Active Logo' : 'Mockup' %>
+                <%= tenant.logoUrl ? 'Active logo' : 'Mockup' %>
               </span>
             </div>
 
@@ -118,12 +120,12 @@
                       <img src="<%= tenant.logoUrl %>" alt="<%= tenant.name %> Logo" class="mockup-logo-img" id="mockupLogoImg">
                       <div class="mockup-logo-placeholder hidden" id="mockupLogoPlaceholder">
                         <i class="uil uil-building"></i>
-                        <span>No Logo</span>
+                        <span>No logo</span>
                       </div>
                     <% } else { %>
                       <div class="mockup-logo-placeholder" id="mockupLogoPlaceholder">
                         <i class="uil uil-building"></i>
-                        <span>No Logo</span>
+                        <span>No logo</span>
                       </div>
                       <img src="" alt="Preview Logo" class="mockup-logo-img hidden" id="mockupLogoImg">
                     <% } %>
@@ -131,14 +133,13 @@
                   <div class="mockup-brand-info">
                     <h5 class="mockup-company-name"><%= tenant.name %></h5>
                     <p class="mockup-company-sub"><%= tenant.city || 'Nairobi, Kenya' %> &bull; <%= tenant.phone || '+254 700 000 000' %></p>
-                    <p class="mockup-company-sub"><strong>KRA PIN:</strong> <%= tenant.kraPin || 'P051234567Z' %></p>
+                    <p class="mockup-company-sub"><strong>Tax ID:</strong> <%= tenant.kraPin || 'A123456789' %></p>
                   </div>
                 </div>
 
                 <div class="mockup-doc-side">
                   <span class="mockup-doc-type">TAX INVOICE</span>
                   <span class="mockup-doc-num">INV-2026-0001</span>
-                  <span class="mockup-doc-badge">SAMPLE</span>
                 </div>
               </div>
 
@@ -163,7 +164,7 @@
 
         <div class="form-row-3">
           <div class="form-group">
-            <label for="primaryColor" class="form-label">Primary Brand Color</label>
+            <label for="primaryColor" class="form-label">Primary brand color</label>
             <div class="color-input-group">
               <input type="color" id="primaryColor" name="primaryColor" class="form-color-picker" value="<%= tenant.primaryColor || '#4F46E5' %>">
               <input type="text" class="form-input form-input-sm" id="primaryColorText" value="<%= tenant.primaryColor || '#4F46E5' %>" maxlength="7">
@@ -172,7 +173,7 @@
           </div>
 
           <div class="form-group">
-            <label for="secondaryColor" class="form-label">Secondary Brand Color</label>
+            <label for="secondaryColor" class="form-label">Secondary brand color</label>
             <div class="color-input-group">
               <input type="color" id="secondaryColor" name="secondaryColor" class="form-color-picker" value="<%= tenant.secondaryColor || '#1E293B' %>">
               <input type="text" class="form-input form-input-sm" id="secondaryColorText" value="<%= tenant.secondaryColor || '#1E293B' %>" maxlength="7">
@@ -181,7 +182,7 @@
           </div>
 
           <div class="form-group">
-            <label for="accentColor" class="form-label">Highlight / Accent Color</label>
+            <label for="accentColor" class="form-label">Highlight / accent color</label>
             <div class="color-input-group">
               <input type="color" id="accentColor" name="accentColor" class="form-color-picker" value="<%= tenant.accentColor || '#06B6D4' %>">
               <input type="text" class="form-input form-input-sm" id="accentColorText" value="<%= tenant.accentColor || '#06B6D4' %>" maxlength="7">
@@ -192,74 +193,164 @@
       </div>
     </div>
 
-    <!-- KRA & eTIMS -->
+    <!-- Tax -->
     <div class="card mb-6">
       <div class="card-header">
-        <h2 class="card-title">Tax &amp; KRA eTIMS</h2>
+        <h2 class="card-title">Tax</h2>
       </div>
       <div class="card-body">
         <div class="form-row">
           <div class="form-group">
-            <label for="kraPin" class="form-label">Entity KRA PIN</label>
-            <input type="text" id="kraPin" name="kraPin" class="form-input" value="<%= tenant.kraPin || '' %>" placeholder="e.g. P051234567Z">
+            <label for="kraPin" class="form-label">Tax ID</label>
+            <input type="text" id="kraPin" name="kraPin" class="form-input" value="<%= tenant.kraPin || '' %>" placeholder="e.g. A123456789">
           </div>
           <div class="form-group align-end">
             <label class="form-check">
               <input type="checkbox" id="vatRegistered" name="vatRegistered" class="form-check-input" value="true" <%= tenant.vatRegistered ? 'checked' : '' %>>
               <span class="form-check-label">
-                <strong>VAT Registered Entity</strong><br>
-                <small class="text-xs text-muted">Automatically charge 16% VAT standard rate on invoice line items</small>
+                <strong>VAT registered</strong><br>
+                <small class="text-xs text-muted">Charge 16% VAT on line items by default</small>
               </span>
             </label>
           </div>
         </div>
+
+        <% const einvoicingStatus = tenant.taxEinvoicingStatus || 'NOT_CONFIGURED'; %>
+        <% const einvoicingActive = einvoicingStatus === 'ACTIVE'; %>
+        <section class="einvoicing" id="etimsSection" data-status="<%= einvoicingStatus %>">
+          <div class="einvoicing-status">
+            <div>
+              <strong>KRA eTIMS</strong>
+              <p class="text-xs text-muted m-0" id="etimsStatusText">
+                <% if (einvoicingActive) { %>
+                  Connected (<%= tenant.etimsEnvironment === 'production' ? 'production' : 'sandbox' %>)<% if (tenant.taxEinvoicingActivatedAt) { %> since <%= new Date(tenant.taxEinvoicingActivatedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) %><% } %>. Each new invoice is sent to KRA and carries its signature and QR once accepted.
+                <% } else if (einvoicingStatus === 'PENDING') { %>
+                  Validation with KRA is in progress.
+                <% } else if (einvoicingStatus === 'FAILED') { %>
+                  Validation failed. Invoices carry no tax verification block until the device is activated.
+                <% } else { %>
+                  Not connected. Invoices carry no tax verification block until eTIMS is validated and activated.
+                <% } %>
+              </p>
+            </div>
+            <span class="badge <%= einvoicingActive ? 'badge-success' : (einvoicingStatus === 'FAILED' ? 'badge-danger' : 'badge-subtle') %>" id="etimsStatusBadge">
+              <%= einvoicingActive ? 'Active' : einvoicingStatus === 'PENDING' ? 'Pending' : einvoicingStatus === 'FAILED' ? 'Failed' : 'Not connected' %>
+            </span>
+          </div>
+
+          <% if (einvoicingStatus === 'FAILED' && tenant.etimsLastError) { %>
+            <p class="einvoicing-error text-xs"><%= tenant.etimsLastError %></p>
+          <% } %>
+
+          <% const etimsAdmin = typeof canManageCredentials !== 'undefined' && canManageCredentials === true; %>
+          <% if (!etimsAdmin) { %>
+            <p class="text-xs text-muted m-0">Only your workspace admin can connect or change eTIMS.</p>
+          <% } else if (einvoicingActive) { %>
+            <dl class="spec-list einvoicing-spec">
+              <div><dt>KRA PIN</dt><dd><%= tenant.kraPin %></dd></div>
+              <div><dt>Branch</dt><dd><%= tenant.etimsBranchId %></dd></div>
+              <div><dt>Device serial</dt><dd><%= tenant.etimsDeviceSerial %></dd></div>
+              <% if (tenant.etimsSdcId) { %><div><dt>Control unit</dt><dd><%= tenant.etimsSdcId %></dd></div><% } %>
+            </dl>
+            <div class="einvoicing-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnEtimsDisconnect">Disconnect</button>
+            </div>
+          <% } else { %>
+            <p class="text-xs text-muted einvoicing-intro">
+              Uses your Tax ID above as the KRA PIN. Register an OSCU device on the KRA eTIMS portal first to get the branch ID and device serial.
+            </p>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="etimsEnvironment" class="form-label">Environment</label>
+                <select id="etimsEnvironment" class="form-select">
+                  <option value="sandbox" <%= tenant.etimsEnvironment !== 'production' ? 'selected' : '' %>>Sandbox (testing)</option>
+                  <option value="production" <%= tenant.etimsEnvironment === 'production' ? 'selected' : '' %>>Production</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="etimsBranchId" class="form-label">Branch ID</label>
+                <input type="text" id="etimsBranchId" class="form-input" inputmode="numeric" maxlength="2" value="<%= tenant.etimsBranchId || '00' %>" placeholder="00">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="etimsDeviceSerial" class="form-label">Device serial number</label>
+                <input type="text" id="etimsDeviceSerial" class="form-input" value="<%= tenant.etimsDeviceSerial || '' %>" autocomplete="off">
+              </div>
+              <div class="form-group">
+                <label for="etimsItemClassCode" class="form-label">Item classification code</label>
+                <input type="text" id="etimsItemClassCode" class="form-input" inputmode="numeric" maxlength="10" value="<%= tenant.etimsItemClassCode || '' %>" autocomplete="off">
+                <p class="form-hint">The KRA code that best describes what you invoice for.</p>
+              </div>
+            </div>
+            <div class="einvoicing-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btnEtimsActivate">Validate and activate</button>
+            </div>
+          <% } %>
+          <div id="etimsResult" class="notice-banner hidden" role="status"></div>
+        </section>
       </div>
     </div>
 
     <!-- Invoicing & Billing -->
     <div class="card mb-6">
       <div class="card-header">
-        <h2 class="card-title">Invoicing &amp; Document Templates</h2>
+        <h2 class="card-title">Invoicing &amp; document templates</h2>
       </div>
       <div class="card-body">
         <div class="form-row mb-4">
           <div class="form-group">
-            <label for="invoicePrefix" class="form-label">Invoice Number Prefix</label>
+            <label for="invoicePrefix" class="form-label">Invoice number prefix</label>
             <input type="text" id="invoicePrefix" name="invoicePrefix" class="form-input" value="<%= tenant.invoicePrefix || 'INV' %>">
           </div>
           <div class="form-group">
-            <label for="quotePrefix" class="form-label">Quotation Number Prefix</label>
+            <label for="quotePrefix" class="form-label">Quotation number prefix</label>
             <input type="text" id="quotePrefix" name="quotePrefix" class="form-input" value="<%= tenant.quotePrefix || 'QUO' %>">
           </div>
         </div>
 
-        <div class="form-group mb-4">
-          <label for="invoiceTemplate" class="form-label">Default Document Design Template</label>
-          <select id="invoiceTemplate" name="invoiceTemplate" class="form-select">
-            <option value="modern" <%= (tenant.invoiceTemplate || 'modern') === 'modern' ? 'selected' : '' %>>Modern Minimalist (Clean Standard with Accent Bar)</option>
-            <option value="corporate" <%= tenant.invoiceTemplate === 'corporate' ? 'selected' : '' %>>Corporate Slate (Branded Header Banner & Dark Table)</option>
-            <option value="classic" <%= tenant.invoiceTemplate === 'classic' ? 'selected' : '' %>>Classic Formal (Double Framed Serif & Formal Ledger)</option>
-            <option value="creative" <%= tenant.invoiceTemplate === 'creative' ? 'selected' : '' %>>Creative Studio (Left Color Stripe & Rounded Badges)</option>
-            <option value="executive" <%= tenant.invoiceTemplate === 'executive' ? 'selected' : '' %>>Executive Elegance (Charcoal & Gold Double Border)</option>
-            <option value="compact" <%= tenant.invoiceTemplate === 'compact' ? 'selected' : '' %>>Tech Compact Grid (High-Density Engineering Layout)</option>
-            <option value="minimal" <%= tenant.invoiceTemplate === 'minimal' ? 'selected' : '' %>>Nordic Clean (Ultra-Light Sans & Crisp Spacing)</option>
-            <option value="bold" <%= tenant.invoiceTemplate === 'bold' ? 'selected' : '' %>>Vibrant Accent Banner (Full Brand Header & Strong Contrast)</option>
-          </select>
-          <p class="form-hint">Selected template defaults for all new invoices and quotations, with live switching available on each document view.</p>
+        <input type="hidden" name="has_currency_setting" value="1">
+        <div class="form-row mb-4">
+          <div class="form-group">
+            <label for="invoiceTemplate" class="form-label">Default document template</label>
+            <select id="invoiceTemplate" name="invoiceTemplate" class="form-select">
+              <option value="modern" <%= (tenant.invoiceTemplate || 'modern') === 'modern' ? 'selected' : '' %>>Modern (Standard accent bar)</option>
+              <option value="corporate" <%= tenant.invoiceTemplate === 'corporate' ? 'selected' : '' %>>Corporate (Branded header banner)</option>
+              <option value="classic" <%= tenant.invoiceTemplate === 'classic' ? 'selected' : '' %>>Classic (Framed formal ledger)</option>
+              <option value="creative" <%= tenant.invoiceTemplate === 'creative' ? 'selected' : '' %>>Creative (Left accent stripe)</option>
+              <option value="executive" <%= tenant.invoiceTemplate === 'executive' ? 'selected' : '' %>>Executive (Charcoal double border)</option>
+              <option value="compact" <%= tenant.invoiceTemplate === 'compact' ? 'selected' : '' %>>Compact (High-density grid)</option>
+              <option value="minimal" <%= tenant.invoiceTemplate === 'minimal' ? 'selected' : '' %>>Minimal (Light clean spacing)</option>
+              <option value="bold" <%= tenant.invoiceTemplate === 'bold' ? 'selected' : '' %>>Bold Banner (Full brand header)</option>
+            </select>
+            <p class="form-hint">Default layout for new invoices, quotations, and matching receipts.</p>
+          </div>
+
+          <%- include('../../partials/currency-select', {
+            selectId: 'defaultCurrency',
+            fieldName: 'defaultCurrency',
+            label: 'Default billing currency',
+            selectedCurrency: tenant.defaultCurrency || '',
+            allowEmpty: true,
+            emptyLabel: '-- Not Set (Choose when creating invoices & quotations) --',
+            required: false,
+            hintText: 'Auto-selected on all new invoices and quotations. Leave unset to prompt on document creation.',
+            showSaveDefaultOption: false,
+          }) %>
         </div>
 
         <div class="form-group mb-4">
-          <label for="paymentTerms" class="form-label">Default Payment Terms</label>
+          <label for="paymentTerms" class="form-label">Default payment terms</label>
           <input type="text" id="paymentTerms" name="paymentTerms" class="form-input" value="<%= tenant.paymentTerms || 'Payment due within 30 days from invoice issue date.' %>">
         </div>
 
         <div class="form-group mb-4">
-          <label for="bankDetails" class="form-label">Bank Settlement Account Details</label>
+          <label for="bankDetails" class="form-label">Bank settlement account details</label>
           <textarea id="bankDetails" name="bankDetails" class="form-input" rows="2"><%= tenant.bankDetails || '' %></textarea>
         </div>
 
         <div class="form-group">
-          <label for="invoiceNotes" class="form-label">Standard Footer Notes</label>
+          <label for="invoiceNotes" class="form-label">Standard footer notes</label>
           <textarea id="invoiceNotes" name="invoiceNotes" class="form-input" rows="2"><%= tenant.invoiceNotes || '' %></textarea>
         </div>
       </div>
@@ -268,7 +359,7 @@
     <!-- Document Display Fields (Invoices & Quotations) -->
     <div class="card mb-6">
       <div class="card-header">
-        <h2 class="card-title">Document Display Fields</h2>
+        <h2 class="card-title">Document display fields</h2>
       </div>
       <div class="card-body">
         <input type="hidden" name="has_display_fields" value="1">
@@ -279,7 +370,7 @@
           <div class="display-fields-group">
             <h5 class="display-fields-group-title">
               <i class="uil uil-building text-primary"></i>
-              <span>Vendor / Company Info</span>
+              <span>Vendor / company info</span>
             </h5>
             <div class="display-fields-options">
               <label class="form-check display-field-item">
@@ -309,7 +400,7 @@
               <label class="form-check display-field-item">
                 <input type="checkbox" name="showTenantKraPin" value="1" class="form-check-input" <%= df.showTenantKraPin !== false ? 'checked' : '' %>>
                 <div class="display-field-info">
-                  <span class="display-field-label">Company KRA PIN</span>
+                  <span class="display-field-label">Company tax ID</span>
                   <span class="display-field-desc">Required for tax invoices</span>
                 </div>
               </label>
@@ -320,7 +411,7 @@
           <div class="display-fields-group">
             <h5 class="display-fields-group-title">
               <i class="uil uil-user text-primary"></i>
-              <span>Client / Billed To Info</span>
+              <span>Client / billed to info</span>
             </h5>
             <div class="display-fields-options">
               <label class="form-check display-field-item">
@@ -350,7 +441,7 @@
               <label class="form-check display-field-item">
                 <input type="checkbox" name="showClientKraPin" value="1" class="form-check-input" <%= df.showClientKraPin !== false ? 'checked' : '' %>>
                 <div class="display-field-info">
-                  <span class="display-field-label">Client KRA PIN</span>
+                  <span class="display-field-label">Client tax ID</span>
                   <span class="display-field-desc">Display client tax identification</span>
                 </div>
               </label>
@@ -361,7 +452,7 @@
           <div class="display-fields-group">
             <h5 class="display-fields-group-title">
               <i class="uil uil-credit-card text-primary"></i>
-              <span>Payment & Settlement</span>
+              <span>Payment & settlement</span>
             </h5>
             <div class="display-fields-options">
               <label class="form-check display-field-item">
@@ -384,7 +475,7 @@
                 <input type="checkbox" name="showMpesaDetails" value="1" class="form-check-input" <%= df.showMpesaDetails !== false ? 'checked' : '' %>>
                 <div class="display-field-info">
                   <span class="display-field-label">Safaricom M-Pesa Paybill / Till</span>
-                  <span class="display-field-desc">Display Daraja instant payment shortcode</span>
+                  <span class="display-field-desc">Display M-Pesa Paybill / Till shortcode</span>
                 </div>
               </label>
             </div>
@@ -394,7 +485,7 @@
           <div class="display-fields-group">
             <h5 class="display-fields-group-title">
               <i class="uil uil-receipt text-primary"></i>
-              <span>Tax, Notes & Verification</span>
+              <span>Tax, notes & verification</span>
             </h5>
             <div class="display-fields-options">
               <label class="form-check display-field-item">
@@ -437,11 +528,13 @@
                 </div>
               </label>
 
-              <label class="form-check display-field-item">
-                <input type="checkbox" name="showEtimsQr" value="1" class="form-check-input" <%= df.showEtimsQr !== false ? 'checked' : '' %>>
+              <% const einvoicingOn = tenant.taxEinvoicingStatus === 'ACTIVE'; %>
+              <label class="form-check display-field-item<%= einvoicingOn ? '' : ' is-disabled' %>">
+                <% if (!einvoicingOn && df.showEtimsQr !== false) { %><input type="hidden" name="showEtimsQr" value="1"><% } %>
+                <input type="checkbox" name="showEtimsQr" value="1" class="form-check-input" <%= df.showEtimsQr !== false ? 'checked' : '' %> <%= einvoicingOn ? '' : 'disabled' %>>
                 <div class="display-field-info">
-                  <span class="display-field-label">KRA eTIMS Verification Banner / QR</span>
-                  <span class="display-field-desc">Fiscal compliance hash & verification box</span>
+                  <span class="display-field-label">Tax verification hash / QR</span>
+                  <span class="display-field-desc"><%= einvoicingOn ? 'Verification box under the totals' : 'Available once e-invoicing is activated' %></span>
                 </div>
               </label>
             </div>
@@ -450,19 +543,28 @@
       </div>
     </div>
 
-    <!-- M-Pesa Daraja Configuration -->
+    <% const credentialAdmin = typeof canManageCredentials !== 'undefined' && canManageCredentials === true; %>
+    <% if (!isPlatformAdminUser && credentialAdmin) { %>
+    <!-- M-Pesa Daraja Configuration (workspace admin only) -->
     <div class="card mb-6">
-      <div class="card-header">
-        <h2 class="card-title">Safaricom M-Pesa Daraja Gateway</h2>
+      <div class="card-header flex-between">
+        <h2 class="card-title">Safaricom M-Pesa Daraja gateway</h2>
+        <% if (typeof isC2bActive !== 'undefined' && isC2bActive) { %>
+          <span class="badge badge-success">STK push + C2B active</span>
+        <% } else if (tenant.darajaC2bEnabled) { %>
+          <span class="badge badge-warning">C2B setup pending</span>
+        <% } else { %>
+          <span class="badge badge-subtle">STK push only</span>
+        <% } %>
       </div>
       <div class="card-body">
         <div class="form-row-3 mb-4">
           <div class="form-group">
-            <label for="darajaShortcode" class="form-label">Business Shortcode / Till *</label>
+            <label for="darajaShortcode" class="form-label">Business shortcode / Till *</label>
             <input type="text" id="darajaShortcode" name="darajaShortcode" class="form-input" value="<%= tenant.darajaShortcode || '' %>" placeholder="e.g. 174379">
           </div>
           <div class="form-group">
-            <label for="darajaShortcodeType" class="form-label">Shortcode Type</label>
+            <label for="darajaShortcodeType" class="form-label">Shortcode type</label>
             <select id="darajaShortcodeType" name="darajaShortcodeType" class="form-select">
               <option value="PAYBILL" <%= tenant.darajaShortcodeType === 'PAYBILL' ? 'selected' : '' %>>Paybill</option>
               <option value="TILL" <%= tenant.darajaShortcodeType === 'TILL' ? 'selected' : '' %>>Buy Goods (Till)</option>
@@ -479,16 +581,152 @@
 
         <div class="form-row-3">
           <div class="form-group">
-            <label for="darajaConsumerKey" class="form-label">Consumer Key</label>
+            <label for="darajaConsumerKey" class="form-label">Consumer key</label>
             <input type="text" id="darajaConsumerKey" name="darajaConsumerKey" class="form-input" value="<%= tenant.darajaConsumerKey || '' %>" placeholder="Daraja app consumer key">
           </div>
           <div class="form-group">
-            <label for="darajaConsumerSecret" class="form-label">Consumer Secret</label>
+            <label for="darajaConsumerSecret" class="form-label">Consumer secret</label>
             <input type="password" id="darajaConsumerSecret" name="darajaConsumerSecret" class="form-input" value="<%= tenant.darajaConsumerSecret || '' %>" placeholder="Daraja app consumer secret">
           </div>
           <div class="form-group">
-            <label for="darajaPasskey" class="form-label">Online Passkey (Lipa na M-Pesa)</label>
+            <label for="darajaPasskey" class="form-label">Online passkey (Lipa na M-Pesa)</label>
             <input type="password" id="darajaPasskey" name="darajaPasskey" class="form-input" value="<%= tenant.darajaPasskey || '' %>" placeholder="Daraja online passkey">
+          </div>
+        </div>
+
+        <!-- M-Pesa C2B API (Manual Paybill / Till Auto-Reconciliation) -->
+        <div class="surface-inset surface-inset-padded mt-6">
+          <div class="flex-between flex-wrap gap-3 mb-3">
+            <label class="form-check m-0">
+              <input
+                type="checkbox"
+                id="darajaC2bEnabled"
+                name="darajaC2bEnabled"
+                class="form-check-input"
+                value="1"
+                <%= tenant.darajaC2bEnabled ? 'checked' : '' %>
+              >
+              <span class="form-check-label">
+                <strong>Enable M-Pesa C2B API (Manual Paybill / Till Auto-Reconciliation)</strong>
+              </span>
+            </label>
+            <% if (tenant.darajaC2bRegisteredAt) { %>
+              <span class="badge badge-success" id="c2bRegBadge">
+                <i class="uil uil-check-circle"></i> URLs registered
+              </span>
+            <% } else { %>
+              <span class="badge badge-subtle" id="c2bRegBadge">URLs not registered yet</span>
+            <% } %>
+          </div>
+
+          <p class="text-xs text-muted mb-4">
+            With C2B on, clients can also pay by Paybill or Till using the invoice number as the account number, and the invoice is marked paid automatically. With it off, they see STK push only.
+          </p>
+
+          <div id="c2bConfigPanel" class="<%= tenant.darajaC2bEnabled ? '' : 'hidden' %> form-stack">
+            <div class="notice-banner notice-banner-info">
+              <i class="uil uil-list-ul notice-banner-icon"></i>
+              <div class="notice-banner-content">
+                <strong class="notice-banner-title">Safaricom Daraja C2B API Setup &amp; Credentials</strong>
+                <p class="notice-banner-text m-0">
+                  Enter your C2B Shortcode, Daraja C2B App Consumer Key &amp; Secret (or leave blank to reuse your STK credentials above), pick a Default Validation Response Type, and click <strong>Register C2B URLs with Safaricom</strong> (or copy the Validation &amp; Confirmation URLs below into your Safaricom Daraja Portal).
+                </p>
+              </div>
+            </div>
+            <div class="form-row-3">
+              <div class="form-group">
+                <label for="darajaC2bShortcode" class="form-label">C2B shortcode (optional)</label>
+                <input
+                  type="text"
+                  id="darajaC2bShortcode"
+                  name="darajaC2bShortcode"
+                  class="form-input"
+                  value="<%= tenant.darajaC2bShortcode || '' %>"
+                  placeholder="Defaults to shortcode above"
+                >
+              </div>
+              <div class="form-group">
+                <label for="darajaC2bConsumerKey" class="form-label">C2B consumer key (optional)</label>
+                <input
+                  type="text"
+                  id="darajaC2bConsumerKey"
+                  name="darajaC2bConsumerKey"
+                  class="form-input"
+                  value="<%= tenant.darajaC2bConsumerKey || '' %>"
+                  placeholder="Defaults to Consumer Key above"
+                >
+              </div>
+              <div class="form-group">
+                <label for="darajaC2bConsumerSecret" class="form-label">C2B consumer secret (optional)</label>
+                <input
+                  type="password"
+                  id="darajaC2bConsumerSecret"
+                  name="darajaC2bConsumerSecret"
+                  class="form-input"
+                  value="<%= tenant.darajaC2bConsumerSecret || '' %>"
+                  placeholder="Defaults to Consumer Secret above"
+                >
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="darajaC2bResponseType" class="form-label">Default validation response type</label>
+                <select id="darajaC2bResponseType" name="darajaC2bResponseType" class="form-select">
+                  <option value="Completed" <%= (tenant.darajaC2bResponseType || 'Completed') === 'Completed' ? 'selected' : '' %>>Completed (Accept payment if validation unreachable — Recommended)</option>
+                  <option value="Cancelled" <%= tenant.darajaC2bResponseType === 'Cancelled' ? 'selected' : '' %>>Cancelled (Reject payment unless invoice number matches)</option>
+                </select>
+              </div>
+              <div class="form-group align-end">
+                <label class="form-check">
+                  <input
+                    type="checkbox"
+                    id="darajaC2bMarkRegistered"
+                    name="darajaC2bMarkRegistered"
+                    class="form-check-input"
+                    value="1"
+                    <%= tenant.darajaC2bRegisteredAt ? 'checked' : '' %>
+                  >
+                  <span class="form-check-label text-xs">
+                    <strong>URLs already registered in Safaricom Daraja Portal</strong><br>
+                    <span class="text-muted">Tick this if the callback URLs are already registered on Daraja.</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <% if (typeof c2bUrls !== 'undefined' && c2bUrls) { %>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="c2bValidationUrl">C2B validation URL</label>
+                  <div class="flex gap-2">
+                    <input type="text" id="c2bValidationUrl" class="form-input font-mono text-xs flex-1 min-w-0" value="<%= c2bUrls.validationUrl %>" readonly>
+                    <button type="button" class="btn btn-secondary btn-sm" data-copy-field="c2bValidationUrl" data-copy-label="Validation URL">
+                      <i class="uil uil-copy"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="c2bConfirmationUrl">C2B confirmation URL</label>
+                  <div class="flex gap-2">
+                    <input type="text" id="c2bConfirmationUrl" class="form-input font-mono text-xs flex-1 min-w-0" value="<%= c2bUrls.confirmationUrl %>" readonly>
+                    <button type="button" class="btn btn-secondary btn-sm" data-copy-field="c2bConfirmationUrl" data-copy-label="Confirmation URL">
+                      <i class="uil uil-copy"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            <% } %>
+
+            <div class="flex-align-center flex-wrap gap-3">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnRegisterC2bUrls">
+                <i class="uil uil-link-add"></i>
+                <span>Register C2B URLs with Safaricom</span>
+              </button>
+              <span class="text-xs text-muted">Calls Safaricom Daraja C2B Register URL API using your credentials above.</span>
+            </div>
+
+            <div id="c2bRegisterResult" class="hidden"></div>
           </div>
         </div>
       </div>
@@ -497,7 +735,7 @@
     <!-- Card Payment Gateway Configuration -->
     <div class="card mb-6">
       <div class="card-header">
-        <h2 class="card-title">Credit &amp; Debit Card Gateway</h2>
+        <h2 class="card-title">Credit &amp; debit card gateway</h2>
       </div>
       <div class="card-body">
         <div class="mb-4">
@@ -509,7 +747,7 @@
 
         <div class="form-row-3">
           <div class="form-group">
-            <label for="cardGatewayProvider" class="form-label">Gateway Provider</label>
+            <label for="cardGatewayProvider" class="form-label">Gateway provider</label>
             <select id="cardGatewayProvider" name="cardGatewayProvider" class="form-select">
               <option value="STRIPE" <%= (!tenant.cardGatewayProvider || tenant.cardGatewayProvider === 'STRIPE') ? 'selected' : '' %>>Stripe Payments</option>
               <option value="PAYSTACK" <%= tenant.cardGatewayProvider === 'PAYSTACK' ? 'selected' : '' %>>Paystack</option>
@@ -517,11 +755,11 @@
             </select>
           </div>
           <div class="form-group">
-            <label for="cardPublicKey" class="form-label">Public / Publishable Key</label>
+            <label for="cardPublicKey" class="form-label">Public / publishable key</label>
             <input type="text" id="cardPublicKey" name="cardPublicKey" class="form-input" value="<%= tenant.cardPublicKey || '' %>" placeholder="pk_test_... or pk_live_...">
           </div>
           <div class="form-group">
-            <label for="cardSecretKey" class="form-label">Secret Key</label>
+            <label for="cardSecretKey" class="form-label">Secret key</label>
             <input type="password" id="cardSecretKey" name="cardSecretKey" class="form-input" value="<%= tenant.cardSecretKey || '' %>" placeholder="sk_test_... or sk_live_...">
           </div>
         </div>
@@ -531,106 +769,358 @@
     <!-- Test Payment Configuration -->
     <div class="card mb-6">
       <div class="card-header">
-        <h2 class="card-title">Verify Payment Gateways</h2>
+        <h2 class="card-title">Verify payment gateways</h2>
       </div>
       <div class="card-body">
         <p class="text-sm text-secondary mb-4">
           Test your M-Pesa Daraja and Card gateway credentials against the provider APIs before going live.
         </p>
-        <button type="button" class="btn btn-secondary" id="btnTestPayment" onclick="runPaymentTest()">
+        <button type="button" class="btn btn-secondary" id="btnTestPayment">
           <i class="uil uil-check-circle"></i>
-          <span>Test Payment Credentials</span>
+          <span>Test payment credentials</span>
         </button>
 
-        <div id="paymentTestResult" class="mt-4" style="display: none;"></div>
+        <div id="paymentTestResult" class="mt-4 hidden"></div>
       </div>
     </div>
-
-    <!-- Payment Receipt PDF Customization -->
-    <% 
-      const rf = tenant.receiptFields || {
-        showTenantKraPin: true,
-        showBankDetails: true,
-        showMpesaRef: true,
-        showProject: true,
-        showClientPhone: true,
-        showClientAddress: true,
-        showNotes: true,
-        receiptFooterNote: 'Thank you for your payment. For any billing queries, contact our accounts department.'
-      };
-    %>
-    <div class="card mb-6">
-      <div class="card-header">
-        <h2 class="card-title">Payment Receipt Customization</h2>
+    <% } else if (!isPlatformAdminUser) { %>
+    <!-- Members without admin rights: credentials are never sent to the page -->
+    <div class="notice-banner notice-banner-info mb-6" id="credentials-admin-only-notice">
+      <i class="uil uil-lock notice-banner-icon"></i>
+      <div class="notice-banner-content">
+        <strong class="notice-banner-title">Payment and messaging credentials</strong>
+        <p class="notice-banner-text m-0">Only your workspace admin can view or change gateway, e-invoicing and messaging credentials.</p>
       </div>
-      <div class="card-body">
+    </div>
+    <% } else { %>
+    <!-- Platform Admin Only: Direct to Platform Payment Gateways -->
+    <div class="notice-banner notice-banner-info mb-6" id="platform-payment-gateways-notice">
+      <i class="uil uil-credit-card notice-banner-icon"></i>
+      <div class="notice-banner-content flex-between flex-wrap gap-2">
+        <div>
+          <strong class="notice-banner-title">Platform Payment Gateways Managed Separately</strong>
+          <p class="notice-banner-text m-0">Tenant M-Pesa Daraja and Card credentials are hidden from Platform Admin settings so platform payment keys are never saved onto a tenant workspace.</p>
+        </div>
+        <a href="/admin/payment-settings" class="btn btn-secondary btn-sm">
+          <i class="uil uil-credit-card"></i>
+          <span>Open platform payment gateways</span>
+        </a>
+      </div>
+    </div>
+    <% } %>
+
+    <!-- Payment Receipt PDF Customization & Automatic Delivery -->
+    <%
+      const rf = tenant.receiptFields || {};
+      const recMatchTheme = rf.matchInvoiceTheme !== false;
+      const recTemplateVal = rf.receiptTemplate || 'match_invoice';
+      const recPrefixVal = rf.receiptPrefix || 'REC';
+      const recChannelVal = tenant.autoReceiptChannel || 'EMAIL';
+    %>
+    <div class="card mb-6" id="receipt-settings-card">
+      <div class="card-header flex-between flex-wrap gap-2">
+        <div>
+          <h2 class="card-title">Payment receipts &amp; automatic delivery</h2>
+          <p class="text-xs text-muted m-0">What receipts show and when they are sent.</p>
+        </div>
+      </div>
+      <div class="card-body form-stack">
         <input type="hidden" name="has_receipt_fields" value="1">
-        
-        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-bottom: 20px;">
-          <label class="form-check display-field-item">
-            <input type="checkbox" name="rec_showTenantKraPin" value="1" class="form-check-input" <%= rf.showTenantKraPin !== false ? 'checked' : '' %>>
-            <div class="display-field-info">
-              <span class="display-field-label">Company KRA PIN</span>
-              <span class="display-field-desc">Display tax identifier on receipt</span>
-            </div>
-          </label>
 
-          <label class="form-check display-field-item">
-            <input type="checkbox" name="rec_showBankDetails" value="1" class="form-check-input" <%= rf.showBankDetails !== false ? 'checked' : '' %>>
-            <div class="display-field-info">
-              <span class="display-field-label">Bank Settlement Info</span>
-              <span class="display-field-desc">Display verified payment destination</span>
+        <!-- Theme Matching & Numbering -->
+        <div class="surface-inset surface-inset-padded form-stack">
+          <div class="form-row-3">
+            <div class="form-group">
+              <label for="rec_receiptPrefix" class="form-label">Receipt number prefix</label>
+              <input
+                type="text"
+                id="rec_receiptPrefix"
+                name="rec_receiptPrefix"
+                class="form-input"
+                value="<%= recPrefixVal %>"
+                maxlength="12"
+                placeholder="e.g. REC or RCPT"
+              >
+              <p class="form-hint">Used for generated receipt numbers (e.g. <%= recPrefixVal %>-2026-0001).</p>
             </div>
-          </label>
 
-          <label class="form-check display-field-item">
-            <input type="checkbox" name="rec_showMpesaRef" value="1" class="form-check-input" <%= rf.showMpesaRef !== false ? 'checked' : '' %>>
-            <div class="display-field-info">
-              <span class="display-field-label">M-Pesa / Gateway Ref Code</span>
-              <span class="display-field-desc">Print transaction reference number</span>
+            <div class="form-group">
+              <label class="form-label" for="rec_matchInvoiceTheme">Receipt theme &amp; design</label>
+              <label class="form-check mt-2">
+                <input
+                  type="checkbox"
+                  id="rec_matchInvoiceTheme"
+                  name="rec_matchInvoiceTheme"
+                  value="1"
+                  class="form-check-input"
+                  <%= recMatchTheme ? 'checked' : '' %>
+                >
+                <span class="form-check-label">
+                  <strong>Match selected invoice theme &amp; brand color</strong><br>
+                  <small class="text-xs text-muted">Receipts automatically mirror the invoice's chosen template and accent color.</small>
+                </span>
+              </label>
             </div>
-          </label>
 
-          <label class="form-check display-field-item">
-            <input type="checkbox" name="rec_showProject" value="1" class="form-check-input" <%= rf.showProject !== false ? 'checked' : '' %>>
-            <div class="display-field-info">
-              <span class="display-field-label">Project Details</span>
-              <span class="display-field-desc">Link receipt to specific project</span>
+            <div class="form-group <%= recMatchTheme ? 'hidden' : '' %>" id="recTemplateOverrideGroup">
+              <label for="rec_receiptTemplate" class="form-label">Custom receipt template</label>
+              <select id="rec_receiptTemplate" name="rec_receiptTemplate" class="form-select">
+                <option value="modern" <%= recTemplateVal === 'modern' ? 'selected' : '' %>>Modern</option>
+                <option value="corporate" <%= recTemplateVal === 'corporate' ? 'selected' : '' %>>Corporate</option>
+                <option value="classic" <%= recTemplateVal === 'classic' ? 'selected' : '' %>>Classic</option>
+                <option value="creative" <%= recTemplateVal === 'creative' ? 'selected' : '' %>>Creative</option>
+                <option value="executive" <%= recTemplateVal === 'executive' ? 'selected' : '' %>>Executive</option>
+                <option value="compact" <%= recTemplateVal === 'compact' ? 'selected' : '' %>>Compact</option>
+                <option value="minimal" <%= recTemplateVal === 'minimal' ? 'selected' : '' %>>Minimal</option>
+                <option value="bold" <%= recTemplateVal === 'bold' ? 'selected' : '' %>>Bold Banner</option>
+              </select>
+              <p class="form-hint">Override receipt layout independently of invoice template.</p>
             </div>
-          </label>
+          </div>
+        </div>
 
-          <label class="form-check display-field-item">
-            <input type="checkbox" name="rec_showClientPhone" value="1" class="form-check-input" <%= rf.showClientPhone !== false ? 'checked' : '' %>>
-            <div class="display-field-info">
-              <span class="display-field-label">Client Phone Contact</span>
-              <span class="display-field-desc">Display client phone on receipt</span>
-            </div>
-          </label>
+        <!-- Customizable Receipt Fields -->
+        <div class="display-fields-grid">
+          <!-- Group 1: Company / Tenant Info -->
+          <div class="display-fields-group">
+            <h5 class="display-fields-group-title">
+              <i class="uil uil-building text-primary"></i>
+              <span>Company / tenant info</span>
+            </h5>
+            <div class="display-fields-options">
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showTenantLogo" value="1" class="form-check-input" <%= rf.showTenantLogo !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Company Logo</span>
+                  <span class="display-field-desc">Print uploaded business logo in receipt header</span>
+                </div>
+              </label>
 
-          <label class="form-check display-field-item">
-            <input type="checkbox" name="rec_showClientAddress" value="1" class="form-check-input" <%= rf.showClientAddress !== false ? 'checked' : '' %>>
-            <div class="display-field-info">
-              <span class="display-field-label">Client Address / City</span>
-              <span class="display-field-desc">Display client location</span>
-            </div>
-          </label>
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showTenantAddress" value="1" class="form-check-input" <%= rf.showTenantAddress !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Physical / Postal Address</span>
+                  <span class="display-field-desc">Show business address, city &amp; country</span>
+                </div>
+              </label>
 
-          <label class="form-check display-field-item">
-            <input type="checkbox" name="rec_showNotes" value="1" class="form-check-input" <%= rf.showNotes !== false ? 'checked' : '' %>>
-            <div class="display-field-info">
-              <span class="display-field-label">Payment Settlement Notes</span>
-              <span class="display-field-desc">Show notes and settlement channel</span>
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showTenantEmail" value="1" class="form-check-input" <%= rf.showTenantEmail !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Official Email Address</span>
+                  <span class="display-field-desc">Show company billing email on receipt</span>
+                </div>
+              </label>
+
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showTenantPhone" value="1" class="form-check-input" <%= rf.showTenantPhone !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Official Phone Number</span>
+                  <span class="display-field-desc">Show company telephone contact</span>
+                </div>
+              </label>
+
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showTenantKraPin" value="1" class="form-check-input" <%= rf.showTenantKraPin !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Company tax ID</span>
+                  <span class="display-field-desc">Display tax identifier on receipt</span>
+                </div>
+              </label>
             </div>
-          </label>
+          </div>
+
+          <!-- Group 2: Client / Payer Info -->
+          <div class="display-fields-group">
+            <h5 class="display-fields-group-title">
+              <i class="uil uil-user text-primary"></i>
+              <span>Client / payer info</span>
+            </h5>
+            <div class="display-fields-options">
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showClientEmail" value="1" class="form-check-input" <%= rf.showClientEmail !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Client Email Address</span>
+                  <span class="display-field-desc">Display customer email on receipt</span>
+                </div>
+              </label>
+
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showClientPhone" value="1" class="form-check-input" <%= rf.showClientPhone !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Client Phone Contact</span>
+                  <span class="display-field-desc">Display customer phone number</span>
+                </div>
+              </label>
+
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showClientAddress" value="1" class="form-check-input" <%= rf.showClientAddress !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Client Address / City</span>
+                  <span class="display-field-desc">Display customer billing location</span>
+                </div>
+              </label>
+
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showClientKraPin" value="1" class="form-check-input" <%= rf.showClientKraPin === true ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Client tax ID</span>
+                  <span class="display-field-desc">Include client tax PIN when available</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Group 3: Payment & Reference Details -->
+          <div class="display-fields-group">
+            <h5 class="display-fields-group-title">
+              <i class="uil uil-credit-card text-primary"></i>
+              <span>Payment &amp; references</span>
+            </h5>
+            <div class="display-fields-options">
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showPaymentMethod" value="1" class="form-check-input" <%= rf.showPaymentMethod !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Payment Method</span>
+                  <span class="display-field-desc">Show M-Pesa, Bank Wire, Cash, Card, etc.</span>
+                </div>
+              </label>
+
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showMpesaRef" value="1" class="form-check-input" <%= rf.showMpesaRef !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">M-Pesa / Transaction Ref Code</span>
+                  <span class="display-field-desc">Print transaction reference number</span>
+                </div>
+              </label>
+
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showBankDetails" value="1" class="form-check-input" <%= rf.showBankDetails !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Bank / Settlement Info</span>
+                  <span class="display-field-desc">Display verified receiving account info</span>
+                </div>
+              </label>
+
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showProject" value="1" class="form-check-input" <%= rf.showProject !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Project Details</span>
+                  <span class="display-field-desc">Show linked project name &amp; code</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Group 4: Breakdown, Totals & Verification -->
+          <div class="display-fields-group">
+            <h5 class="display-fields-group-title">
+              <i class="uil uil-receipt text-primary"></i>
+              <span>Breakdown, totals &amp; stamps</span>
+            </h5>
+            <div class="display-fields-options">
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showItemsBreakdown" value="1" class="form-check-input" <%= rf.showItemsBreakdown !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Invoice Line Items Breakdown</span>
+                  <span class="display-field-desc">List billed items settled by the invoice</span>
+                </div>
+              </label>
+
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showPaymentHistory" value="1" class="form-check-input" <%= rf.showPaymentHistory !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Installment History (Full Receipts)</span>
+                  <span class="display-field-desc">Table of all payments on consolidated receipts</span>
+                </div>
+              </label>
+
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showBalanceSummary" value="1" class="form-check-input" <%= rf.showBalanceSummary !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Invoice Balance Summary</span>
+                  <span class="display-field-desc">Show invoice total, paid to date &amp; balance due</span>
+                </div>
+              </label>
+
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showNotes" value="1" class="form-check-input" <%= rf.showNotes !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Payment Settlement Notes</span>
+                  <span class="display-field-desc">Show notes recorded with the payment</span>
+                </div>
+              </label>
+
+              <label class="form-check display-field-item">
+                <input type="checkbox" name="rec_showWatermark" value="1" class="form-check-input" <%= rf.showWatermark !== false ? 'checked' : '' %>>
+                <div class="display-field-info">
+                  <span class="display-field-label">Paid / Verified Stamp Badge</span>
+                  <span class="display-field-desc">Display official payment verification badge</span>
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Automatic Receipt Delivery Settings -->
+        <div class="surface-inset surface-inset-padded form-stack">
+          <div>
+            <h4 class="text-sm font-semibold m-0">Automatic receipt delivery</h4>
+            <p class="text-xs text-muted m-0">Email a PDF receipt to the client automatically.</p>
+          </div>
+
+          <div class="form-row">
+            <div class="form-stack">
+              <label class="form-check">
+                <input
+                  type="checkbox"
+                  id="autoSendPaymentReceipt"
+                  name="autoSendPaymentReceipt"
+                  value="1"
+                  class="form-check-input"
+                  <%= tenant.autoSendPaymentReceipt !== false ? 'checked' : '' %>
+                >
+                <span class="form-check-label">
+                  <strong>Auto-send receipt for every payment received</strong><br>
+                  <small class="text-xs text-muted">Partial or full, from any payment method.</small>
+                </span>
+              </label>
+
+              <label class="form-check">
+                <input
+                  type="checkbox"
+                  id="autoSendFinalReceipt"
+                  name="autoSendFinalReceipt"
+                  value="1"
+                  class="form-check-input"
+                  <%= tenant.autoSendFinalReceipt !== false ? 'checked' : '' %>
+                >
+                <span class="form-check-label">
+                  <strong>Auto-send final consolidated receipt when invoice is fully paid</strong><br>
+                  <small class="text-xs text-muted">Sent once the balance reaches zero.</small>
+                </span>
+              </label>
+            </div>
+
+            <div class="form-group">
+              <label for="autoReceiptChannel" class="form-label">Automatic receipt delivery channel</label>
+              <select id="autoReceiptChannel" name="autoReceiptChannel" class="form-select">
+                <option value="EMAIL" <%= recChannelVal === 'EMAIL' ? 'selected' : '' %>>Email Only (with PDF attachment)</option>
+                <option value="WHATSAPP" <%= recChannelVal === 'WHATSAPP' ? 'selected' : '' %>>WhatsApp Only (with PDF link)</option>
+                <option value="BOTH" <%= recChannelVal === 'BOTH' ? 'selected' : '' %>>Email &amp; WhatsApp (Both channels)</option>
+              </select>
+              <p class="form-hint">WhatsApp delivery requires WhatsApp notifications to be enabled below.</p>
+            </div>
+          </div>
         </div>
 
         <div class="form-group">
-          <label for="rec_receiptFooterNote" class="form-label">Receipt Footer Note</label>
-          <input 
-            type="text" 
-            id="rec_receiptFooterNote" 
-            name="rec_receiptFooterNote" 
-            class="form-input" 
+          <label for="rec_receiptFooterNote" class="form-label">Receipt footer note</label>
+          <input
+            type="text"
+            id="rec_receiptFooterNote"
+            name="rec_receiptFooterNote"
+            class="form-input"
             value="<%= rf.receiptFooterNote || 'Thank you for your payment. For any billing queries, contact our accounts department.' %>"
             placeholder="Official acknowledgement footnote on PDF receipts"
           >
@@ -638,29 +1128,528 @@
       </div>
     </div>
 
+    <!-- Client Notifications: Tenant-Only Outbound Email & WhatsApp (hidden for Platform Super Admin) -->
+    <%
+      const nq = typeof notificationQuota !== 'undefined' && notificationQuota ? notificationQuota : null;
+      const emailMode = tenant.emailProviderMode === 'TENANT_CUSTOM' ? 'TENANT_CUSTOM' : 'PLATFORM';
+      const waMode = tenant.whatsappProviderMode === 'TENANT_CUSTOM' ? 'TENANT_CUSTOM' : 'PLATFORM';
+      const platStatus = typeof platformNotificationStatus !== 'undefined' && platformNotificationStatus
+        ? platformNotificationStatus
+        : { emailEnabled: true, whatsappEnabled: false };
+    %>
+    <% if (!isPlatformAdminUser && credentialAdmin) { %>
+    <div class="card mb-6" id="email-settings-card">
+      <div class="card-header flex-between flex-wrap gap-2">
+        <div>
+          <h2 class="card-title">Outbound email delivery</h2>
+          <p class="text-xs text-muted m-0">Send invoices, reminders and receipts from the platform or your own mail server.</p>
+        </div>
+        <span class="badge badge-subtle">
+          <%= emailMode === 'TENANT_CUSTOM' ? 'Custom SMTP' : 'Platform email' %>
+        </span>
+      </div>
+      <div class="card-body form-stack">
+        <input type="hidden" name="has_notification_settings" value="1">
+
+        <% if (nq && emailMode === 'PLATFORM') { %>
+          <div class="quota-meter-row">
+            <div>
+              <div class="text-xs text-muted">Platform Email Allowance (<%= nq.usageMonth %>)</div>
+              <div class="text-sm font-semibold">
+                <% if (nq.email.isUnlimited) { %>
+                  Unlimited (Exempt)
+                <% } else { %>
+                  <%= nq.email.usedPlatformThisMonth %> of <%= nq.email.monthlyLimit %> free emails used (<%= nq.email.remaining %> remaining)
+                <% } %>
+              </div>
+            </div>
+            <span class="text-xs text-muted">Switch to Custom SMTP for unlimited sending</span>
+          </div>
+        <% } %>
+
+        <div class="msg-mode-grid">
+          <label class="msg-mode-card<%= emailMode === 'PLATFORM' ? ' is-selected' : '' %>" data-email-mode-card="PLATFORM">
+            <input type="radio" name="emailProviderMode" value="PLATFORM" class="form-check-input mt-1" <%= emailMode === 'PLATFORM' ? 'checked' : '' %>>
+            <div>
+              <div class="text-sm font-semibold">Use Platform Email</div>
+              <div class="text-xs text-muted">Zero setup required. Automated messages display your company name and count toward your package monthly allowance.</div>
+            </div>
+          </label>
+
+          <label class="msg-mode-card<%= emailMode === 'TENANT_CUSTOM' ? ' is-selected' : '' %>" data-email-mode-card="TENANT_CUSTOM">
+            <input type="radio" name="emailProviderMode" value="TENANT_CUSTOM" class="form-check-input mt-1" <%= emailMode === 'TENANT_CUSTOM' ? 'checked' : '' %>>
+            <div>
+              <div class="text-sm font-semibold">Use Custom SMTP Credentials</div>
+              <div class="text-xs text-muted">Send directly from your own domain (Gmail, Zoho, Microsoft 365, or cPanel SMTP) with no platform message limits.</div>
+            </div>
+          </label>
+        </div>
+
+        <div id="customSmtpPanel" class="<%= emailMode === 'TENANT_CUSTOM' ? '' : 'hidden' %> form-stack">
+          <div class="form-row-3">
+            <div class="form-group">
+              <label for="customSmtpHost" class="form-label">SMTP host *</label>
+              <input type="text" id="customSmtpHost" name="customSmtpHost" class="form-input" value="<%= tenant.customSmtpHost || '' %>" placeholder="e.g. smtp.gmail.com">
+            </div>
+            <div class="form-group">
+              <label for="customSmtpPort" class="form-label">SMTP port</label>
+              <input type="number" id="customSmtpPort" name="customSmtpPort" class="form-input" value="<%= tenant.customSmtpPort || 587 %>" min="1" max="65535">
+            </div>
+            <div class="form-group align-end">
+              <label class="form-check">
+                <input type="checkbox" id="customSmtpSecure" name="customSmtpSecure" class="form-check-input" value="1" <%= tenant.customSmtpSecure ? 'checked' : '' %>>
+                <span class="form-check-label">Use SSL/TLS (Port 465)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="customSmtpUser" class="form-label">SMTP username *</label>
+              <input type="text" id="customSmtpUser" name="customSmtpUser" class="form-input" value="<%= tenant.customSmtpUser || '' %>" placeholder="billing@yourcompany.com" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label for="customSmtpPass" class="form-label">SMTP password / app password *</label>
+              <div class="secret-input-wrapper">
+                <input type="password" id="customSmtpPass" name="customSmtpPass" class="form-input" value="<%= typeof savedCustomSmtpPass !== 'undefined' ? savedCustomSmtpPass : '' %>" placeholder="Enter SMTP password" autocomplete="new-password">
+                <button type="button" class="input-toggle-password" data-toggle-secret="customSmtpPass" aria-label="Show or hide SMTP password" aria-pressed="false" title="Show value">
+                  <i class="uil uil-eye" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <div class="form-group">
+              <label for="customSmtpFromName" class="form-label">Sender display name</label>
+              <input type="text" id="customSmtpFromName" name="customSmtpFromName" class="form-input" value="<%= tenant.customSmtpFromName || tenant.name %>" placeholder="<%= tenant.name %>">
+            </div>
+            <div class="form-group">
+              <label for="customSmtpFromEmail" class="form-label">Sender email address</label>
+              <input type="email" id="customSmtpFromEmail" name="customSmtpFromEmail" class="form-input" value="<%= tenant.customSmtpFromEmail || '' %>" placeholder="billing@yourcompany.com">
+            </div>
+            <div class="form-group">
+              <label for="customSmtpReplyTo" class="form-label">Reply-to address</label>
+              <input type="email" id="customSmtpReplyTo" name="customSmtpReplyTo" class="form-input" value="<%= tenant.customSmtpReplyTo || tenant.email || '' %>" placeholder="accounts@yourcompany.com">
+            </div>
+          </div>
+
+          <div class="surface-inset form-stack">
+            <div class="inline-action-row">
+              <div class="form-group">
+                <label for="tenantTestEmailRecipient" class="form-label">Test recipient email (optional)</label>
+                <input type="email" id="tenantTestEmailRecipient" class="form-input" placeholder="<%= tenant.email || 'you@yourcompany.com' %>">
+              </div>
+              <button type="button" class="btn btn-secondary inline-action-btn" id="btnTestTenantEmail">
+                <i class="uil uil-envelope-check"></i>
+                <span>Test custom SMTP</span>
+              </button>
+            </div>
+            <div id="tenantEmailTestResult" class="hidden"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Client Notifications: WhatsApp Business API & Automated Invoice Reminders -->
+    <div class="card mb-6" id="whatsapp-settings-card">
+      <div class="card-header flex-between flex-wrap gap-2">
+        <div>
+          <h2 class="card-title">WhatsApp Business API &amp; automated reminders</h2>
+          <p class="text-xs text-muted m-0">Send payment links on WhatsApp when recurring invoices are issued or due.</p>
+        </div>
+        <label class="form-check">
+          <input type="checkbox" id="whatsappEnabled" name="whatsappEnabled" class="form-check-input" value="1" <%= tenant.whatsappEnabled ? 'checked' : '' %>>
+          <span class="form-check-label font-semibold">Enable WhatsApp</span>
+        </label>
+      </div>
+
+      <div class="card-body form-stack" id="whatsappConfigBody">
+        <% if (nq && waMode === 'PLATFORM') { %>
+          <div class="quota-meter-row">
+            <div>
+              <div class="text-xs text-muted">Platform WhatsApp Allowance (<%= nq.usageMonth %>)</div>
+              <div class="text-sm font-semibold">
+                <% if (nq.whatsapp.isUnlimited) { %>
+                  Unlimited (Exempt)
+                <% } else { %>
+                  <%= nq.whatsapp.usedPlatformThisMonth %> of <%= nq.whatsapp.monthlyLimit %> free messages used (<%= nq.whatsapp.remaining %> remaining)
+                <% } %>
+              </div>
+            </div>
+            <span class="text-xs text-muted">Add your own Meta WhatsApp API for unlimited volume</span>
+          </div>
+        <% } %>
+
+        <div class="msg-mode-grid">
+          <label class="msg-mode-card<%= waMode === 'PLATFORM' ? ' is-selected' : '' %>" data-wa-mode-card="PLATFORM">
+            <input type="radio" name="whatsappProviderMode" value="PLATFORM" class="form-check-input mt-1" <%= waMode === 'PLATFORM' ? 'checked' : '' %>>
+            <div>
+              <div class="text-sm font-semibold">Use Platform WhatsApp API</div>
+              <div class="text-xs text-muted">
+                Uses the platform's Meta WhatsApp Business number. Messages clearly show they are automated on behalf of <strong><%= tenant.name %></strong>.
+                <% if (!platStatus.whatsappEnabled) { %>
+                  (Currently awaiting platform admin activation.)
+                <% } %>
+              </div>
+            </div>
+          </label>
+
+          <label class="msg-mode-card<%= waMode === 'TENANT_CUSTOM' ? ' is-selected' : '' %>" data-wa-mode-card="TENANT_CUSTOM">
+            <input type="radio" name="whatsappProviderMode" value="TENANT_CUSTOM" class="form-check-input mt-1" <%= waMode === 'TENANT_CUSTOM' ? 'checked' : '' %>>
+            <div>
+              <div class="text-sm font-semibold">Use Own WhatsApp API Credentials</div>
+              <div class="text-xs text-muted">Connect your own Meta WhatsApp Business Cloud API number for direct branded sending with no platform quota limits.</div>
+            </div>
+          </label>
+        </div>
+
+        <!-- Platform Template Preview -->
+        <div id="platformWhatsappPreviewBox" class="<%= waMode === 'PLATFORM' ? '' : 'hidden' %> form-stack">
+          <div class="notice-banner notice-banner-info">
+            <i class="uil uil-info-circle notice-banner-icon"></i>
+            <div class="notice-banner-content">
+              <strong class="notice-banner-title">Sent via Shared Platform WhatsApp Number</strong>
+              <p class="notice-banner-text m-0">
+                No Meta app or template setup is needed in Platform mode. Every outbound WhatsApp reminder and payment confirmation clearly states it is sent <strong>on behalf of <%= tenant.name %></strong>.
+              </p>
+            </div>
+          </div>
+          <div>
+            <label class="form-label">Platform automated WhatsApp message preview</label>
+            <div class="msg-preview-box">Automated billing notification sent on behalf of *<%= tenant.name %>*.
+
+Hello Client Name,
+
+Your invoice *INV-2026-0001* for *KES 25,000.00* is ready for payment and due on 15 Dec 2026.
+
+Pay securely online (M-Pesa or Card):
+<%= appUrl.replace(/\/$/, '') %>/pay/invoice-payment-link
+
+This is an automated billing reminder. Please contact your service provider directly if you have any questions.</div>
+          </div>
+        </div>
+
+        <!-- Custom Tenant WhatsApp Cloud API Credentials -->
+        <div id="customWhatsappPanel" class="<%= waMode === 'TENANT_CUSTOM' ? '' : 'hidden' %> form-stack">
+          <div class="form-row-3">
+            <div class="form-group">
+              <label for="whatsappPhoneNumberId" class="form-label">Meta phone number ID *</label>
+              <input type="text" id="whatsappPhoneNumberId" name="whatsappPhoneNumberId" class="form-input" value="<%= tenant.whatsappPhoneNumberId || '' %>" placeholder="e.g. 109283746512345">
+            </div>
+            <div class="form-group">
+              <label for="whatsappBusinessAccountId" class="form-label">Business account ID (optional)</label>
+              <input type="text" id="whatsappBusinessAccountId" name="whatsappBusinessAccountId" class="form-input" value="<%= tenant.whatsappBusinessAccountId || '' %>" placeholder="WABA ID">
+            </div>
+            <div class="form-group">
+              <label for="whatsappApiVersion" class="form-label">Graph API version</label>
+              <input type="text" id="whatsappApiVersion" name="whatsappApiVersion" class="form-input" value="<%= tenant.whatsappApiVersion || 'v21.0' %>" placeholder="v21.0">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="whatsappAccessToken" class="form-label">Permanent access token *</label>
+              <div class="secret-input-wrapper">
+                <input type="password" id="whatsappAccessToken" name="whatsappAccessToken" class="form-input font-mono text-xs" value="<%= typeof savedCustomWhatsappToken !== 'undefined' ? savedCustomWhatsappToken : '' %>" placeholder="EAAG..." autocomplete="new-password">
+                <button type="button" class="input-toggle-password" data-toggle-secret="whatsappAccessToken" aria-label="Show or hide permanent access token" aria-pressed="false" title="Show value">
+                  <i class="uil uil-eye" aria-hidden="true"></i>
+                </button>
+              </div>
+              <p class="form-hint">Stored encrypted (AES-256-GCM).</p>
+            </div>
+            <div class="form-group">
+              <label for="whatsappAppSecret" class="form-label">Meta app secret (optional — recommended)</label>
+              <div class="secret-input-wrapper">
+                <input type="password" id="whatsappAppSecret" name="whatsappAppSecret" class="form-input font-mono text-xs" value="<%= typeof savedCustomWhatsappAppSecret !== 'undefined' ? savedCustomWhatsappAppSecret : '' %>" placeholder="Meta App Dashboard → App Settings → Basic" autocomplete="new-password">
+                <button type="button" class="input-toggle-password" data-toggle-secret="whatsappAppSecret" aria-label="Show or hide Meta app secret" aria-pressed="false" title="Show value">
+                  <i class="uil uil-eye" aria-hidden="true"></i>
+                </button>
+              </div>
+              <p class="form-hint">Verifies <code>X-Hub-Signature-256</code> HMAC headers on webhook callbacks.</p>
+            </div>
+          </div>
+
+          <% if (typeof tenantWhatsappWebhook !== 'undefined' && tenantWhatsappWebhook) { %>
+            <!-- Tenant Custom Meta Webhook Configuration -->
+            <div class="surface-inset surface-inset-padded form-stack">
+              <div class="flex-between flex-wrap gap-2">
+                <div>
+                  <h3 class="text-sm font-semibold m-0">Meta webhook setup (your own WhatsApp app)</h3>
+                  <p class="text-xs text-muted m-0">
+                    In your Meta app: <strong>WhatsApp &rarr; Configuration &rarr; Webhooks</strong>. Paste both values, verify, then subscribe to <code>messages</code>.
+                  </p>
+                </div>
+                <span class="badge <%= tenantWhatsappWebhook.verifiedAt ? 'badge-success' : 'badge-subtle' %>" id="tenantWaWebhookBadge">
+                  <% if (tenantWhatsappWebhook.verifiedAt) { %>
+                    Webhook Verified
+                  <% } else { %>
+                    Pending Meta Verification
+                  <% } %>
+                </span>
+              </div>
+
+              <div class="form-group m-0">
+                <label class="form-label" for="tenantWhatsappCallbackUrl">Workspace callback URL</label>
+                <div class="flex gap-2">
+                  <input
+                    type="text"
+                    id="tenantWhatsappCallbackUrl"
+                    class="form-input font-mono text-xs flex-1 min-w-0"
+                    value="<%= tenantWhatsappWebhook.callbackUrl %>"
+                    readonly
+                  >
+                  <button type="button" class="btn btn-secondary btn-sm" data-copy-field="tenantWhatsappCallbackUrl" data-copy-label="WhatsApp Callback URL" title="Copy callback URL">
+                    <i class="uil uil-copy"></i>
+                    <span>Copy</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-group m-0">
+                <label class="form-label" for="tenantWhatsappVerifyToken">Workspace verify token</label>
+                <div class="flex gap-2">
+                  <input
+                    type="password"
+                    id="tenantWhatsappVerifyToken"
+                    class="form-input font-mono text-xs flex-1 min-w-0"
+                    value="<%= tenantWhatsappWebhook.verifyToken %>"
+                    readonly
+                    autocomplete="off"
+                  >
+                  <button type="button" class="btn btn-secondary btn-sm" data-toggle-secret="tenantWhatsappVerifyToken" title="Show or hide verify token">
+                    <i class="uil uil-eye"></i>
+                    <span>Show</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-copy-field="tenantWhatsappVerifyToken" data-copy-label="WhatsApp Verify Token" title="Copy verify token">
+                    <i class="uil uil-copy"></i>
+                    <span>Copy</span>
+                  </button>
+                </div>
+                <p class="form-hint">
+                  Unique to your organization and encrypted at rest.
+                  <% if (tenantWhatsappWebhook.verifiedAt) { %>
+                    Verified by Meta: <strong><%= new Date(tenantWhatsappWebhook.verifiedAt).toLocaleString() %></strong>.
+                  <% } %>
+                  <% if (tenantWhatsappWebhook.lastEventAt) { %>
+                    Last event: <strong><%= new Date(tenantWhatsappWebhook.lastEventAt).toLocaleString() %></strong>.
+                  <% } %>
+                </p>
+              </div>
+
+              <div class="flex-align-center flex-wrap gap-3">
+                <button type="button" class="btn btn-secondary btn-sm" id="btnShowRotateTenantWaWebhook">
+                  <i class="uil uil-sync"></i>
+                  <span>Regenerate URL &amp; verify token</span>
+                </button>
+                <span class="text-xs text-muted">Regenerating replaces your existing Callback URL and Verify Token immediately.</span>
+              </div>
+
+              <div id="tenantWaRotateConfirmBox" class="notice-banner notice-banner-warning hidden">
+                <i class="uil uil-exclamation-triangle notice-banner-icon"></i>
+                <div class="notice-banner-content">
+                  <strong class="notice-banner-title">Confirm Webhook Credential Rotation</strong>
+                  <p class="notice-banner-text mb-2">Your current Callback URL and Verify Token will stop working immediately. Paste the new values into Meta Developers and click Verify and save.</p>
+                  <div class="flex gap-2 flex-wrap">
+                    <button type="button" class="btn btn-danger btn-sm" id="btnConfirmRotateTenantWaWebhook">
+                      <i class="uil uil-sync"></i>
+                      <span>Yes, regenerate now</span>
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btnCancelRotateTenantWaWebhook">
+                      <span>Cancel</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          <% } %>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="whatsappTemplateName" class="form-label">Approved Meta template name (optional)</label>
+              <input type="text" id="whatsappTemplateName" name="whatsappTemplateName" class="form-input" value="<%= tenant.whatsappTemplateName || '' %>" placeholder="e.g. invoice_payment_reminder">
+              <p class="form-hint">Body parameters: {{1}} Client Name, {{2}} Invoice #, {{3}} Amount, {{4}} Due Date, {{5}} Payment Link.</p>
+            </div>
+            <div class="form-group">
+              <label for="whatsappTemplateLang" class="form-label">Template language</label>
+              <input type="text" id="whatsappTemplateLang" name="whatsappTemplateLang" class="form-input" value="<%= tenant.whatsappTemplateLang || 'en' %>" placeholder="en">
+            </div>
+          </div>
+
+          <!-- Tenant Onboarding Guide: Exact Meta Template Format -->
+          <div class="surface-inset surface-inset-padded form-stack" id="tenantWhatsappTemplateGuide">
+            <div class="flex-between flex-wrap gap-2">
+              <div>
+                <h3 class="text-sm font-semibold m-0">Meta template setup guide (create in Meta developers &rarr; templates)</h3>
+                <p class="text-xs text-muted m-0">
+                  In <strong>WhatsApp Manager &rarr; Message templates</strong>, create a <strong>Utility</strong> template with no header or buttons and paste the body below.
+                </p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" data-copy-field="tenantWhatsappTemplateSample" data-copy-label="Meta Template Body">
+                <i class="uil uil-copy"></i>
+                <span>Copy template body</span>
+              </button>
+            </div>
+
+            <dl class="spec-list">
+              <div><dt>Name</dt><dd><code>invoice_payment_reminder</code></dd></div>
+              <div><dt>Category</dt><dd>Utility</dd></div>
+              <div><dt>Language</dt><dd>en or en_US</dd></div>
+              <div><dt>Header and buttons</dt><dd>None</dd></div>
+              <div><dt>Body parameters</dt><dd>5</dd></div>
+            </dl>
+
+            <div class="form-group m-0">
+              <label class="form-label" for="tenantWhatsappTemplateSample">Exact template body (paste into Meta)</label>
+              <textarea id="tenantWhatsappTemplateSample" class="wa-template-textarea" readonly>Hello {{1}},
+
+Your invoice *{{2}}* for *{{3}}* is ready for payment and due on {{4}}.
+
+Pay securely online (M-Pesa or Card):
+{{5}}
+
+Thank you for your business. Please contact our accounts desk if you have any questions.</textarea>
+            </div>
+
+            <div>
+              <label class="form-label">Variable mapping &amp; sample values (enter in Meta template review)</label>
+              <div class="wa-param-grid">
+                <div class="wa-param-item">
+                  <span class="wa-param-key"><code>{{1}}</code> Client Name</span>
+                  <span class="wa-param-sample">Sample: Jane Mwangi</span>
+                </div>
+                <div class="wa-param-item">
+                  <span class="wa-param-key"><code>{{2}}</code> Invoice Number</span>
+                  <span class="wa-param-sample">Sample: INV-2026-0042</span>
+                </div>
+                <div class="wa-param-item">
+                  <span class="wa-param-key"><code>{{3}}</code> Amount Due</span>
+                  <span class="wa-param-sample">Sample: KES 25,000.00</span>
+                </div>
+                <div class="wa-param-item">
+                  <span class="wa-param-key"><code>{{4}}</code> Due Date</span>
+                  <span class="wa-param-sample">Sample: 15 Dec 2026</span>
+                </div>
+                <div class="wa-param-item">
+                  <span class="wa-param-key"><code>{{5}}</code> Online Payment Link</span>
+                  <span class="wa-param-sample">Sample: <%= appUrl.replace(/\/$/, '') %>/pay/example-token</span>
+                </div>
+              </div>
+              <p class="form-hint mt-2">
+                Use {{1}}&ndash;{{5}} once each, in order, with text before the first and after the last; anything else triggers Meta error <code>#132000</code>. Once approved, enter the template name and language code (<code>en</code> or <code>en_US</code>) above.
+              </p>
+            </div>
+
+            <div>
+              <label class="form-label">Sample WhatsApp message preview (how your client sees it)</label>
+              <div class="msg-preview-box">Hello Jane Mwangi,
+
+Your invoice *INV-2026-0042* for *KES 25,000.00* is ready for payment and due on 15 Dec 2026.
+
+Pay securely online (M-Pesa or Card):
+<%= appUrl.replace(/\/$/, '') %>/pay/example-token
+
+Thank you for your business. Please contact our accounts desk if you have any questions.</div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="whatsappReminderNote" class="form-label">Optional footer note (custom API text mode)</label>
+            <input type="text" id="whatsappReminderNote" name="whatsappReminderNote" class="form-input" value="<%= tenant.whatsappReminderNote || '' %>" placeholder="e.g. Need help? Call our accounts desk on +254 700 000 000" maxlength="500">
+          </div>
+        </div>
+
+        <!-- Automation Toggles -->
+        <div class="form-stack">
+          <label class="form-check">
+            <input type="checkbox" id="whatsappAutoInvoiceReminders" name="whatsappAutoInvoiceReminders" class="form-check-input" value="1" <%= tenant.whatsappAutoInvoiceReminders !== false ? 'checked' : '' %>>
+            <span class="form-check-label">Automatically send WhatsApp payment links when recurring invoices are generated or due</span>
+          </label>
+          <p class="form-hint m-0">
+            WhatsApp receipts follow the <a href="#receipt-settings-card" class="text-primary font-semibold">receipt settings</a> above.
+          </p>
+        </div>
+
+        <!-- Test WhatsApp Connection -->
+        <div class="surface-inset form-stack">
+          <div class="inline-action-row">
+            <div class="form-group">
+              <label for="tenantTestWhatsappPhone" class="form-label">Test phone number (optional, e.g. 254712345678)</label>
+              <input type="text" id="tenantTestWhatsappPhone" class="form-input" placeholder="<%= tenant.phone || '254712345678' %>">
+            </div>
+            <button type="button" class="btn btn-secondary inline-action-btn" id="btnTestTenantWhatsapp">
+              <i class="uil uil-whatsapp"></i>
+              <span>Verify WhatsApp connection</span>
+            </button>
+          </div>
+          <div id="tenantWhatsappTestResult" class="hidden"></div>
+        </div>
+      </div>
+    </div>
+    <% } %>
+
     <!-- Save Button -->
     <div class="form-actions mb-8">
       <button type="submit" class="btn btn-primary" id="btn-save-settings">
         <i class="uil uil-save"></i>
-        <span>Save All Settings</span>
+        <span><%= isPlatformAdminUser ? 'Save workspace settings' : 'Save all settings' %></span>
       </button>
     </div>
   </form>
+
+  <% if (isPlatformAdminUser && typeof platformAdminNotifications !== 'undefined' && platformAdminNotifications) { %>
+    <!-- Platform Admin Only: Shared Platform Email (SMTP) & WhatsApp Cloud API -->
+    <form action="/admin/notifications" method="POST" class="form-stack mb-8" id="platform-admin-messaging-form">
+      <!-- TODO(security): Enforce CSRF synchronizer token when global CSRF middleware is enabled -->
+      <input type="hidden" name="returnTo" value="/settings">
+
+      <div class="notice-banner notice-banner-info">
+        <i class="uil uil-shield-check notice-banner-icon"></i>
+        <div class="notice-banner-content flex-between flex-wrap gap-2">
+          <div>
+            <strong class="notice-banner-title">Platform-Level Messaging API Setup</strong>
+            <p class="notice-banner-text m-0">You are signed in as Platform Admin. Configure the shared Platform Email (SMTP) and Platform WhatsApp Business Cloud API below.</p>
+          </div>
+          <a href="/admin/notifications" class="btn btn-secondary btn-sm">
+            <i class="uil uil-chart-bar"></i>
+            <span>Quotas &amp; monthly usage</span>
+          </a>
+        </div>
+      </div>
+
+      <%- include('../../partials/platform-messaging-settings', {
+        settings: platformAdminNotifications.settings,
+        platformWhatsappWebhook: platformAdminNotifications.platformWhatsappWebhook,
+        savedPlatformSmtpPass: platformAdminNotifications.savedPlatformSmtpPass,
+        savedPlatformWhatsappToken: platformAdminNotifications.savedPlatformWhatsappToken,
+        savedPlatformWhatsappAppSecret: platformAdminNotifications.savedPlatformWhatsappAppSecret,
+        appName,
+        appUrl,
+      }) %>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" id="btn-save-platform-messaging" data-loading-text="Saving...">
+          <i class="uil uil-check"></i>
+          <span>Save platform API settings</span>
+        </button>
+      </div>
+    </form>
+  <% } %>
 
   <% if (typeof storageMetrics !== 'undefined' && storageMetrics) { %>
     <!-- Storage & Cloud Quota Tracking -->
     <div class="card mb-6">
       <div class="card-header flex-between">
-        <h2 class="card-title">Storage Quota</h2>
+        <h2 class="card-title">Storage quota</h2>
         <span class="badge <%= storageMetrics.isOverQuota ? 'badge-danger' : 'badge-success' %>">
-          <%= storageMetrics.isOverQuota ? 'Limit Exceeded' : 'Within Limit' %>
+          <%= storageMetrics.isOverQuota ? 'Limit exceeded' : 'Within limit' %>
         </span>
       </div>
       <div class="card-body">
         <div class="dashboard-grid">
           <div>
             <div class="flex-align-center gap-2 mb-2">
-              <strong style="font-size: 1.5rem;"><%= storageMetrics.usedMb %> MB</strong>
+              <strong class="storage-used-figure"><%= storageMetrics.usedMb %> MB</strong>
               <span class="text-sm text-muted">of <%= storageMetrics.allocatedMb %> MB</span>
             </div>
             <p class="text-xs text-secondary mb-3">
@@ -668,7 +1657,7 @@
             </p>
             <% const setStorageClass = storageMetrics.isOverQuota ? 'progress-fill-danger' : (storageMetrics.percentUsed >= 80 ? 'progress-fill-warning' : ''); %>
             <div class="progress-track">
-              <div class="progress-fill <%= setStorageClass %>" style="width: <%= Math.min(100, storageMetrics.percentUsed) %>%;"></div>
+              <div class="progress-fill <%= setStorageClass %>" data-width-pct="<%= Math.min(100, storageMetrics.percentUsed) %>"></div>
             </div>
           </div>
 
@@ -691,15 +1680,66 @@
     </div>
   <% } %>
 
+  <% if (typeof recentNotificationLogs !== 'undefined' && recentNotificationLogs && recentNotificationLogs.length > 0) { %>
+    <!-- Recent Outbound Notification Deliveries -->
+    <div class="card mb-6">
+      <div class="card-header">
+        <h2 class="card-title">Recent outbound notifications</h2>
+      </div>
+      <div class="card-body-table">
+        <div class="table-responsive">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Channel</th>
+                <th>Provider</th>
+                <th>Recipient</th>
+                <th>Event</th>
+                <th>Status</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% recentNotificationLogs.forEach(function(log) { %>
+                <tr>
+                  <td data-label="Channel"><strong><%= log.channel %></strong></td>
+                  <td data-label="Provider"><span class="badge badge-subtle"><%= log.providerMode === 'TENANT_CUSTOM' ? 'Custom' : 'Platform' %></span></td>
+                  <td data-label="Recipient"><%= log.recipient %></td>
+                  <td data-label="Event" class="text-xs text-muted"><%= humanize(log.eventType) %></td>
+                  <td data-label="Status">
+                    <% if (log.deliveryStatus === 'READ') { %>
+                      <span class="badge badge-info">Read</span>
+                    <% } else if (log.deliveryStatus === 'DELIVERED') { %>
+                      <span class="badge badge-success">Delivered</span>
+                    <% } else if (log.deliveryStatus === 'FAILED') { %>
+                      <span class="badge badge-danger">Delivery failed</span>
+                    <% } else if (log.status === 'SENT' || log.status === 'SIMULATED') { %>
+                      <span class="badge badge-success"><%= log.status === 'SIMULATED' ? 'Simulated' : 'Sent' %></span>
+                    <% } else if (log.status === 'BLOCKED_QUOTA') { %>
+                      <span class="badge badge-warning">Quota reached</span>
+                    <% } else { %>
+                      <span class="badge badge-danger">Failed</span>
+                    <% } %>
+                  </td>
+                  <td data-label="Date" class="text-xs text-muted"><%= new Date(log.createdAt).toLocaleString() %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  <% } %>
+
   <!-- Platform Support Card -->
   <div class="support-banner-card mb-6">
     <div class="support-banner-body">
       <div class="flex-align-center gap-3">
         <div class="support-banner-icon">
-          <i class="uil uil-headset"></i>
+          <i class="uil uil-headphones-alt"></i>
         </div>
         <div>
-          <h4 class="support-banner-title">Technical Support</h4>
+          <h4 class="support-banner-title">Technical support</h4>
           <p class="support-banner-desc">
             Need help with M-Pesa Daraja, card gateways, or workspace setup?
           </p>
@@ -715,106 +1755,8 @@
   </div>
 </div>
 
-<script>
-  function appendTestResultLine(parent, iconClass, label, message, toneClass) {
-    var row = document.createElement('div');
-    row.className = 'text-sm mt-1 ' + (toneClass || 'text-secondary');
-    var icon = document.createElement('i');
-    icon.className = 'uil ' + iconClass;
-    row.appendChild(icon);
-    row.appendChild(document.createTextNode(' '));
-    var strong = document.createElement('strong');
-    strong.textContent = label + ': ';
-    row.appendChild(strong);
-    row.appendChild(document.createTextNode(message || ''));
-    parent.appendChild(row);
-  }
-
-  async function runPaymentTest() {
-    var btn = document.getElementById('btnTestPayment');
-    var resultBox = document.getElementById('paymentTestResult');
-
-    if (window.PlatformUI) {
-      window.PlatformUI.setButtonLoading(btn, true, 'Testing...');
-    } else {
-      btn.disabled = true;
-    }
-    resultBox.style.display = 'none';
-    resultBox.replaceChildren();
-
-    try {
-      var payload = {
-        darajaConsumerKey: document.getElementById('darajaConsumerKey') ? document.getElementById('darajaConsumerKey').value : '',
-        darajaConsumerSecret: document.getElementById('darajaConsumerSecret') ? document.getElementById('darajaConsumerSecret').value : '',
-        darajaPasskey: document.getElementById('darajaPasskey') ? document.getElementById('darajaPasskey').value : '',
-        darajaShortcode: document.getElementById('darajaShortcode') ? document.getElementById('darajaShortcode').value : '',
-        darajaEnvironment: document.getElementById('darajaEnvironment') ? document.getElementById('darajaEnvironment').value : 'sandbox',
-        cardGatewayProvider: document.getElementById('cardGatewayProvider') ? document.getElementById('cardGatewayProvider').value : 'STRIPE',
-        cardPublicKey: document.getElementById('cardPublicKey') ? document.getElementById('cardPublicKey').value : '',
-        cardSecretKey: document.getElementById('cardSecretKey') ? document.getElementById('cardSecretKey').value : '',
-        cardEnabled: document.getElementById('cardEnabled') ? document.getElementById('cardEnabled').checked : false,
-      };
-
-      var res = await fetch('/settings/test-payment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      var data = await res.json();
-
-      resultBox.className = 'notice-banner mt-4 ' + (data.success ? 'notice-banner-success' : 'notice-banner-danger');
-      resultBox.style.display = 'flex';
-
-      var content = document.createElement('div');
-      content.className = 'notice-banner-content';
-      var title = document.createElement('strong');
-      title.className = 'notice-banner-title';
-      title.textContent = 'Gateway Verification Results';
-      content.appendChild(title);
-
-      if (data.mpesa && data.mpesa.tested) {
-        appendTestResultLine(
-          content,
-          data.mpesa.success ? 'uil-check-circle' : 'uil-exclamation-triangle',
-          'M-Pesa',
-          data.mpesa.message,
-          data.mpesa.success ? 'text-success' : 'text-danger'
-        );
-      } else {
-        appendTestResultLine(
-          content,
-          'uil-info-circle',
-          'M-Pesa',
-          data.mpesa ? data.mpesa.message : 'Not configured',
-          'text-muted'
-        );
-      }
-
-      if (data.card && data.card.tested) {
-        appendTestResultLine(
-          content,
-          data.card.success ? 'uil-check-circle' : 'uil-exclamation-triangle',
-          'Card Gateway',
-          data.card.message,
-          data.card.success ? 'text-success' : 'text-danger'
-        );
-      }
-
-      resultBox.replaceChildren(content);
-    } catch (err) {
-      resultBox.className = 'notice-banner notice-banner-danger mt-4';
-      resultBox.style.display = 'flex';
-      var errContent = document.createElement('div');
-      errContent.className = 'notice-banner-content';
-      appendTestResultLine(errContent, 'uil-times-circle', 'Connection check failed', err.message, 'text-danger');
-      resultBox.replaceChildren(errContent);
-    } finally {
-      if (window.PlatformUI) {
-        window.PlatformUI.setButtonLoading(btn, false);
-      } else {
-        btn.disabled = false;
-      }
-    }
-  }
-</script>
+<script src="/js/settings.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
+<% if (typeof isSuperAdmin !== 'undefined' && isSuperAdmin) { %>
+  <script src="/js/admin-notifications.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
+<% } %>
 

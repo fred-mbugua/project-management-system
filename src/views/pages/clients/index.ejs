@@ -6,12 +6,11 @@
   <div class="page-header">
     <div class="page-title-group">
       <h1 class="page-title">Clients</h1>
-      <p class="page-subtitle">Customer accounts, contacts, and KRA tax details.</p>
     </div>
     <div class="page-actions">
       <a href="/clients/new" class="btn btn-primary" id="btn-add-client">
         <i class="uil uil-plus"></i>
-        <span>Add Client</span>
+        <span>Add client</span>
       </a>
     </div>
   </div>
@@ -21,7 +20,7 @@
     <form action="/clients" method="GET" class="filter-form">
       <div class="search-input-wrapper">
         <i class="uil uil-search"></i>
-        <input type="text" name="q" class="form-input" placeholder="Search client name, contact, email, phone, KRA PIN..." value="<%= (typeof filters !== 'undefined' && filters.search) ? filters.search : '' %>">
+        <input type="text" name="q" class="form-input" placeholder="Search client name, contact, email, phone, Tax ID..." value="<%= (typeof filters !== 'undefined' && filters.search) ? filters.search : '' %>">
       </div>
 
       <div class="date-filter-group">
@@ -57,13 +56,13 @@
           <table class="table">
             <thead>
               <tr>
-                <th>Client Name</th>
-                <th>Contact Person</th>
-                <th>Email &amp; Phone</th>
-                <th>Location</th>
-                <th>KRA PIN</th>
-                <th>Projects</th>
-                <th>Invoices</th>
+                <th>Client name</th>
+                <th data-mobile="hide">Contact person</th>
+                <th>Email &amp; phone</th>
+                <th data-mobile="hide">Location</th>
+                <th data-mobile="hide">Tax ID</th>
+                <th data-mobile="hide">Projects</th>
+                <th data-mobile="hide">Invoices</th>
                 <th>Status</th>
                 <th class="text-right">Actions</th>
               </tr>
@@ -77,12 +76,12 @@
                     </a>
                   </td>
                   <td data-label="Contact"><%= c.contact_person || '—' %></td>
-                  <td data-label="Email &amp; Phone">
+                  <td data-label="Email &amp; phone">
                     <div><%= c.email || '—' %></div>
                     <small class="text-xs text-muted"><%= c.phone || 'No phone' %></small>
                   </td>
                   <td data-label="Location"><%= c.city || 'Nairobi' %>, <%= c.country %></td>
-                  <td data-label="KRA PIN"><code><%= c.kra_pin || '—' %></code></td>
+                  <td data-label="Tax ID"><code><%= c.kra_pin || '—' %></code></td>
                   <td data-label="Projects"><span class="badge badge-subtle"><%= c.project_count %></span></td>
                   <td data-label="Invoices"><span class="badge badge-subtle"><%= c.invoice_count %></span></td>
                   <td data-label="Status">
@@ -100,11 +99,11 @@
                       </a>
                       <form action="/clients/<%= c.id %>/toggle-status" method="POST" class="inline-form">
                         <% if (c.is_active) { %>
-                          <button type="submit" class="btn btn-xs btn-outline-danger" title="Deactivate client" onclick="return confirm('Deactivate this client account?')">
+                          <button type="submit" class="btn btn-xs btn-outline-danger" title="Deactivate client" data-confirm="Deactivate this client account?">
                             <i class="uil uil-ban"></i>
                           </button>
                         <% } else { %>
-                          <button type="submit" class="btn btn-xs btn-outline-success" title="Activate client" onclick="return confirm('Re-activate this client account?')">
+                          <button type="submit" class="btn btn-xs btn-outline-success" title="Activate client" data-confirm="Re-activate this client account?" data-confirm-tone="primary">
                             <i class="uil uil-check"></i>
                           </button>
                         <% } %>

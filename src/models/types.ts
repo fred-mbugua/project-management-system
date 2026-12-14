@@ -83,9 +83,15 @@ export enum TaxType {
   VAT_16 = 'VAT_16',
   ZERO_RATED = 'ZERO_RATED',
   EXEMPT = 'EXEMPT',
+  NON_VAT = 'NON_VAT',
   WITHHOLDING_3 = 'WITHHOLDING_3',
   WITHHOLDING_5 = 'WITHHOLDING_5',
   CUSTOM = 'CUSTOM',
+}
+
+export enum TaxPricingMode {
+  EXCLUSIVE = 'EXCLUSIVE',
+  INCLUSIVE = 'INCLUSIVE',
 }
 
 export enum ExpenseCategory {
@@ -178,16 +184,46 @@ export interface SubscriptionPlan {
   monthlyPrice: number;
   annualPrice: number;
   price?: number;
+  priceUsd?: number | null;
   frequency?: string;
   intervalMonths?: number;
   description?: string;
   maxUsers: number;
   maxProjects: number;
   maxStorageMb: number;
+  freePlatformEmailsPerMonth: number;
+  freePlatformWhatsappPerMonth: number;
   features?: Record<string, any> | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export type ReceiptChannel = 'EMAIL' | 'WHATSAPP' | 'BOTH';
+
+export interface TenantReceiptFields {
+  showTenantLogo?: boolean;
+  showTenantAddress?: boolean;
+  showTenantEmail?: boolean;
+  showTenantPhone?: boolean;
+  showTenantKraPin?: boolean;
+  showClientEmail?: boolean;
+  showClientPhone?: boolean;
+  showClientAddress?: boolean;
+  showClientKraPin?: boolean;
+  showPaymentMethod?: boolean;
+  showMpesaRef?: boolean;
+  showBankDetails?: boolean;
+  showProject?: boolean;
+  showItemsBreakdown?: boolean;
+  showPaymentHistory?: boolean;
+  showBalanceSummary?: boolean;
+  showNotes?: boolean;
+  showWatermark?: boolean;
+  matchInvoiceTheme?: boolean;
+  receiptTemplate?: string;
+  receiptPrefix?: string;
+  receiptFooterNote?: string;
 }
 
 export interface TenantDisplayFields {
@@ -210,6 +246,8 @@ export interface TenantDisplayFields {
   showEtimsQr?: boolean;
 }
 
+export type TaxEinvoicingStatus = 'NOT_CONFIGURED' | 'PENDING' | 'ACTIVE' | 'FAILED';
+
 export interface Tenant {
   id: string;
   name: string;
@@ -228,6 +266,7 @@ export interface Tenant {
   accentColor: string;
   invoicePrefix: string;
   quotePrefix: string;
+  defaultCurrency?: string | null;
   invoiceTemplate?: string;
   displayFields?: TenantDisplayFields;
   invoiceNotes?: string | null;
@@ -239,13 +278,57 @@ export interface Tenant {
   darajaShortcode?: string | null;
   darajaShortcodeType: DarajaShortcodeType;
   darajaEnvironment: string;
+  darajaC2bEnabled?: boolean;
+  darajaC2bShortcode?: string | null;
+  darajaC2bConsumerKey?: string | null;
+  darajaC2bConsumerSecret?: string | null;
+  darajaC2bResponseType?: 'Completed' | 'Cancelled';
+  darajaC2bWebhookToken?: string | null;
+  darajaC2bRegisteredAt?: Date | null;
+  /** Tax-authority e-invoicing connection. Only ACTIVE tenants get a verification hash/QR on invoices. */
+  taxEinvoicingStatus?: TaxEinvoicingStatus;
+  taxEinvoicingActivatedAt?: Date | null;
+  etimsEnvironment?: 'sandbox' | 'production';
+  etimsBranchId?: string;
+  etimsDeviceSerial?: string | null;
+  etimsSdcId?: string | null;
+  etimsItemClassCode?: string | null;
+  etimsLastError?: string | null;
   cardGatewayProvider?: string | null;
   cardPublicKey?: string | null;
   cardSecretKey?: string | null;
   cardEnabled?: boolean;
-  receiptFields?: Record<string, any> | null;
+  receiptFields?: TenantReceiptFields | null;
+  autoSendPaymentReceipt?: boolean;
+  autoSendFinalReceipt?: boolean;
+  autoReceiptChannel?: ReceiptChannel;
   subscriptionExempt?: boolean;
   billingMode?: 'SUBSCRIPTION' | 'PAY_PER_DOC';
+  emailProviderMode?: 'PLATFORM' | 'TENANT_CUSTOM';
+  customSmtpHost?: string | null;
+  customSmtpPort?: number | null;
+  customSmtpSecure?: boolean;
+  customSmtpUser?: string | null;
+  customSmtpPassEnc?: string | null;
+  customSmtpFromName?: string | null;
+  customSmtpFromEmail?: string | null;
+  customSmtpReplyTo?: string | null;
+  whatsappEnabled?: boolean;
+  whatsappProviderMode?: 'PLATFORM' | 'TENANT_CUSTOM';
+  whatsappPhoneNumberId?: string | null;
+  whatsappBusinessAccountId?: string | null;
+  whatsappAccessTokenEnc?: string | null;
+  whatsappApiVersion?: string | null;
+  whatsappTemplateName?: string | null;
+  whatsappTemplateLang?: string | null;
+  whatsappAutoInvoiceReminders?: boolean;
+  whatsappPaymentReceipts?: boolean;
+  whatsappReminderNote?: string | null;
+  whatsappWebhookToken?: string | null;
+  whatsappVerifyTokenEnc?: string | null;
+  whatsappAppSecretEnc?: string | null;
+  whatsappWebhookVerifiedAt?: Date | null;
+  whatsappWebhookLastEventAt?: Date | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -370,7 +453,10 @@ export interface Task {
   priority: TaskPriority;
   estimatedHours?: number | null;
   actualHours?: number | null;
+  startDate?: Date | null;
   dueDate?: Date | null;
+  progressPct: number;
+  dependsOnTaskId?: string | null;
   completedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -390,6 +476,7 @@ export interface Quotation {
   taxAmount: number;
   discountAmount: number;
   totalAmount: number;
+  currency?: string;
   notes?: string | null;
   terms?: string | null;
   template?: string;
@@ -402,6 +489,8 @@ export interface Quotation {
   recipientCity?: string | null;
   recipientKraPin?: string | null;
   includeVat?: boolean;
+  taxType?: TaxType;
+  pricingMode?: TaxPricingMode;
   requiresDocPayment?: boolean;
   docPaymentStatus?: 'NOT_REQUIRED' | 'PENDING' | 'PAID';
   docPaymentAmount?: number | null;
@@ -442,6 +531,8 @@ export interface Invoice {
   totalAmount: number;
   amountPaid: number;
   balanceDue: number;
+  currency?: string;
+  fullReceiptNumber?: string | null;
   notes?: string | null;
   terms?: string | null;
   template: string;
@@ -451,6 +542,8 @@ export interface Invoice {
   tenantKraPin?: string | null;
   clientKraPin?: string | null;
   includeVat?: boolean;
+  taxType?: TaxType;
+  pricingMode?: TaxPricingMode;
   recipientName?: string | null;
   recipientEmail?: string | null;
   recipientPhone?: string | null;
@@ -554,6 +647,7 @@ export interface MaintenanceSchedule {
   status: MaintenanceStatus;
   chargeAmount: number;
   taxType: TaxType;
+  pricingMode?: TaxPricingMode;
   startDate: Date;
   nextDueDate: Date;
   lastCompletedDate?: Date | null;

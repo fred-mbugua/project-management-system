@@ -63,7 +63,7 @@ export async function cleanDatabase(closePool: boolean = true): Promise<void> {
         maxUsers: 5,
         maxProjects: 10,
         maxStorageMb: 500,
-        features: { invoicing: true, mpesa: true, reports: false, maintenance: false },
+        features: { invoicing: true, mpesa: true, reports: true, maintenance: true, clientPortal: true, auditLogs: true },
         isActive: true,
       },
       {

@@ -208,4 +208,138 @@ export class ClientModel {
     }
     return await this.create(data, client);
   }
+
+  static async findPaginatedWithCounts(
+    params: {
+      tenantId: string | null;
+      search?: string;
+      startDate?: string;
+      endDate?: string;
+      limit: number;
+      offset: number;
+    },
+    client?: PoolClient
+  ): Promise<{ rows: any[]; total: number }> {
+    const runner = client ? client.query.bind(client) : query;
+    const conditions: string[] = [];
+    const values: any[] = [];
+    let paramIdx = 1;
+
+    if (params.tenantId) {
+      conditions.push(`c.tenant_id = $${paramIdx++}`);
+      values.push(params.tenantId);
+    }
+    if (params.search) {
+      conditions.push(`(
+        c.name ILIKE $${paramIdx} OR
+        c.contact_person ILIKE $${paramIdx} OR
+        c.email ILIKE $${paramIdx} OR
+        c.phone ILIKE $${paramIdx} OR
+        c.kra_pin ILIKE $${paramIdx} OR
+        c.city ILIKE $${paramIdx}
+      )`);
+      values.push(`%${params.search}%`);
+      paramIdx++;
+    }
+    if (params.startDate) {
+      conditions.push(`c.created_at >= $${paramIdx++}::timestamptz`);
+      values.push(`${params.startDate}T00:00:00Z`);
+    }
+    if (params.endDate) {
+      conditions.push(`c.created_at <= $${paramIdx++}::timestamptz`);
+      values.push(`${params.endDate}T23:59:59Z`);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const countRes = await runner(
+      `SELECT COUNT(*)::int as total FROM clients c ${whereClause}`,
+      values
+    );
+    const total = countRes.rows[0]?.total || 0;
+
+    const dataRes = await runner(
+      `SELECT 
+        c.*,
+        (SELECT COUNT(*)::int FROM projects p WHERE p.client_id = c.id) as project_count,
+        (SELECT COUNT(*)::int FROM invoices i WHERE i.client_id = c.id) as invoice_count
+       FROM clients c
+       ${whereClause}
+       ORDER BY c.created_at DESC
+       LIMIT $${paramIdx++} OFFSET $${paramIdx++}`,
+      [...values, params.limit, params.offset]
+    );
+
+    return { rows: dataRes.rows, total };
+  }
+
+  static async existsForTenant(
+    clientId: string,
+    tenantId: string,
+    client?: PoolClient
+  ): Promise<boolean> {
+    const runner = client ? client.query.bind(client) : query;
+    const res = await runner(
+      `SELECT id FROM clients WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
+      [clientId, tenantId]
+    );
+    return (res.rowCount || 0) > 0;
+  }
+
+  static async findActiveForSelect(tenantId: string | null, client?: PoolClient): Promise<any[]> {
+    const runner = client ? client.query.bind(client) : query;
+    const res = tenantId
+      ? await runner(
+          `SELECT id, name, kra_pin FROM clients WHERE tenant_id = $1 AND is_active = TRUE ORDER BY name ASC`,
+          [tenantId]
+        )
+      : await runner(`SELECT id, name, kra_pin FROM clients WHERE is_active = TRUE ORDER BY name ASC`);
+    return res.rows;
+  }
+
+  static async findForEditSelect(
+    tenantId: string,
+    currentClientId?: string | null,
+    client?: PoolClient
+  ): Promise<any[]> {
+    const runner = client ? client.query.bind(client) : query;
+    if (currentClientId) {
+      const res = await runner(
+        `SELECT id, name, is_active FROM clients
+         WHERE tenant_id = $1 AND (is_active = TRUE OR id = $2)
+         ORDER BY name ASC`,
+        [tenantId, currentClientId]
+      );
+      return res.rows;
+    }
+    const res = await runner(
+      `SELECT id, name, kra_pin FROM clients WHERE tenant_id = $1 ORDER BY name ASC`,
+      [tenantId]
+    );
+    return res.rows;
+  }
+
+  static async findForProjectEdit(
+    tenantId: string,
+    currentClientId: string | null,
+    client?: PoolClient
+  ): Promise<any[]> {
+    const runner = client ? client.query.bind(client) : query;
+    const res = await runner(
+      `SELECT * FROM clients WHERE tenant_id = $1 AND (is_active = TRUE OR id = $2) ORDER BY name ASC`,
+      [tenantId, currentClientId]
+    );
+    return res.rows;
+  }
+
+  static async findActiveRawByTenant(
+    tenantId: string | undefined | null,
+    client?: PoolClient
+  ): Promise<any[]> {
+    const runner = client ? client.query.bind(client) : query;
+    const res = await runner(
+      `SELECT * FROM clients WHERE tenant_id = $1 AND is_active = TRUE ORDER BY name ASC`,
+      [tenantId]
+    );
+    return res.rows;
+  }
 }

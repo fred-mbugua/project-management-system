@@ -1,0 +1,200 @@
+<!-- Privacy Policy Page -->
+<section class="hero-section legal-hero">
+  <div class="hero-content">
+    <div class="legal-badge">
+      <i class="uil uil-shield-check" aria-hidden="true"></i>
+      <span>Legal &amp; Data Protection</span>
+    </div>
+    <h1 class="hero-title">Privacy Policy</h1>
+    <p class="hero-desc">
+      How <%= appName %> (operated by Free Style Code Technologies) collects, uses, stores, and protects your workspace and Google account information.
+    </p>
+    <p class="legal-meta">
+      Effective Date: December 7, 2026 &middot; Last Updated: December 7, 2026
+    </p>
+  </div>
+</section>
+
+<section class="legal-section">
+  <div class="legal-container">
+    <aside class="legal-toc" aria-label="Privacy Policy Contents">
+      <h2 class="legal-toc-title">On This Page</h2>
+      <ul class="legal-toc-list">
+        <li><a href="#overview">1. Overview &amp; Scope</a></li>
+        <li><a href="#information-collected">2. Information We Collect</a></li>
+        <li><a href="#google-user-data">3. Google OAuth &amp; Google Calendar Data</a></li>
+        <li><a href="#google-limited-use">4. Google API Limited Use Compliance</a></li>
+        <li><a href="#how-we-use">5. How We Use Information</a></li>
+        <li><a href="#third-party-services">6. Third-Party Services &amp; Subprocessors</a></li>
+        <li><a href="#security-storage">7. Data Security &amp; Retention</a></li>
+        <li><a href="#your-rights">8. Your Rights &amp; Revoking Access</a></li>
+        <li><a href="#children">9. Children&rsquo;s Privacy</a></li>
+        <li><a href="#changes-contact">10. Changes &amp; Contact Us</a></li>
+      </ul>
+    </aside>
+
+    <article class="legal-content">
+      <div class="legal-callout">
+        <strong>Summary:</strong> We only collect the data needed to run your project management, invoicing, quotation, payment, and optional Google Calendar sync workflows. We never sell your personal or Google user data, never use it for advertising, and never use Google Workspace API data to train generalized AI or machine learning models.
+      </div>
+
+      <section id="overview" class="legal-block">
+        <h2>1. Overview &amp; Scope</h2>
+        <p>
+          This Privacy Policy explains how <strong>Free Style Code Technologies</strong> (&ldquo;we&rdquo;, &ldquo;us&rdquo;, or &ldquo;our&rdquo;) collects, uses, discloses, and safeguards information when you access or use <strong><%= appName %></strong> at <a href="https://projects.freestylecodetechnologies.com">https://projects.freestylecodetechnologies.com</a> (the &ldquo;Service&rdquo;).
+        </p>
+        <p>
+          By creating a workspace, signing in with email or Google, or connecting third-party integrations such as Google Calendar, you acknowledge the practices described in this Privacy Policy.
+        </p>
+      </section>
+
+      <section id="information-collected" class="legal-block">
+        <h2>2. Information We Collect</h2>
+        <h3>2.1 Account &amp; Workspace Information</h3>
+        <ul>
+          <li><strong>Identity &amp; Contact Data:</strong> Full name, email address, phone number, business/company name, business logo, tax identification number, and billing address.</li>
+          <li><strong>Authentication Data:</strong> Hashed passwords (using bcrypt), session identifiers stored in secure HTTP-only cookies, and OAuth account identifiers when you sign in with Google.</li>
+          <li><strong>Workspace Operational Data:</strong> Projects, tasks, milestones, client contact records, quotations, invoices, expenses, maintenance SLAs, uploaded project files, and audit logs that you or your team enter into the Service.</li>
+        </ul>
+
+        <h3>2.2 Billing &amp; Payment Information</h3>
+        <ul>
+          <li>Subscription plan selections, invoice payment records, M-Pesa transaction references, and payment confirmation metadata processed via Safaricom Daraja (M-Pesa), Paystack, or PayPal.</li>
+          <li>We do not store raw credit/debit card numbers or M-Pesa PINs on our servers.</li>
+        </ul>
+
+        <h3>2.3 Technical &amp; Usage Information</h3>
+        <ul>
+          <li>IP address, browser type, device metadata, request timestamps, and security/audit event logs required to prevent fraud, diagnose errors, and maintain multi-tenant security.</li>
+        </ul>
+      </section>
+
+      <section id="google-user-data" class="legal-block">
+        <h2>3. Google OAuth &amp; Google Calendar Data</h2>
+        <p>
+          <%= appName %> offers two optional Google integrations. Each integration requests only the minimum OAuth 2.0 scopes required for its functionality:
+        </p>
+
+        <div class="legal-table-wrap">
+          <table class="legal-table">
+            <thead>
+              <tr>
+                <th>Integration</th>
+                <th>Google OAuth Scopes</th>
+                <th>Data Accessed &amp; Purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Google Sign-In</strong></td>
+                <td><code>openid</code>, <code>email</code>, <code>profile</code></td>
+                <td>Accesses your Google account ID, verified email address, and display name solely to authenticate you, create or link your <%= appName %> user account, and sign you in securely.</td>
+              </tr>
+              <tr>
+                <td><strong>Google Calendar Sync</strong></td>
+                <td><code>https://www.googleapis.com/auth/calendar.events</code><br><code>https://www.googleapis.com/auth/userinfo.email</code></td>
+                <td>Used only when you explicitly click &ldquo;Connect Google Calendar&rdquo;. Creates, updates, and deduplicates events in your primary Google Calendar for your workspace project deadlines, task due dates, invoice due dates, maintenance schedules, and custom events, and displays which Google email address is connected.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>3.1 How Google Calendar Data Is Handled</h3>
+        <ul>
+          <li><strong>Push-Only Workspace Sync:</strong> We push your <%= appName %> timeline items to your Google Calendar using unique event identifiers so synced events are updated cleanly without creating duplicates. We do not scrape, mine, or read unrelated personal events from your Google Calendar for marketing or analytics.</li>
+          <li><strong>Encrypted Token Storage:</strong> Google OAuth access tokens and refresh tokens are encrypted at rest before being stored in our database and are transmitted exclusively over HTTPS/TLS.</li>
+          <li><strong>No Unrelated Sharing:</strong> Google user data is never shared with third-party advertisers, data brokers, or unauthorized external parties.</li>
+        </ul>
+      </section>
+
+      <section id="google-limited-use" class="legal-block">
+        <h2>4. Google API Services User Data Policy (Limited Use)</h2>
+        <div class="legal-callout legal-callout-important">
+          <p>
+            <strong><%= appName %>&rsquo;s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements.</strong>
+          </p>
+        </div>
+        <p>Specifically, with respect to data obtained through Google OAuth and Google Calendar APIs:</p>
+        <ul>
+          <li>We only use Google user data to provide or improve user-facing features that are prominent in the <%= appName %> user interface (authentication and calendar synchronization).</li>
+          <li>We do not transfer or sell Google user data to third parties except as necessary to provide the user-facing feature (for example, secure infrastructure hosting), to comply with applicable law, or as part of a merger/acquisition with explicit user notice.</li>
+          <li>We do not use Google user data for serving advertisements, including retargeting, personalized, or interest-based advertising.</li>
+          <li>We do not allow humans to read Google user data unless we have your affirmative agreement for specific support troubleshooting, it is necessary for security purposes (such as investigating abuse), or it is required to comply with applicable law.</li>
+          <li><strong>No AI/ML Model Training:</strong> We do not use data obtained through Google Workspace APIs to develop, improve, or train generalized artificial intelligence (AI) or machine learning (ML) models.</li>
+        </ul>
+      </section>
+
+      <section id="how-we-use" class="legal-block">
+        <h2>5. How We Use Information</h2>
+        <ul>
+          <li>Provide, operate, and maintain multi-tenant workspaces for projects, tasks, clients, quotations, invoices, expenses, accounting, and maintenance tracking.</li>
+          <li>Authenticate users, enforce role-based access control (RBAC), and isolate tenant data.</li>
+          <li>Process subscription payments, pay-per-document unlocks, and client invoice settlements.</li>
+          <li>Send transactional notifications (such as invoices, quotations, payment receipts, and reminders) via email or WhatsApp when initiated by your workspace.</li>
+          <li>Synchronize workspace schedules to your connected Google Calendar or revocable iCalendar (<code>.ics</code>) feed when enabled by you.</li>
+          <li>Detect, investigate, and prevent security incidents, unauthorized access, and abuse.</li>
+        </ul>
+      </section>
+
+      <section id="third-party-services" class="legal-block">
+        <h2>6. Third-Party Services &amp; Subprocessors</h2>
+        <p>We rely on trusted infrastructure and payment providers strictly as needed to deliver the Service:</p>
+        <ul>
+          <li><strong>Google LLC:</strong> Optional Google Sign-In (OAuth 2.0) and Google Calendar API synchronization.</li>
+          <li><strong>Safaricom PLC (Daraja M-Pesa), Paystack, and PayPal:</strong> Payment processing and webhook reconciliation for subscriptions and client invoices.</li>
+          <li><strong>Cloudflare R2 / Object Storage:</strong> Encrypted storage of uploaded workspace documents, logos, and generated PDF attachments.</li>
+          <li><strong>SMTP / Email &amp; Messaging Gateways:</strong> Delivery of workspace invoices, quotations, and system notifications.</li>
+        </ul>
+      </section>
+
+      <section id="security-storage" class="legal-block">
+        <h2>7. Data Security &amp; Retention</h2>
+        <ul>
+          <li><strong>Encryption:</strong> All traffic is encrypted in transit using TLS 1.2/1.3 (HTTPS). Sensitive credentials and OAuth tokens are encrypted at rest.</li>
+          <li><strong>Access Controls:</strong> Strict multi-tenant isolation, role-based permissions, secure HTTP-only session cookies, CSRF/state &amp; PKCE protections on OAuth flows, and bcrypt password hashing.</li>
+          <li><strong>Retention:</strong> We retain your workspace data while your account is active or as required to meet legal, tax, and accounting obligations. When you disconnect Google Calendar, we immediately revoke and delete the stored Google OAuth tokens from our database.</li>
+        </ul>
+      </section>
+
+      <section id="your-rights" class="legal-block">
+        <h2>8. Your Rights &amp; Revoking Access</h2>
+        <p>Depending on your jurisdiction (including under the Kenya Data Protection Act, 2019 and GDPR), you have the right to:</p>
+        <ul>
+          <li>Access, update, or export your personal and workspace data.</li>
+          <li>Request correction of inaccurate information or deletion of your account and associated personal data.</li>
+          <li><strong>Revoke Google Access at Any Time:</strong>
+            <ul>
+              <li>Inside <%= appName %>: Open <strong>Calendar &rarr; Integrations</strong> and click <strong>Disconnect Google Calendar</strong> to revoke and remove stored tokens immediately.</li>
+              <li>From Google: Visit your <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Google Account Third-Party Access settings</a> and remove <strong><%= appName %></strong>.</li>
+            </ul>
+          </li>
+          <li>Rotate or disable your private iCalendar (<code>.ics</code>) feed link at any time from Calendar settings.</li>
+        </ul>
+        <p>
+          To exercise any data access, export, or deletion request, email us at <a href="mailto:freestylecodetechnologies@gmail.com">freestylecodetechnologies@gmail.com</a>. We respond to verified requests within 30 days.
+        </p>
+      </section>
+
+      <section id="children" class="legal-block">
+        <h2>9. Children&rsquo;s Privacy</h2>
+        <p>
+          <%= appName %> is a business-to-business platform intended for adults and organizations. We do not knowingly collect personal information from individuals under the age of 18. If you believe a minor has provided personal data to us, please contact us and we will promptly delete it.
+        </p>
+      </section>
+
+      <section id="changes-contact" class="legal-block">
+        <h2>10. Changes &amp; Contact Us</h2>
+        <p>
+          We may update this Privacy Policy periodically to reflect changes in our practices, integrations, or legal requirements. Material updates will be posted on this page with an updated &ldquo;Last Updated&rdquo; date.
+        </p>
+        <div class="legal-contact-card">
+          <h3>Contact Information</h3>
+          <p><strong>Data Controller:</strong> Free Style Code Technologies</p>
+          <p><strong>Application:</strong> <%= appName %> (<a href="https://projects.freestylecodetechnologies.com">projects.freestylecodetechnologies.com</a>)</p>
+          <p><strong>Email:</strong> <a href="mailto:freestylecodetechnologies@gmail.com">freestylecodetechnologies@gmail.com</a></p>
+          <p><strong>Website:</strong> <a href="https://freestylecodetechnologies.com" target="_blank" rel="noopener noreferrer">https://freestylecodetechnologies.com</a></p>
+        </div>
+      </section>
+    </article>
+  </div>
+</section>

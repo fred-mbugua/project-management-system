@@ -1,0 +1,337 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Shared Partial: Platform Email (SMTP) & Platform WhatsApp Cloud API
+     Rendered ONLY for SUPER_ADMIN (Platform Admin) on /admin/notifications
+     and /settings so platform admins configure Platform API only.
+     ═══════════════════════════════════════════════════════════════════ -->
+
+<!-- Platform Email (SMTP) -->
+<div class="card mb-6" id="platform-email-settings-card">
+  <div class="card-header flex-between flex-wrap gap-2">
+    <div>
+      <h2 class="card-title">Platform email server (SMTP)</h2>
+      <p class="text-xs text-muted m-0">Used by workspaces on platform email. Leave the host blank to use the server default.</p>
+    </div>
+    <label class="form-check">
+      <input type="checkbox" id="platformEmailEnabled" name="platformEmailEnabled" class="form-check-input" value="1" <%= settings.platformEmailEnabled !== false ? 'checked' : '' %>>
+      <span class="form-check-label font-semibold">Enable Platform Email</span>
+    </label>
+  </div>
+
+  <div class="card-body form-stack">
+    <div class="form-row-3">
+      <div class="form-group">
+        <label class="form-label" for="platformSmtpHost">SMTP host</label>
+        <input type="text" id="platformSmtpHost" name="platformSmtpHost" class="form-input" value="<%= settings.platformSmtpHost || '' %>" placeholder="e.g. smtp.gmail.com or smtp.zoho.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="platformSmtpPort">SMTP port</label>
+        <input type="number" id="platformSmtpPort" name="platformSmtpPort" class="form-input" value="<%= settings.platformSmtpPort || 587 %>" min="1" max="65535">
+      </div>
+      <div class="form-group align-end">
+        <label class="form-check">
+          <input type="checkbox" id="platformSmtpSecure" name="platformSmtpSecure" class="form-check-input" value="1" <%= settings.platformSmtpSecure ? 'checked' : '' %>>
+          <span class="form-check-label">Use SSL/TLS (Port 465)</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="platformSmtpUser">SMTP username</label>
+        <input type="text" id="platformSmtpUser" name="platformSmtpUser" class="form-input" value="<%= settings.platformSmtpUser || '' %>" placeholder="notifications@yourdomain.com" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="platformSmtpPass">SMTP password / app password</label>
+        <div class="secret-input-wrapper">
+          <input type="password" id="platformSmtpPass" name="platformSmtpPass" class="form-input" value="<%= typeof savedPlatformSmtpPass !== 'undefined' ? savedPlatformSmtpPass : '' %>" placeholder="Enter SMTP password" autocomplete="new-password">
+          <button type="button" class="input-toggle-password" data-toggle-secret="platformSmtpPass" aria-label="Show or hide SMTP password" aria-pressed="false" title="Show value">
+            <i class="uil uil-eye" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="platformSmtpFromName">Default sender name</label>
+        <input type="text" id="platformSmtpFromName" name="platformSmtpFromName" class="form-input" value="<%= settings.platformSmtpFromName || '' %>" placeholder="<%= appName %>">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="platformSmtpFromEmail">Sender email address</label>
+        <input type="email" id="platformSmtpFromEmail" name="platformSmtpFromEmail" class="form-input" value="<%= settings.platformSmtpFromEmail || '' %>" placeholder="noreply@yourdomain.com">
+      </div>
+    </div>
+
+    <div class="surface-inset form-stack">
+      <div class="inline-action-row">
+        <div class="form-group">
+          <label class="form-label" for="adminTestEmailRecipient">Send verification email (optional)</label>
+          <input type="email" id="adminTestEmailRecipient" class="form-input" placeholder="admin@yourdomain.com">
+        </div>
+        <button type="button" class="btn btn-secondary inline-action-btn" id="btnTestPlatformEmail">
+          <i class="uil uil-envelope-check"></i>
+          <span>Test platform SMTP</span>
+        </button>
+      </div>
+      <div id="platformEmailTestResult" class="hidden"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Platform WhatsApp Cloud API -->
+<div class="card mb-6" id="platform-whatsapp-settings-card">
+  <div class="card-header flex-between flex-wrap gap-2">
+    <div>
+      <h2 class="card-title">Platform WhatsApp Business Cloud API (Meta)</h2>
+      <p class="text-xs text-muted m-0">Used by workspaces without their own WhatsApp account, within their plan limits.</p>
+    </div>
+    <label class="form-check">
+      <input type="checkbox" id="platformWhatsappEnabled" name="platformWhatsappEnabled" class="form-check-input" value="1" <%= settings.platformWhatsappEnabled ? 'checked' : '' %>>
+      <span class="form-check-label font-semibold">Enable Platform WhatsApp</span>
+    </label>
+  </div>
+
+  <div class="card-body form-stack">
+    <div class="form-row-3">
+      <div class="form-group">
+        <label class="form-label" for="platformWhatsappPhoneNumberId">Phone number ID</label>
+        <input type="text" id="platformWhatsappPhoneNumberId" name="platformWhatsappPhoneNumberId" class="form-input" value="<%= settings.platformWhatsappPhoneNumberId || '' %>" placeholder="e.g. 109283746512345">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="platformWhatsappBusinessAccountId">Business account ID (optional)</label>
+        <input type="text" id="platformWhatsappBusinessAccountId" name="platformWhatsappBusinessAccountId" class="form-input" value="<%= settings.platformWhatsappBusinessAccountId || '' %>" placeholder="WABA ID">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="platformWhatsappApiVersion">Graph API version</label>
+        <input type="text" id="platformWhatsappApiVersion" name="platformWhatsappApiVersion" class="form-input" value="<%= settings.platformWhatsappApiVersion || 'v21.0' %>" placeholder="v21.0">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="platformWhatsappAccessToken">Permanent system user access token</label>
+        <div class="secret-input-wrapper">
+          <input type="password" id="platformWhatsappAccessToken" name="platformWhatsappAccessToken" class="form-input font-mono text-xs" value="<%= typeof savedPlatformWhatsappToken !== 'undefined' ? savedPlatformWhatsappToken : '' %>" placeholder="EAAG..." autocomplete="new-password">
+          <button type="button" class="input-toggle-password" data-toggle-secret="platformWhatsappAccessToken" aria-label="Show or hide permanent access token" aria-pressed="false" title="Show value">
+            <i class="uil uil-eye" aria-hidden="true"></i>
+          </button>
+        </div>
+        <p class="form-hint">Encrypted at rest with AES-256-GCM. Click the eye icon to view or verify your saved token.</p>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="platformWhatsappAppSecret">Meta app secret (optional — recommended)</label>
+        <div class="secret-input-wrapper">
+          <input type="password" id="platformWhatsappAppSecret" name="platformWhatsappAppSecret" class="form-input font-mono text-xs" value="<%= typeof savedPlatformWhatsappAppSecret !== 'undefined' ? savedPlatformWhatsappAppSecret : '' %>" placeholder="Meta App Dashboard → App Settings → Basic" autocomplete="new-password">
+          <button type="button" class="input-toggle-password" data-toggle-secret="platformWhatsappAppSecret" aria-label="Show or hide Meta app secret" aria-pressed="false" title="Show value">
+            <i class="uil uil-eye" aria-hidden="true"></i>
+          </button>
+        </div>
+        <p class="form-hint">Enables strict <code>X-Hub-Signature-256</code> HMAC verification on incoming Meta webhooks.</p>
+      </div>
+    </div>
+
+    <% if (typeof platformWhatsappWebhook !== 'undefined' && platformWhatsappWebhook) { %>
+      <!-- Platform Meta Webhook Configuration -->
+      <div class="surface-inset surface-inset-padded form-stack">
+        <div class="flex-between flex-wrap gap-2">
+          <div>
+            <h3 class="text-sm font-semibold m-0">Meta webhook configuration (platform level)</h3>
+            <p class="text-xs text-muted m-0">
+              In <strong>Meta Developers &rarr; WhatsApp &rarr; Configuration &rarr; Webhooks</strong>, paste both values, verify, then subscribe to <code>messages</code>.
+            </p>
+          </div>
+          <span class="badge <%= platformWhatsappWebhook.verifiedAt ? 'badge-success' : 'badge-subtle' %>" id="platformWaWebhookBadge">
+            <% if (platformWhatsappWebhook.verifiedAt) { %>
+              Webhook Verified
+            <% } else { %>
+              Pending Meta Verification
+            <% } %>
+          </span>
+        </div>
+
+        <div class="form-group m-0">
+          <label class="form-label" for="platformWhatsappCallbackUrl">Callback URL</label>
+          <div class="flex gap-2">
+            <input
+              type="text"
+              id="platformWhatsappCallbackUrl"
+              class="form-input font-mono text-xs flex-1 min-w-0"
+              value="<%= platformWhatsappWebhook.callbackUrl %>"
+              readonly
+            >
+            <button type="button" class="btn btn-secondary btn-sm" data-copy-target="platformWhatsappCallbackUrl" data-copy-label="Platform Callback URL" title="Copy callback URL">
+              <i class="uil uil-copy"></i>
+              <span>Copy</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group m-0">
+          <label class="form-label" for="platformWhatsappVerifyToken">Verify token</label>
+          <div class="flex gap-2">
+            <input
+              type="password"
+              id="platformWhatsappVerifyToken"
+              class="form-input font-mono text-xs flex-1 min-w-0"
+              value="<%= platformWhatsappWebhook.verifyToken %>"
+              readonly
+              autocomplete="off"
+            >
+            <button type="button" class="btn btn-secondary btn-sm" data-toggle-secret="platformWhatsappVerifyToken" aria-pressed="false" title="Show value">
+              <i class="uil uil-eye"></i>
+              <span>Show</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" data-copy-target="platformWhatsappVerifyToken" data-copy-label="Platform Verify Token" title="Copy verify token">
+              <i class="uil uil-copy"></i>
+              <span>Copy</span>
+            </button>
+          </div>
+          <p class="form-hint">
+            Cryptographically generated and distinct from the Callback URL key.
+            <% if (platformWhatsappWebhook.verifiedAt) { %>
+              Last verified by Meta: <strong><%= new Date(platformWhatsappWebhook.verifiedAt).toLocaleString() %></strong>.
+            <% } %>
+            <% if (platformWhatsappWebhook.lastEventAt) { %>
+              Last webhook event received: <strong><%= new Date(platformWhatsappWebhook.lastEventAt).toLocaleString() %></strong>.
+            <% } %>
+          </p>
+        </div>
+
+        <div class="flex-align-center flex-wrap gap-3">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnShowRotatePlatformWaWebhook">
+            <i class="uil uil-sync"></i>
+            <span>Regenerate URL &amp; verify token</span>
+          </button>
+          <span class="text-xs text-muted">Rotating invalidates the current URL and token immediately until updated in Meta.</span>
+        </div>
+
+        <div id="platformWaRotateConfirmBox" class="notice-banner notice-banner-warning hidden">
+          <i class="uil uil-exclamation-triangle notice-banner-icon"></i>
+          <div class="notice-banner-content">
+            <strong class="notice-banner-title">Confirm Webhook Credential Rotation</strong>
+            <p class="notice-banner-text mb-2">Regenerating will immediately invalidate the previous Platform Callback URL and Verify Token. You will need to paste the new values into Meta Developers and click Verify and save.</p>
+            <div class="flex gap-2 flex-wrap">
+              <button type="button" class="btn btn-danger btn-sm" id="btnConfirmRotatePlatformWaWebhook">
+                <i class="uil uil-sync"></i>
+                <span>Yes, regenerate now</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnCancelRotatePlatformWaWebhook">
+                <span>Cancel</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    <% } %>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="platformWhatsappTemplateName">Approved Meta template name (optional)</label>
+        <input type="text" id="platformWhatsappTemplateName" name="platformWhatsappTemplateName" class="form-input" value="<%= settings.platformWhatsappTemplateName || '' %>" placeholder="e.g. platform_invoice_reminder">
+        <p class="form-hint">Recommended for business-initiated messages. Body parameters: {{1}} Tenant Name, {{2}} Client Name, {{3}} Invoice #, {{4}} Amount, {{5}} Due Date, {{6}} Payment Link.</p>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="platformWhatsappTemplateLang">Template language code</label>
+        <input type="text" id="platformWhatsappTemplateLang" name="platformWhatsappTemplateLang" class="form-input" value="<%= settings.platformWhatsappTemplateLang || 'en' %>" placeholder="en">
+      </div>
+    </div>
+
+    <!-- Platform Meta Template Setup Guide -->
+    <div class="surface-inset surface-inset-padded form-stack">
+      <div class="flex-between flex-wrap gap-2">
+        <div>
+          <h3 class="text-sm font-semibold m-0">Sample Meta template (platform API)</h3>
+          <p class="text-xs text-muted m-0">
+            In <strong>WhatsApp Manager &rarr; Message templates</strong>, create a <strong>Utility</strong> template with the body below, so each message names the workspace it is sent for.
+          </p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-copy-target="platformWhatsappTemplateSample" data-copy-label="Platform Meta Template Body">
+          <i class="uil uil-copy"></i>
+          <span>Copy template body</span>
+        </button>
+      </div>
+
+      <dl class="spec-list">
+        <div><dt>Name</dt><dd><code>platform_invoice_reminder</code></dd></div>
+        <div><dt>Category</dt><dd>Utility</dd></div>
+        <div><dt>Language</dt><dd>en or en_US</dd></div>
+        <div><dt>Header and buttons</dt><dd>None</dd></div>
+        <div><dt>Body parameters</dt><dd>6</dd></div>
+      </dl>
+
+      <div class="form-group m-0">
+        <label class="form-label" for="platformWhatsappTemplateSample">Exact template body (copy into Meta)</label>
+        <textarea id="platformWhatsappTemplateSample" class="wa-template-textarea" readonly>Automated billing notification sent on behalf of *{{1}}*.
+
+Hello {{2}},
+
+Your invoice *{{3}}* for *{{4}}* is ready for payment and due on {{5}}.
+
+Pay securely online (M-Pesa or Card):
+{{6}}
+
+This is an automated billing reminder. Please contact your service provider directly if you have any questions.</textarea>
+      </div>
+
+      <div>
+        <label class="form-label">Variable mapping &amp; sample values (for Meta review)</label>
+        <div class="wa-param-grid">
+          <div class="wa-param-item">
+            <span class="wa-param-key"><code>{{1}}</code> Tenant / Organization Name</span>
+            <span class="wa-param-sample">Sample: Acme Contractors Ltd</span>
+          </div>
+          <div class="wa-param-item">
+            <span class="wa-param-key"><code>{{2}}</code> Client Name</span>
+            <span class="wa-param-sample">Sample: Jane Mwangi</span>
+          </div>
+          <div class="wa-param-item">
+            <span class="wa-param-key"><code>{{3}}</code> Invoice Number</span>
+            <span class="wa-param-sample">Sample: INV-2026-0042</span>
+          </div>
+          <div class="wa-param-item">
+            <span class="wa-param-key"><code>{{4}}</code> Amount Due</span>
+            <span class="wa-param-sample">Sample: KES 45,000.00</span>
+          </div>
+          <div class="wa-param-item">
+            <span class="wa-param-key"><code>{{5}}</code> Due Date</span>
+            <span class="wa-param-sample">Sample: 15 Dec 2026</span>
+          </div>
+          <div class="wa-param-item">
+            <span class="wa-param-key"><code>{{6}}</code> Online Payment Link</span>
+            <span class="wa-param-sample">Sample: <%= appUrl.replace(/\/$/, '') %>/pay/example-token</span>
+          </div>
+        </div>
+        <p class="form-hint mt-2">Use {{1}}&ndash;{{6}} once each, in order, with text before the first and after the last, and no header or buttons. Match the language code Meta saved (<code>en</code> or <code>en_US</code>).</p>
+      </div>
+    </div>
+
+    <!-- Platform Automated Message Template Preview -->
+    <div>
+      <label class="form-label">Rendered message preview (sent on behalf of tenant)</label>
+      <div class="msg-preview-box">Automated billing notification sent on behalf of *Acme Contractors Ltd*.
+
+Hello Jane Mwangi,
+
+Your invoice *INV-2026-0042* for *KES 45,000.00* is ready for payment and due on 15 Dec 2026.
+
+Pay securely online (M-Pesa or Card):
+<%= appUrl.replace(/\/$/, '') %>/pay/example-token
+
+This is an automated billing reminder. Please contact your service provider directly if you have any questions.</div>
+    </div>
+
+    <div class="surface-inset form-stack">
+      <div class="inline-action-row">
+        <div class="form-group">
+          <label class="form-label" for="adminTestWhatsappPhone">Test recipient phone (optional, E.164)</label>
+          <input type="text" id="adminTestWhatsappPhone" class="form-input" placeholder="e.g. 254712345678">
+        </div>
+        <button type="button" class="btn btn-secondary inline-action-btn" id="btnTestPlatformWhatsapp">
+          <i class="uil uil-whatsapp"></i>
+          <span>Verify WhatsApp API</span>
+        </button>
+      </div>
+      <div id="platformWhatsappTestResult" class="hidden"></div>
+    </div>
+  </div>
+</div>

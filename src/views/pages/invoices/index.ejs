@@ -6,12 +6,11 @@
   <div class="page-header">
     <div class="page-title-group">
       <h1 class="page-title">Invoices</h1>
-      <p class="page-subtitle">Tax invoices, VAT breakdown, and payment tracking.</p>
     </div>
     <div class="page-actions">
       <a href="/invoices/new" class="btn btn-primary" id="btn-create-invoice">
         <i class="uil uil-plus"></i>
-        <span>New Invoice</span>
+        <span>New invoice</span>
       </a>
     </div>
   </div>
@@ -37,7 +36,7 @@
 
       <div class="filter-status-wrapper">
         <select name="status" class="form-select form-select-sm">
-          <option value="">All Statuses</option>
+          <option value="">All statuses</option>
           <option value="UNPAID" <%= (typeof filters !== 'undefined' && filters.status === 'UNPAID') ? 'selected' : '' %>>Unpaid</option>
           <option value="DRAFT" <%= (typeof filters !== 'undefined' && filters.status === 'DRAFT') ? 'selected' : '' %>>Draft</option>
           <option value="SENT" <%= (typeof filters !== 'undefined' && filters.status === 'SENT') ? 'selected' : '' %>>Sent</option>
@@ -72,39 +71,43 @@
               <tr>
                 <th>Invoice #</th>
                 <th>Client</th>
-                <th>Project</th>
-                <th>Issue Date</th>
-                <th>Due Date</th>
+                <th data-mobile="hide">Project</th>
+                <th data-mobile="hide">Issue date</th>
+                <th>Due date</th>
                 <th>Total</th>
-                <th>Paid</th>
-                <th>Balance Due</th>
+                <th data-mobile="hide">Paid</th>
+                <th>Balance due</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
               <% invoices.forEach(function(inv) { %>
+                <%
+                  const rowCur = (inv.currency || 'KES').toUpperCase();
+                  const fmtRow = (amt) => (typeof formatCurrency === 'function' ? formatCurrency(amt, rowCur) : formatKES(amt));
+                %>
                 <tr>
                   <td data-label="Invoice #" class="cell-primary">
                     <a href="/invoices/<%= inv.id %>" class="font-bold text-primary">
                       <%= inv.invoice_number %>
                     </a>
                     <% if (inv.requires_doc_payment && inv.doc_payment_status !== 'PAID') { %>
-                      <span class="badge badge-warning" style="margin-left: 4px; font-size: 0.68rem;">
+                      <span class="badge badge-warning badge-unlock-chip">
                         <i class="uil uil-lock"></i> Unlock
                       </span>
                     <% } %>
                   </td>
                   <td data-label="Client"><%= inv.client_name || '—' %></td>
                   <td data-label="Project"><%= inv.project_code || '—' %></td>
-                  <td data-label="Issue Date"><%= new Date(inv.issue_date).toLocaleDateString() %></td>
-                  <td data-label="Due Date"><%= new Date(inv.due_date).toLocaleDateString() %></td>
-                  <td data-label="Total"><strong><%= formatKES(parseFloat(inv.total_amount)) %></strong></td>
-                  <td data-label="Paid" class="text-success font-semibold"><%= formatKES(parseFloat(inv.amount_paid)) %></td>
-                  <td data-label="Balance Due">
+                  <td data-label="Issue date"><%= new Date(inv.issue_date).toLocaleDateString() %></td>
+                  <td data-label="Due date"><%= new Date(inv.due_date).toLocaleDateString() %></td>
+                  <td data-label="Total"><strong><%= fmtRow(parseFloat(inv.total_amount)) %></strong></td>
+                  <td data-label="Paid" class="text-success font-semibold"><%= fmtRow(parseFloat(inv.amount_paid)) %></td>
+                  <td data-label="Balance due">
                     <% const bal = parseFloat(inv.balance_due); %>
                     <strong class="<%= bal > 0 ? 'text-error' : 'text-muted' %>">
-                      <%= formatKES(bal) %>
+                      <%= fmtRow(bal) %>
                     </strong>
                   </td>
                   <td data-label="Status">
@@ -117,9 +120,9 @@
                     <% } else if (inv.status === 'OVERDUE') { %>
                       <span class="badge badge-danger">Overdue</span>
                     <% } else if (inv.status === 'PARTIALLY_PAID') { %>
-                      <span class="badge badge-warning">Partially Paid</span>
+                      <span class="badge badge-warning">Partially paid</span>
                     <% } else { %>
-                      <span class="badge badge-subtle"><%= inv.status.replace(/_/g, ' ') %></span>
+                      <span class="badge badge-subtle"><%= humanize(inv.status) %></span>
                     <% } %>
                   </td>
                   <td data-label="Actions">
@@ -137,22 +140,27 @@
                         </a>
                       <% } %>
                       <% if (inv.requires_doc_payment && inv.doc_payment_status !== 'PAID') { %>
-                        <a href="/invoices/<%= inv.id %>?unlock=1" class="btn btn-sm btn-primary" title="Unlock &amp; Download PDF">
+                        <a href="/invoices/<%= inv.id %>?unlock=1" class="btn btn-sm btn-primary" title="Unlock &amp; download PDF">
                           <i class="uil uil-lock-open-alt"></i>
                         </a>
                       <% } else { %>
-                        <a href="/invoices/<%= inv.id %>/pdf" class="btn btn-sm btn-secondary" title="Download PDF" target="_blank" rel="noopener noreferrer">
+                        <a href="/invoices/<%= inv.id %>/pdf" class="btn btn-sm btn-secondary" title="Download invoice PDF" target="_blank" rel="noopener noreferrer">
                           <i class="uil uil-file-download-alt"></i>
                         </a>
+                        <% if (inv.status === 'PAID' || parseFloat(inv.balance_due || 0) <= 0.01) { %>
+                          <a href="/invoices/<%= inv.id %>/receipt" class="btn btn-sm btn-success" title="Download final payment receipt (PDF)" target="_blank" rel="noopener noreferrer">
+                            <i class="uil uil-receipt"></i>
+                          </a>
+                        <% } %>
                       <% } %>
                       <button
                         type="button"
                         class="btn btn-sm btn-outline-danger"
-                        title="Delete Invoice"
+                        title="Delete invoice"
                         aria-label="Delete Invoice <%= inv.invoice_number %>"
+                        data-open-index-delete="true"
                         data-delete-action="/invoices/<%= inv.id %>/delete"
-                        data-delete-label="<%= inv.invoice_number %>"
-                        onclick="openIndexDeleteModal(this)">
+                        data-delete-label="<%= inv.invoice_number %>">
                         <i class="uil uil-trash-alt"></i>
                       </button>
                     </div>
@@ -180,12 +188,12 @@
           <% if (typeof filters !== 'undefined' && (filters.search || filters.startDate || filters.endDate || filters.status)) { %>
             <a href="/invoices" class="btn btn-secondary btn-sm mt-3">
               <i class="uil uil-times"></i>
-              <span>Clear Filters</span>
+              <span>Clear filters</span>
             </a>
           <% } else { %>
             <a href="/invoices/new" class="btn btn-primary btn-sm mt-3">
               <i class="uil uil-plus"></i>
-              <span>New Invoice</span>
+              <span>New invoice</span>
             </a>
           <% } %>
         </div>
@@ -194,22 +202,22 @@
   </div>
 </div>
 
-<div id="modalIndexDelete" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="indexDeleteTitle">
+<div id="modalIndexDelete" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="indexDeleteTitle" data-index-delete-modal="true" data-fallback-label="this invoice">
   <div class="modal modal-sm">
     <div class="modal-header">
-      <h3 class="modal-title text-danger" id="indexDeleteTitle">Delete Invoice</h3>
-      <button type="button" class="modal-close" onclick="closeIndexDeleteModal()" aria-label="Close modal">
+      <h3 class="modal-title text-danger" id="indexDeleteTitle">Delete invoice</h3>
+      <button type="button" class="modal-close" data-close-index-delete="true" aria-label="Close modal">
         <i class="uil uil-times"></i>
       </button>
     </div>
-    <form id="indexDeleteForm" method="POST" action="">
+    <form id="indexDeleteForm" method="POST" action="" data-index-delete-form="true">
       <div class="modal-body">
         <p class="text-sm m-0">
-          Delete invoice <strong id="indexDeleteLabel"></strong>? Associated payment records will be removed and any linked quotation reverted.
+          Delete invoice <strong id="indexDeleteLabel" data-index-delete-label="true"></strong>? Associated payment records will be removed and any linked quotation reverted.
         </p>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="closeIndexDeleteModal()">Cancel</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-close-index-delete="true">Cancel</button>
         <button type="submit" class="btn btn-danger btn-sm">
           <i class="uil uil-trash-alt"></i>
           <span>Delete</span>
@@ -219,30 +227,4 @@
   </div>
 </div>
 
-<script>
-  function openIndexDeleteModal(btn) {
-    var modal = document.getElementById('modalIndexDelete');
-    var form = document.getElementById('indexDeleteForm');
-    var label = document.getElementById('indexDeleteLabel');
-    if (form) form.action = btn.getAttribute('data-delete-action') || '';
-    if (label) label.textContent = btn.getAttribute('data-delete-label') || 'this invoice';
-    if (modal) {
-      modal.classList.add('active');
-      document.body.style.overflow = 'hidden';
-    }
-  }
-  function closeIndexDeleteModal() {
-    var modal = document.getElementById('modalIndexDelete');
-    if (modal) {
-      modal.classList.remove('active');
-      document.body.style.overflow = '';
-    }
-  }
-  window.addEventListener('click', function (e) {
-    var modal = document.getElementById('modalIndexDelete');
-    if (modal && e.target === modal) closeIndexDeleteModal();
-  });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') closeIndexDeleteModal();
-  });
-</script>
+<script src="/js/doc-index-delete.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

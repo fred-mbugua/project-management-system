@@ -4,111 +4,136 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Sign in to your PM & ERP workspace">
+  <meta name="description" content="Sign in or create your PM &amp; ERP SaaS workspace">
   <title>
     <%= typeof title !=='undefined' ? title + ' | ' : '' %>
       <%= appName %>
   </title>
 
   <!-- PWA & Mobile Meta -->
-  <meta name="theme-color" content="#e8650a">
+  <meta name="theme-color" content="#c85206">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="PM & ERP">
-  <meta name="application-name" content="PM & ERP">
+  <meta name="apple-mobile-web-app-title" content="PM &amp; ERP">
+  <meta name="application-name" content="PM &amp; ERP">
 
   <!-- Manifest -->
   <link rel="manifest" href="/manifest.json">
 
   <!-- Favicon & Touch Icons -->
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192x192.png">
-  <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512x512.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=3">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192x192.png?v=3">
+  <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512x512.png?v=3">
 
-  <!-- Google Fonts -->
+  <!-- Google Fonts: IBM Plex Sans & IBM Plex Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
-    rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <!-- Unicons (Iconscout) -->
   <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.0.8/css/line.css">
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="/css/app.css?v=3.4">
-  <link rel="stylesheet" href="/css/components.css?v=3.4">
-  <link rel="stylesheet" href="/css/dashboard.css?v=3.4">
-  <link rel="stylesheet" href="/css/pickers-and-selects.css?v=3.4">
+  <link rel="stylesheet" href="/css/app.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+  <link rel="stylesheet" href="/css/components.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+  <link rel="stylesheet" href="/css/dashboard.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+  <link rel="stylesheet" href="/css/pickers-and-selects.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+  <link rel="stylesheet" href="/css/design-system.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
 
   <%- style %>
 </head>
 
 <body class="auth-body">
   <div class="auth-container">
-    <!-- Left Panel - Branding -->
-    <div class="auth-brand-panel">
-      <div class="auth-brand-content">
-        <div class="auth-brand-logo">
-          <img src="/icons/icon-96x96.png" alt="<%= appName %>" class="auth-logo-img"
-            style="width: 44px; height: 44px; border-radius: 10px; object-fit: contain;">
+    <!-- Left Panel - Brand & Product Summary -->
+    <aside class="auth-brand-panel" aria-label="Workspace overview">
+      <div class="auth-brand-top">
+        <a href="/" class="auth-brand-logo">
+          <img src="/icons/icon-96x96.png?v=3" alt="<%= appName %>" class="auth-logo-img">
           <span class="auth-brand-name">
             <%= appName %>
           </span>
-        </div>
-        <h1 class="auth-brand-headline">Projects, invoicing, and M-Pesa billing in one workspace.</h1>
-        <p class="auth-brand-subtext">Track client deliverables, issue KRA-compliant tax invoices and quotations, and
-          record M-Pesa and bank settlements.</p>
-        <div class="auth-brand-features">
-          <div class="auth-feature">
-            <span class="auth-feature-icon"><i class="uil uil-folder-check"></i></span>
-            <span>Projects &amp; Tasks</span>
-          </div>
-          <div class="auth-feature">
-            <span class="auth-feature-icon"><i class="uil uil-receipt"></i></span>
-            <span>VAT &amp; PDF Invoicing</span>
-          </div>
-          <div class="auth-feature">
-            <span class="auth-feature-icon"><i class="uil uil-credit-card"></i></span>
-            <span>M-Pesa STK &amp; Paybill</span>
-          </div>
-          <div class="auth-feature">
-            <span class="auth-feature-icon"><i class="uil uil-chart-line"></i></span>
-            <span>Accounting &amp; VAT</span>
-          </div>
-        </div>
+        </a>
+        <a href="/" class="auth-brand-back">
+          <i class="uil uil-arrow-left" aria-hidden="true"></i>
+          <span>Home</span>
+        </a>
       </div>
-    </div>
+
+      <% const authIsUsd = (typeof pricingCurrency !== 'undefined' && pricingCurrency === 'USD'); %>
+      <div class="auth-brand-content">
+        <h2
+          class="auth-brand-headline"
+          data-copy-kes="Invoicing, project tracking, and M-Pesa billing."
+          data-copy-usd="Invoicing, project tracking, and global billing."
+        ><%= authIsUsd ? 'Invoicing, project tracking, and global billing.' : 'Invoicing, project tracking, and M-Pesa billing.' %></h2>
+        <p
+          class="auth-brand-subtext"
+          data-copy-kes="Track client deliverables, issue 16% VAT or tax-exempt invoices and quotations, and record M-Pesa and bank settlements."
+          data-copy-usd="Track client deliverables, issue multi-currency invoices and quotations, and record PayPal, card, and bank settlements."
+        ><%= authIsUsd ? 'Track client deliverables, issue multi-currency invoices and quotations, and record PayPal, card, and bank settlements.' : 'Track client deliverables, issue 16% VAT or tax-exempt invoices and quotations, and record M-Pesa and bank settlements.' %></p>
+
+        <dl class="auth-brand-features">
+          <div class="auth-feature">
+            <dt>Projects</dt>
+            <dd>Tasks, Gantt timelines, files and team access</dd>
+          </div>
+          <div class="auth-feature">
+            <dt>Invoices</dt>
+            <dd
+              data-copy-kes="Quotations and compliant tax invoices, every one kept on record"
+              data-copy-usd="Quotations and invoices in any currency, every one kept on record"
+            ><%= authIsUsd ? 'Quotations and invoices in any currency, every one kept on record' : 'Quotations and compliant tax invoices, every one kept on record' %></dd>
+          </div>
+          <div class="auth-feature">
+            <dt>Payments</dt>
+            <dd
+              data-copy-kes="Pay links by email, WhatsApp or SMS; M-Pesa STK, Paybill and card"
+              data-copy-usd="Pay links by email, WhatsApp or SMS; PayPal, card and bank transfer"
+            ><%= authIsUsd ? 'Pay links by email, WhatsApp or SMS; PayPal, card and bank transfer' : 'Pay links by email, WhatsApp or SMS; M-Pesa STK, Paybill and card' %></dd>
+          </div>
+          <div class="auth-feature">
+            <dt>Books</dt>
+            <dd
+              data-copy-kes="Expense ledger, VAT summaries and an audit trail"
+              data-copy-usd="Expense ledger, tax summaries and an audit trail"
+            ><%= authIsUsd ? 'Expense ledger, tax summaries and an audit trail' : 'Expense ledger, VAT summaries and an audit trail' %></dd>
+          </div>
+        </dl>
+      </div>
+    </aside>
 
     <!-- Right Panel - Auth Form -->
-    <div class="auth-form-panel">
+    <main class="auth-form-panel">
       <!-- Flash Messages -->
       <%- include('../partials/alerts') %>
 
         <%- body %>
 
-          <div class="auth-footer">
+          <footer class="auth-footer">
             <p>&copy; <%= currentYear %>
                 <%= appName %>. All rights reserved.</p>
-            <p class="auth-footer-attribution"
-              style="margin-top: 4px; font-size: 0.78rem; color: var(--text-tertiary);">
-              Platform developed and maintained by
-              <a href="https://freestylecodetechnologies.com" target="_blank" rel="noopener noreferrer"
-                style="color: var(--text-secondary); text-decoration: underline;">Free Style Code Technologies </a>
+            <p class="auth-footer-attribution">
+              <a href="/privacy-policy">Privacy policy</a> &middot;
+              <a href="/terms-of-service">Terms of service</a> &middot;
+              Developed by
+              <a href="https://freestylecodetechnologies.com" target="_blank" rel="noopener noreferrer">Free Style Code
+                Technologies</a>
             </p>
-          </div>
-    </div>
+          </footer>
+    </main>
   </div>
 
   <!-- PWA Install Prompt Banner -->
   <%- include('../partials/pwa-install') %>
 
     <!-- Scripts -->
-    <script src="/js/ui-components.js?v=3.1"></script>
-    <script src="/js/app.js?v=3.1"></script>
+    <script src="/js/ui-components.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
+    <script src="/js/app.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
     <!-- PWA Lifecycle, Service Worker & Install Prompt -->
-    <script src="/js/pwa.js?v=3.0"></script>
+    <script src="/js/pwa.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
     <%- script %>
 </body>
 

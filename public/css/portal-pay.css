@@ -1,0 +1,959 @@
+/* ═══════════════════════════════════════════════════════════════════
+   Client Payment Portal Stylesheet (/pay/:token)
+   Extracted from src/views/pages/portal/pay.ejs
+   ═══════════════════════════════════════════════════════════════════ */
+
+:root {
+  --primary: #c85206;
+  --primary-dark: #a84304;
+  --primary-50: #fef6ee;
+  --success: #047857;
+  --success-50: #ecfdf5;
+  --warning: #b45309;
+  --danger: #b91c1c;
+  --dark: #0f172a;
+  --slate-800: #1e293b;
+  --slate-700: #334155;
+  --slate-600: #475569;
+  --slate-500: #526074;
+  --slate-300: #cbd5e1;
+  --slate-200: #e2e8f0;
+  --slate-100: #f1f5f9;
+  --slate-50: #f8fafc;
+  --white: #ffffff;
+  --mpesa-green: #008751;
+  --mpesa-dark: #006b40;
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05);
+  --shadow: 0 1px 3px 0 rgb(15 23 42 / 0.08), 0 1px 2px -1px rgb(15 23 42 / 0.06);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--slate-50);
+  color: var(--dark);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.5;
+  text-rendering: optimizeLegibility;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.portal-header {
+  background: var(--white);
+  border-bottom: 1px solid var(--slate-200);
+  padding: 14px 20px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.header-inner {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.brand-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+}
+
+.brand-logo {
+  height: 38px;
+  max-width: 150px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  display: block;
+}
+
+.brand-name {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--dark);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  display: block;
+}
+
+.brand-tagline {
+  font-size: 0.78rem;
+  color: var(--slate-600);
+  display: block;
+}
+
+.portal-main {
+  flex: 1;
+  max-width: 1040px;
+  width: 100%;
+  margin: 24px auto 40px;
+  padding: 0 16px;
+}
+
+.checkout-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .checkout-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  background: var(--white);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--slate-200);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.card-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--slate-200);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.card-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--dark);
+}
+
+.card-body {
+  padding: 20px;
+}
+
+.invoice-badge {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--slate-100);
+  color: var(--slate-700);
+  border: 1px solid var(--slate-200);
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.status-paid {
+  background: var(--success-50);
+  color: var(--success);
+}
+
+.status-unpaid {
+  background: #fef2f2;
+  color: var(--danger);
+}
+
+.status-partial {
+  background: #fffbeb;
+  color: var(--warning);
+}
+
+.meta-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--slate-100);
+}
+
+@media (max-width: 480px) {
+  .meta-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.meta-item label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--slate-600);
+  display: block;
+  margin-bottom: 3px;
+}
+
+.meta-item span {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--dark);
+}
+
+.meta-sub-email {
+  font-size: 0.82rem;
+  color: var(--slate-600);
+}
+
+.meta-sub-issued {
+  font-size: 0.8rem;
+  color: var(--slate-600);
+}
+
+.meta-due-overdue {
+  color: var(--danger);
+}
+
+.portal-project-line {
+  margin-bottom: 14px;
+  font-size: 0.86rem;
+  color: var(--slate-700);
+}
+
+.items-list {
+  margin-bottom: 16px;
+}
+
+.items-heading {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--slate-600);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 8px;
+}
+
+.item-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--slate-100);
+  font-size: 0.88rem;
+}
+
+.item-row:last-child {
+  border-bottom: none;
+}
+
+.item-name {
+  font-weight: 500;
+  color: var(--slate-800);
+}
+
+.item-qty {
+  font-size: 0.8rem;
+  color: var(--slate-600);
+  margin-left: 6px;
+}
+
+.item-amount {
+  font-weight: 600;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--dark);
+  white-space: nowrap;
+}
+
+.totals-box {
+  background: var(--slate-50);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-top: 14px;
+  border: 1px solid var(--slate-200);
+}
+
+.totals-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.88rem;
+  color: var(--slate-700);
+  margin-bottom: 8px;
+}
+
+.totals-line:last-child {
+  margin-bottom: 0;
+}
+
+.totals-line.grand {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--slate-200);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--dark);
+}
+
+.totals-line.paid {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.totals-line.due {
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 1.05rem;
+  margin-top: 6px;
+}
+
+.mono-val {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.invoice-actions {
+  margin-top: 16px;
+}
+
+.btn-download-invoice {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  background: var(--white);
+  color: var(--slate-800);
+  border: 1px solid var(--slate-300);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-download-invoice:hover {
+  background: var(--slate-50);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.btn-download-invoice:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.portal-balance-heading {
+  font-size: 0.92rem;
+  color: var(--primary);
+}
+
+.payment-tabs {
+  display: flex;
+  gap: 6px;
+  background: var(--slate-100);
+  padding: 5px;
+  border-radius: var(--radius-md);
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.payment-tabs-single {
+  margin-bottom: 18px;
+}
+
+.tab-btn {
+  flex: 1 1 130px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--slate-700);
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  background: var(--white);
+  color: var(--dark);
+  border-color: var(--slate-200);
+  box-shadow: var(--shadow-sm);
+}
+
+.tab-btn-static {
+  cursor: default;
+}
+
+.mpesa-icon-accent {
+  color: var(--mpesa-green);
+}
+
+.tab-panel {
+  display: none;
+}
+
+.tab-panel.active {
+  display: block;
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-group-flush {
+  margin-bottom: 0;
+}
+
+.form-label {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--slate-700);
+  margin-bottom: 6px;
+}
+
+.form-hint {
+  font-size: 0.78rem;
+  color: var(--slate-600);
+  margin-top: 4px;
+  display: block;
+}
+
+.form-hint-spaced {
+  margin-bottom: 14px;
+}
+
+.input-wrapper {
+  position: relative;
+}
+
+.input-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--slate-500);
+  font-size: 1.1rem;
+  pointer-events: none;
+}
+
+.form-input {
+  width: 100%;
+  padding: 10px 14px;
+  font-family: inherit;
+  font-size: 0.94rem;
+  border: 1px solid var(--slate-300);
+  border-radius: var(--radius-md);
+  color: var(--dark);
+  background: var(--white);
+}
+
+.form-input.has-icon {
+  padding-left: 38px;
+}
+
+.form-input-readonly-amount {
+  background: var(--slate-50);
+  font-weight: 700;
+}
+
+.form-input-code {
+  text-transform: uppercase;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(232, 101, 10, 0.14);
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 480px) {
+  .form-row-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.btn-pay-mpesa,
+.btn-pay-card,
+.btn-pay-dark {
+  width: 100%;
+  padding: 12px 18px;
+  color: var(--white);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+}
+
+.btn-pay-mpesa {
+  background: var(--mpesa-green);
+  border-color: var(--mpesa-dark);
+}
+
+.btn-pay-mpesa:hover {
+  background: var(--mpesa-dark);
+}
+
+.btn-pay-card {
+  background: var(--primary);
+  border-color: var(--primary-dark);
+}
+
+.btn-pay-card:hover {
+  background: var(--primary-dark);
+}
+
+.btn-pay-dark {
+  background: var(--dark);
+  border-color: var(--dark);
+}
+
+.btn-pay-dark:hover {
+  background: var(--slate-800);
+}
+
+button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.paybill-box {
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin-bottom: 18px;
+}
+
+.card-provider-note {
+  font-size: 0.82rem;
+  color: var(--slate-600);
+  margin-bottom: 12px;
+}
+
+.instruction-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 0.88rem;
+  color: var(--slate-700);
+}
+
+.instruction-step:last-child {
+  margin-bottom: 0;
+}
+
+.step-number {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--slate-200);
+  color: var(--dark);
+  font-weight: 700;
+  font-size: 0.74rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.copyable-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--white);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--slate-300);
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--dark);
+  cursor: pointer;
+}
+
+.copyable-field:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.settled-banner {
+  text-align: center;
+  padding: 36px 20px;
+}
+
+.settled-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--success-50);
+  color: var(--success);
+  font-size: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+}
+
+.settled-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--dark);
+  margin-bottom: 8px;
+}
+
+.settled-desc {
+  font-size: 0.92rem;
+  color: var(--slate-600);
+  max-width: 380px;
+  margin: 0 auto 20px;
+}
+
+.settled-receipt-ref {
+  margin-bottom: 18px;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--slate-700);
+}
+
+.btn-download-receipt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 24px;
+  background: var(--primary);
+  color: var(--white);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.btn-download-receipt:hover {
+  background: var(--primary-dark);
+}
+
+.stk-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.65);
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.stk-overlay.is-open {
+  display: flex;
+}
+
+.stk-modal {
+  background: var(--white);
+  border-radius: var(--radius-lg);
+  padding: 28px 24px;
+  max-width: 420px;
+  width: 100%;
+  text-align: center;
+  border: 1px solid var(--slate-200);
+}
+
+.stk-wait-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--success-50);
+  color: var(--mpesa-green);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+  font-size: 1.8rem;
+}
+
+.stk-wait-heading {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--dark);
+  margin-bottom: 8px;
+}
+
+.stk-wait-message {
+  font-size: 0.9rem;
+  color: var(--slate-600);
+  margin-bottom: 18px;
+  line-height: 1.5;
+}
+
+.stk-wait-status-row {
+  font-size: 0.82rem;
+  color: var(--slate-600);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.stk-modal-actions {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--slate-200);
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.portal-toast-area {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 360px;
+}
+
+.portal-toast {
+  background: var(--dark);
+  color: var(--white);
+  padding: 11px 16px;
+  border-radius: var(--radius-md);
+  font-size: 0.86rem;
+  font-weight: 500;
+  box-shadow: var(--shadow);
+}
+
+.portal-toast.is-error {
+  background: var(--danger);
+}
+
+.portal-toast.is-success {
+  background: var(--success);
+}
+
+.sandbox-box {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--slate-200);
+  text-align: center;
+}
+
+.sandbox-caption {
+  font-size: 0.78rem;
+  color: var(--slate-600);
+  margin-bottom: 8px;
+}
+
+.btn-subtle-sm {
+  background: var(--white);
+  border: 1px solid var(--slate-300);
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--slate-700);
+  cursor: pointer;
+}
+
+.btn-subtle-sm:hover {
+  background: var(--slate-100);
+}
+
+.btn-mpesa-confirm-sm {
+  background: var(--mpesa-green);
+  color: #ffffff;
+  border-color: var(--mpesa-dark);
+}
+
+.btn-mpesa-confirm-sm:hover {
+  background: var(--mpesa-dark);
+}
+
+.footer-note {
+  text-align: center;
+  margin-top: 28px;
+  font-size: 0.8rem;
+  color: var(--slate-600);
+}
+
+@keyframes spin {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.spin {
+  display: inline-block;
+  animation: spin 0.9s linear infinite;
+}
+
+/* Individual & Partial Payment Receipts List */
+.portal-receipts-box {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-md);
+  background: var(--slate-50);
+  text-align: left;
+}
+
+.portal-receipts-settled {
+  margin-top: 20px;
+}
+
+.portal-receipts-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--slate-600);
+  margin-bottom: 10px;
+}
+
+.portal-receipt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--slate-200);
+}
+
+.portal-receipt-row:first-of-type {
+  border-top: none;
+  padding-top: 2px;
+}
+
+.portal-receipt-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.8rem;
+  color: var(--slate-600);
+  min-width: 0;
+}
+
+.portal-receipt-meta strong {
+  color: var(--dark);
+  font-size: 0.84rem;
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.portal-receipt-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--slate-300);
+  background: var(--white);
+  color: var(--slate-700);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.portal-receipt-link:hover {
+  background: var(--slate-100);
+  color: var(--dark);
+}
+
+/* ==========================================================================
+   Design system alignment: warm paper/ink palette, sentence case, square tags
+   ========================================================================== */
+:root {
+  --dark: #1C1B18;
+  --slate-800: #2A2925;
+  --slate-700: #45423C;
+  --slate-600: #5C5850;
+  --slate-500: #6B675F;
+  --slate-300: #D3CFC7;
+  --slate-200: #E6E3DE;
+  --slate-100: #F5F5F4;
+  --slate-50: #FAFAF9;
+  --success: #3F6B4F;
+  --success-50: #EEF3EF;
+  --danger: #B4372B;
+  --shadow-sm: none;
+  --shadow: none;
+}
+body { font-variant-numeric: tabular-nums; }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+.status-pill,
+.meta-item label,
+.items-heading,
+.portal-receipts-heading {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.meta-item label,
+.items-heading,
+.portal-receipts-heading { font-size: 0.8125rem; font-weight: 500; color: var(--slate-500); }
+.status-pill { border-radius: 4px; font-weight: 600; padding: 3px 8px; }
+.item-amount,
+.mono-val {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.portal-header { box-shadow: none; }
+.btn-pay-dark { background: var(--dark); }
+.btn-pay-dark:hover { background: #000; }
+.payment-tabs { flex-wrap: nowrap; }
+.tab-btn { flex: 1 1 0; min-width: 0; white-space: nowrap; }
+@media (max-width: 420px) {
+  .tab-btn { padding: 9px 6px; gap: 5px; font-size: 0.8125rem; }
+}
+body { background: #FFFFFF; }

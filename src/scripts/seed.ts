@@ -51,7 +51,7 @@ async function seed(): Promise<void> {
       maxUsers: 5,
       maxProjects: 10,
       maxStorageMb: 500,
-      features: { invoicing: true, mpesa: true, reports: false, maintenance: false },
+      features: { invoicing: true, mpesa: true, reports: true, maintenance: true, clientPortal: true, auditLogs: true },
     });
 
     const proPlan = await SubscriptionModel.upsertPlan({
@@ -119,7 +119,7 @@ async function seed(): Promise<void> {
       address: 'Westlands Business Park, 3rd Floor',
       city: 'Nairobi',
       country: 'Kenya',
-      kraPin: 'P051234567X',
+      kraPin: 'A123456789',
       vatRegistered: true,
       defaultTaxType: TaxType.VAT_16,
       primaryColor: '#4F46E5',
@@ -378,7 +378,7 @@ async function seed(): Promise<void> {
       amountPaid: 986000,
       balanceDue: 0,
       template: 'modern',
-      tenantKraPin: 'P051234567X',
+      tenantKraPin: 'A123456789',
       clientKraPin: 'P000111222Z',
       items: [
         {

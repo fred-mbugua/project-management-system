@@ -269,10 +269,8 @@
 }
 
 .sidebar-pwa-install-btn:hover {
-  background: #d05806 !important;
-  border-color: #b44905 !important;
-  transform: translateY(-1px) !important;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12) !important;
+  background: var(--primary-700) !important;
+  border-color: var(--primary-800) !important;
 }
 
 .sidebar-pwa-install-btn i {
@@ -293,7 +291,7 @@
   margin-top: 6px !important;
   border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
   font-size: 11.5px !important;
-  color: #94A3B8 !important;
+  color: #CBD5E1 !important;
   line-height: 1.35 !important;
 }
 
@@ -559,8 +557,8 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  overflow-x: clip;
   overflow-x: hidden;
+  overflow-x: clip;
   box-sizing: border-box;
 }
 
@@ -577,8 +575,8 @@
   min-width: 0;
   box-sizing: border-box;
   margin: 0 auto;
-  overflow-x: clip;
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* ──────────────────────────────────────────────
@@ -904,128 +902,6 @@
     max-width: 100% !important;
   }
 
-  .dashboard-table {
-    display: block !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    border-collapse: separate;
-    table-layout: auto !important;
-  }
-
-  .dashboard-table thead {
-    display: none !important;
-  }
-
-  .dashboard-table tbody {
-    display: block !important;
-    width: 100% !important;
-  }
-
-  .dashboard-table tr {
-    display: block !important;
-    width: 100% !important;
-    box-sizing: border-box !important;
-    padding: 12px 16px !important;
-    border-bottom: 1px solid var(--border-color) !important;
-    background: var(--bg-primary) !important;
-    transition: background-color var(--transition-fast);
-  }
-
-  .dashboard-table tr:nth-child(even) {
-    background: var(--bg-secondary) !important;
-  }
-
-  .dashboard-table tr:hover {
-    background-color: rgba(232, 101, 10, 0.05) !important;
-  }
-
-  [data-theme="dark"] .dashboard-table tr:hover {
-    background-color: rgba(255, 255, 255, 0.04) !important;
-  }
-
-  .dashboard-table tr:last-child {
-    border-bottom: none !important;
-  }
-
-  /* Override card-body-table first/last child padding for mobile card layout */
-  .card-body-table .dashboard-table td:first-child,
-  .card-body-table .dashboard-table td:last-child {
-    padding-left: 0 !important;
-    padding-right: 0 !important;
-  }
-
-  .dashboard-table td {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    padding: 5px 0 !important;
-    border: none !important;
-    font-size: var(--text-sm) !important;
-    text-align: right !important;
-    gap: 10px !important;
-    box-sizing: border-box !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-  }
-
-  .dashboard-table td::before {
-    content: attr(data-label);
-    font-size: 0.72rem !important;
-    font-weight: 600 !important;
-    color: var(--text-tertiary) !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.04em !important;
-    text-align: left !important;
-    flex-shrink: 0 !important;
-    min-width: 65px !important;
-    white-space: nowrap !important;
-  }
-
-  .dashboard-table td.cell-primary {
-    padding-bottom: 8px !important;
-    margin-bottom: 4px !important;
-    border-bottom: 1px dashed var(--border-color) !important;
-  }
-
-  .dashboard-table td.cell-primary a {
-    color: var(--primary-600) !important;
-    text-decoration: none !important;
-    font-size: 0.95rem !important;
-    font-weight: 700 !important;
-    word-break: break-word !important;
-    overflow-wrap: break-word !important;
-    text-align: right !important;
-  }
-
-  [data-theme="dark"] .dashboard-table td.cell-primary a {
-    color: var(--primary-400) !important;
-  }
-
-  .dashboard-table td.cell-primary a:hover {
-    text-decoration: underline !important;
-  }
-
-  .dashboard-table td > a,
-  .dashboard-table td > span,
-  .dashboard-table td > strong {
-    min-width: 0 !important;
-    max-width: calc(100% - 75px) !important;
-    word-break: break-word !important;
-    overflow-wrap: break-word !important;
-    text-align: right !important;
-  }
-
-  .dashboard-table .badge {
-    margin-left: auto !important;
-    flex-shrink: 0 !important;
-    white-space: nowrap !important;
-  }
-
-  .dashboard-table td > strong {
-    color: var(--text-primary) !important;
-  }
 
   /* Card title group responsive on mobile */
   .card-header .card-title-group {
@@ -1049,23 +925,6 @@
 
 /* Very small screens - extra compression */
 @media (max-width: 380px) {
-  .dashboard-table tr {
-    padding: var(--space-3, 12px) var(--space-3, 12px) !important;
-  }
-
-  .dashboard-table td {
-    font-size: var(--text-xs);
-    gap: 8px;
-  }
-
-  .dashboard-table td::before {
-    font-size: 0.65rem;
-  }
-
-  .dashboard-table td.cell-primary {
-    font-size: 0.85rem;
-  }
-
   .page-title {
     font-size: 1.1rem !important;
   }

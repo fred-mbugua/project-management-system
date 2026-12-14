@@ -1,0 +1,80 @@
+<%
+  const rawType = typeof selectedTaxType !== 'undefined' && selectedTaxType ? String(selectedTaxType).toUpperCase() : 'VAT_16';
+  const normalizedType = (rawType === 'EXEMPT' || rawType === 'NON_VAT') ? rawType : (rawType === 'ZERO_RATED' ? 'EXEMPT' : 'VAT_16');
+  const rawMode = typeof selectedPricingMode !== 'undefined' && selectedPricingMode ? String(selectedPricingMode).toUpperCase() : 'EXCLUSIVE';
+  const normalizedMode = rawMode === 'INCLUSIVE' ? 'INCLUSIVE' : 'EXCLUSIVE';
+  const prefix = typeof idPrefix !== 'undefined' && idPrefix ? String(idPrefix) : '';
+  const isZeroRate = normalizedType !== 'VAT_16';
+  const sectionTitle = typeof title !== 'undefined' && title ? title : 'Tax & Pricing Configuration';
+  const showHeader = typeof hideHeader === 'undefined' || !hideHeader;
+
+  let initialBadgeClass = 'badge-success';
+  let initialBadgeIcon = 'uil-check-circle';
+  let initialBadgeText = '16% VAT (Exclusive)';
+  let initialHintText = 'Tax Exclusive: Unit price entered is before tax (e.g. KES 10,000 + 16% VAT = KES 11,600).';
+
+  if (normalizedType === 'VAT_16' && normalizedMode === 'INCLUSIVE') {
+    initialBadgeClass = 'badge-info';
+    initialBadgeIcon = 'uil-receipt';
+    initialBadgeText = '16% VAT (Inclusive)';
+    initialHintText = 'Tax Inclusive: Unit price already includes 16% VAT (e.g. KES 11,600 total = KES 10,000 base + KES 1,600 VAT).';
+  } else if (normalizedType === 'EXEMPT') {
+    initialBadgeClass = 'badge-subtle';
+    initialBadgeIcon = 'uil-file-shield-alt';
+    initialBadgeText = 'Exempt (0%, reported separately)';
+    initialHintText = 'Exempt (0%): No VAT is applied. Revenue is tracked separately as exempt supplies for tax reporting.';
+  } else if (normalizedType === 'NON_VAT') {
+    initialBadgeClass = 'badge-subtle';
+    initialBadgeIcon = 'uil-ban';
+    initialBadgeText = 'Non-VAT (0%)';
+    initialHintText = 'Non-VAT (0%): No VAT is applied. Used for non-VAT registered businesses or pass-through vendor costs.';
+  }
+%>
+<div class="tax-config-card" data-tax-config-group>
+  <% if (showHeader) { %>
+    <div class="tax-config-header">
+      <div>
+        <strong class="vat-option-title"><%= sectionTitle %></strong>
+      </div>
+      <div id="<%= prefix %>vat-mode-badge">
+        <span class="badge <%= initialBadgeClass %>">
+          <i class="uil <%= initialBadgeIcon %>"></i>
+          <span><%= initialBadgeText %></span>
+        </span>
+      </div>
+    </div>
+  <% } %>
+
+  <div class="tax-config-grid">
+    <div class="form-group m-0">
+      <label class="form-label" for="<%= prefix %>taxType">Tax Classification *</label>
+      <select id="<%= prefix %>taxType" name="taxType" class="form-select" required>
+        <option value="VAT_16" <%= normalizedType === 'VAT_16' ? 'selected' : '' %>>16% VAT — Standard taxable rate</option>
+        <option value="EXEMPT" <%= normalizedType === 'EXEMPT' ? 'selected' : '' %>>Exempt — 0% (tracked separately for reporting)</option>
+        <option value="NON_VAT" <%= normalizedType === 'NON_VAT' ? 'selected' : '' %>>Non-VAT — 0% (non-VAT business / pass-through)</option>
+      </select>
+    </div>
+
+    <div class="form-group m-0">
+      <span class="form-label" id="<%= prefix %>pricingModeLabel">Pricing Mode</span>
+      <div class="pricing-mode-toggle<%= isZeroRate ? ' is-zero-rate' : '' %>" id="<%= prefix %>pricing-mode-toggle" role="radiogroup" aria-labelledby="<%= prefix %>pricingModeLabel">
+        <label class="pricing-mode-option">
+          <input type="radio" name="pricingMode" id="<%= prefix %>pricingModeExclusive" value="EXCLUSIVE" <%= normalizedMode === 'EXCLUSIVE' ? 'checked' : '' %>>
+          <span class="pricing-mode-pill">
+            <i class="uil uil-plus-circle"></i>
+            <span>Tax exclusive</span>
+          </span>
+        </label>
+        <label class="pricing-mode-option">
+          <input type="radio" name="pricingMode" id="<%= prefix %>pricingModeInclusive" value="INCLUSIVE" <%= normalizedMode === 'INCLUSIVE' ? 'checked' : '' %>>
+          <span class="pricing-mode-pill">
+            <i class="uil uil-check-circle"></i>
+            <span>Tax inclusive</span>
+          </span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <p class="tax-config-hint" id="<%= prefix %>tax-config-hint"><%= initialHintText %></p>
+</div>

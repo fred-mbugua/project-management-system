@@ -209,8 +209,107 @@
       this.initQuotationCalculator();
     },
 
+    getActiveCurrency: function () {
+      var sel = document.getElementById('documentCurrency');
+      var code = sel && sel.value ? String(sel.value).trim().toUpperCase() : '';
+      return /^[A-Z]{3}$/.test(code) ? code : 'KES';
+    },
+
+    formatMoney: function (amount, currency) {
+      var code = (currency || CalculationManager.getActiveCurrency() || 'KES').toUpperCase();
+      return code + ' ' + Number(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    },
+
     formatKES: function (amount) {
-      return 'KES ' + Number(amount || 0).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return CalculationManager.formatMoney(amount, CalculationManager.getActiveCurrency());
+    },
+
+    roundCurrency: function (amount) {
+      return Math.round(((Number(amount) || 0) + Number.EPSILON) * 100) / 100;
+    },
+
+    computeTaxBreakdown: function (enteredAmount, taxType, pricingMode) {
+      var raw = Math.max(0, Number(enteredAmount) || 0);
+      var type = String(taxType || 'VAT_16').toUpperCase();
+      var mode = String(pricingMode || 'EXCLUSIVE').toUpperCase() === 'INCLUSIVE' ? 'INCLUSIVE' : 'EXCLUSIVE';
+
+      if (type === 'VAT_16') {
+        if (mode === 'INCLUSIVE') {
+          var inclTotal = CalculationManager.roundCurrency(raw);
+          var inclBase = CalculationManager.roundCurrency(inclTotal / 1.16);
+          var inclTax = CalculationManager.roundCurrency(inclTotal - inclBase);
+          return { subtotal: inclBase, tax: inclTax, total: inclTotal, taxType: 'VAT_16', pricingMode: 'INCLUSIVE' };
+        }
+        var exclBase = CalculationManager.roundCurrency(raw);
+        var exclTax = CalculationManager.roundCurrency(exclBase * 0.16);
+        var exclTotal = CalculationManager.roundCurrency(exclBase + exclTax);
+        return { subtotal: exclBase, tax: exclTax, total: exclTotal, taxType: 'VAT_16', pricingMode: 'EXCLUSIVE' };
+      }
+
+      var zeroBase = CalculationManager.roundCurrency(raw);
+      return {
+        subtotal: zeroBase,
+        tax: 0,
+        total: zeroBase,
+        taxType: type === 'NON_VAT' ? 'NON_VAT' : 'EXEMPT',
+        pricingMode: mode,
+      };
+    },
+
+    updateTaxConfigVisuals: function (taxType, pricingMode, prefix) {
+      var p = prefix || '';
+      var type = String(taxType || 'VAT_16').toUpperCase();
+      var mode = String(pricingMode || 'EXCLUSIVE').toUpperCase() === 'INCLUSIVE' ? 'INCLUSIVE' : 'EXCLUSIVE';
+      var isVat16 = type === 'VAT_16';
+      var isInclusive = isVat16 && mode === 'INCLUSIVE';
+
+      var toggleEl = document.getElementById(p + 'pricing-mode-toggle');
+      if (toggleEl) {
+        toggleEl.classList.toggle('is-zero-rate', !isVat16);
+      }
+
+      var hintEl = document.getElementById(p + 'tax-config-hint');
+      if (hintEl) {
+        var cur = CalculationManager.getActiveCurrency();
+        if (isVat16 && isInclusive) {
+          hintEl.textContent = 'Tax inclusive: unit price already includes 16% VAT (e.g. ' + cur + ' 11,600 total = ' + cur + ' 10,000 base + ' + cur + ' 1,600 VAT).';
+        } else if (isVat16) {
+          hintEl.textContent = 'Tax exclusive: unit price entered is before tax (e.g. ' + cur + ' 10,000 + 16% VAT = ' + cur + ' 11,600).';
+        } else if (type === 'NON_VAT') {
+          hintEl.textContent = 'Non-VAT (0%): No VAT is applied. Used for non-VAT registered businesses or pass-through vendor costs.';
+        } else {
+          hintEl.textContent = 'Exempt (0%): No VAT is applied. Revenue is tracked separately as exempt supplies for tax reporting.';
+        }
+      }
+
+      var badgeWrap = document.getElementById(p + 'vat-mode-badge');
+      if (badgeWrap) {
+        var badge = document.createElement('span');
+        var icon = document.createElement('i');
+        var txt = document.createElement('span');
+
+        if (isVat16 && isInclusive) {
+          badge.className = 'badge badge-info';
+          icon.className = 'uil uil-receipt';
+          txt.textContent = '16% VAT (Inclusive)';
+        } else if (isVat16) {
+          badge.className = 'badge badge-success';
+          icon.className = 'uil uil-check-circle';
+          txt.textContent = '16% VAT (Exclusive)';
+        } else if (type === 'NON_VAT') {
+          badge.className = 'badge badge-subtle';
+          icon.className = 'uil uil-ban';
+          txt.textContent = 'Non-VAT (0%)';
+        } else {
+          badge.className = 'badge badge-subtle';
+          icon.className = 'uil uil-file-shield-alt';
+          txt.textContent = 'Exempt (0%, reported separately)';
+        }
+
+        badge.appendChild(icon);
+        badge.appendChild(txt);
+        badgeWrap.replaceChildren(badge);
+      }
     },
 
     initInvoiceCalculator: function () {
@@ -218,53 +317,101 @@
       var addBtn = document.getElementById('btn-add-line-item');
       if (!container) return;
 
+      var taxTypeSelect = document.getElementById('taxType');
+      var pricingModeRadios = document.querySelectorAll('input[name="pricingMode"]');
+      var legacyVatCheckbox = document.getElementById('includeVat');
+      var currencySelect = document.getElementById('documentCurrency');
+
+      function syncCurrencyLabels() {
+        var cur = CalculationManager.getActiveCurrency();
+        document.querySelectorAll('.js-currency-code').forEach(function (el) {
+          el.textContent = cur;
+        });
+      }
+
+      function getActiveTaxConfig() {
+        var taxType = 'VAT_16';
+        if (taxTypeSelect) {
+          taxType = taxTypeSelect.value || 'VAT_16';
+        } else if (legacyVatCheckbox) {
+          taxType = legacyVatCheckbox.checked ? 'VAT_16' : 'EXEMPT';
+        }
+        var checkedMode = document.querySelector('input[name="pricingMode"]:checked');
+        var pricingMode = checkedMode ? checkedMode.value : 'EXCLUSIVE';
+        return { taxType: taxType, pricingMode: pricingMode };
+      }
+
       function updateInvoiceTotals() {
         var rows = container.querySelectorAll('.line-item-row');
-        var subtotal = 0;
+        var cfg = getActiveTaxConfig();
+        var totalSubtotal = 0;
+        var totalTax = 0;
+        var totalGrand = 0;
 
         rows.forEach(function (row) {
           var qtyInput = row.querySelector('input[name="itemQuantities"]');
           var priceInput = row.querySelector('input[name="itemUnitPrices"]');
           var qty = parseFloat(qtyInput ? qtyInput.value : 0) || 0;
           var price = parseFloat(priceInput ? priceInput.value : 0) || 0;
-          subtotal += (qty * price);
+          var lineCalc = CalculationManager.computeTaxBreakdown(qty * price, cfg.taxType, cfg.pricingMode);
+          totalSubtotal = CalculationManager.roundCurrency(totalSubtotal + lineCalc.subtotal);
+          totalTax = CalculationManager.roundCurrency(totalTax + lineCalc.tax);
+          totalGrand = CalculationManager.roundCurrency(totalGrand + lineCalc.total);
         });
 
-        var vatCheckbox = document.getElementById('includeVat');
-        var applyVat = vatCheckbox ? vatCheckbox.checked : true;
-        var vat = applyVat ? (subtotal * 0.16) : 0;
-        var grandTotal = subtotal + vat;
+        var isVat16 = cfg.taxType === 'VAT_16';
+        var isInclusive = isVat16 && cfg.pricingMode === 'INCLUSIVE';
 
+        CalculationManager.updateTaxConfigVisuals(cfg.taxType, cfg.pricingMode, '');
+
+        var subtotalLabelEl = document.getElementById('live-subtotal-label');
         var subtotalEl = document.getElementById('live-subtotal');
         var vatEl = document.getElementById('live-vat');
         var grandTotalEl = document.getElementById('live-grand-total');
-        var vatBadgeEl = document.getElementById('vat-mode-badge');
         var vatLabelEl = document.getElementById('live-vat-label');
 
-        if (subtotalEl) subtotalEl.textContent = CalculationManager.formatKES(subtotal);
-        if (vatEl) {
-          vatEl.textContent = applyVat ? CalculationManager.formatKES(vat) : 'KES 0.00 (Exempt / 0%)';
+        var activeCur = CalculationManager.getActiveCurrency();
+        syncCurrencyLabels();
+
+        if (subtotalLabelEl) {
+          subtotalLabelEl.textContent = isInclusive ? 'Subtotal (base / excl. tax):' : 'Subtotal (net):';
         }
+        if (subtotalEl) subtotalEl.textContent = CalculationManager.formatMoney(totalSubtotal, activeCur);
         if (vatLabelEl) {
-          vatLabelEl.textContent = applyVat ? 'VAT (16% Standard):' : 'VAT (0% Exempt / Zero-Rated):';
+          if (isVat16) {
+            vatLabelEl.textContent = isInclusive ? 'VAT (16% Included):' : 'VAT (16% Standard):';
+          } else if (cfg.taxType === 'NON_VAT') {
+            vatLabelEl.textContent = 'Non-VAT (0%):';
+          } else {
+            vatLabelEl.textContent = 'VAT (0% Exempt):';
+          }
         }
-        if (grandTotalEl) grandTotalEl.textContent = CalculationManager.formatKES(grandTotal);
-        if (vatBadgeEl) {
-          var badge = document.createElement('span');
-          badge.className = applyVat ? 'badge badge-success' : 'badge badge-subtle';
-          var icon = document.createElement('i');
-          icon.className = applyVat ? 'uil uil-check-circle' : 'uil uil-ban';
-          var txt = document.createElement('span');
-          txt.textContent = applyVat ? 'VAT Included (16%)' : 'No VAT (0% Exempt)';
-          badge.appendChild(icon);
-          badge.appendChild(txt);
-          vatBadgeEl.replaceChildren(badge);
+        if (vatEl) {
+          if (isVat16) {
+            vatEl.textContent = CalculationManager.formatMoney(totalTax, activeCur);
+          } else if (cfg.taxType === 'NON_VAT') {
+            vatEl.textContent = activeCur + ' 0.00 (Non-VAT)';
+          } else {
+            vatEl.textContent = activeCur + ' 0.00 (Exempt)';
+          }
         }
+        if (grandTotalEl) grandTotalEl.textContent = CalculationManager.formatMoney(totalGrand, activeCur);
       }
 
-      var vatCheckbox = document.getElementById('includeVat');
-      if (vatCheckbox) {
-        vatCheckbox.addEventListener('change', updateInvoiceTotals);
+      if (currencySelect) {
+        currencySelect.addEventListener('change', updateInvoiceTotals);
+        currencySelect.addEventListener('input', updateInvoiceTotals);
+      }
+
+      if (taxTypeSelect) {
+        taxTypeSelect.addEventListener('change', updateInvoiceTotals);
+        taxTypeSelect.addEventListener('input', updateInvoiceTotals);
+      }
+      pricingModeRadios.forEach(function (radio) {
+        radio.addEventListener('change', updateInvoiceTotals);
+      });
+      if (legacyVatCheckbox) {
+        legacyVatCheckbox.addEventListener('change', updateInvoiceTotals);
       }
 
       container.addEventListener('input', function (e) {
@@ -311,14 +458,27 @@
             value: '1',
             required: '',
           }));
-          grid.appendChild(buildField('Unit Price (KES) *', {
-            type: 'number',
-            step: '0.01',
-            min: '0',
-            name: 'itemUnitPrices',
-            required: '',
-            placeholder: '0.00',
-          }));
+          var unitPriceGroup = document.createElement('div');
+          unitPriceGroup.className = 'form-group';
+          var unitPriceLabel = document.createElement('label');
+          unitPriceLabel.className = 'form-label';
+          unitPriceLabel.appendChild(document.createTextNode('Unit Price ('));
+          var curSpan = document.createElement('span');
+          curSpan.className = 'js-currency-code';
+          curSpan.textContent = CalculationManager.getActiveCurrency();
+          unitPriceLabel.appendChild(curSpan);
+          unitPriceLabel.appendChild(document.createTextNode(') *'));
+          var unitPriceInput = document.createElement('input');
+          unitPriceInput.className = 'form-input';
+          unitPriceInput.setAttribute('type', 'number');
+          unitPriceInput.setAttribute('step', '0.01');
+          unitPriceInput.setAttribute('min', '0');
+          unitPriceInput.setAttribute('name', 'itemUnitPrices');
+          unitPriceInput.setAttribute('required', '');
+          unitPriceInput.setAttribute('placeholder', '0.00');
+          unitPriceGroup.appendChild(unitPriceLabel);
+          unitPriceGroup.appendChild(unitPriceInput);
+          grid.appendChild(unitPriceGroup);
 
           var removeWrap = document.createElement('div');
           removeWrap.className = 'line-item-remove-wrapper';
@@ -396,15 +556,34 @@
 
       var currentTpl = 'modern';
       var currentColor = '#4F46E5';
+      var invoiceId = sheet.getAttribute('data-invoice-id') || '';
+      var persistTimer = null;
+
+      function persistInvoiceTheme() {
+        if (!invoiceId) return;
+        clearTimeout(persistTimer);
+        persistTimer = setTimeout(function () {
+          fetch('/invoices/' + encodeURIComponent(invoiceId) + '/customize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ template: currentTpl, customColor: currentColor }),
+          }).catch(function () {});
+        }, 350);
+      }
 
       function syncDownloadPdfLinks() {
         var pdfButtons = [
           document.getElementById('btn-download-pdf'),
-          document.getElementById('btn-download-quote-pdf')
+          document.getElementById('btn-download-quote-pdf'),
+          document.getElementById('btn-download-full-receipt'),
+          document.getElementById('btn-timeline-full-receipt'),
         ];
+        document.querySelectorAll('.js-payment-receipt-link').forEach(function (el) {
+          pdfButtons.push(el);
+        });
 
         pdfButtons.forEach(function (btn) {
-          if (!btn) return;
+          if (!btn || !btn.getAttribute('href')) return;
           var baseHref = btn.getAttribute('data-base-href');
           if (!baseHref) {
             baseHref = btn.getAttribute('href').split('?')[0];
@@ -412,9 +591,12 @@
           }
           btn.setAttribute('href', baseHref + '?template=' + encodeURIComponent(currentTpl) + '&color=' + encodeURIComponent(currentColor));
         });
+
+        sheet.setAttribute('data-active-template', currentTpl);
+        sheet.setAttribute('data-active-color', currentColor);
       }
 
-      function applyTemplate(tplName) {
+      function applyTemplate(tplName, shouldPersist) {
         var allTemplates = [
           'template-modern', 'template-corporate', 'template-classic', 'template-creative',
           'template-executive', 'template-compact', 'template-minimal', 'template-bold'
@@ -435,9 +617,10 @@
         currentTpl = tplName;
         localStorage.setItem('pm_doc_template', tplName);
         syncDownloadPdfLinks();
+        if (shouldPersist) persistInvoiceTheme();
       }
 
-      function applyColor(hexColor) {
+      function applyColor(hexColor, shouldPersist) {
         if (!hexColor) return;
         sheet.style.setProperty('--doc-accent', hexColor);
 
@@ -456,33 +639,36 @@
         currentColor = hexColor;
         localStorage.setItem('pm_doc_color', hexColor);
         syncDownloadPdfLinks();
+        if (shouldPersist) persistInvoiceTheme();
       }
 
       templateBtns.forEach(function (btn) {
         btn.addEventListener('click', function () {
           var tpl = btn.getAttribute('data-template');
-          applyTemplate(tpl);
+          applyTemplate(tpl, true);
         });
       });
 
       swatches.forEach(function (swatch) {
         swatch.addEventListener('click', function () {
           var color = swatch.getAttribute('data-color');
-          applyColor(color);
+          applyColor(color, true);
         });
       });
 
       if (colorInput) {
         colorInput.addEventListener('input', function (e) {
-          applyColor(e.target.value);
+          applyColor(e.target.value, true);
         });
       }
 
-      var savedTpl = localStorage.getItem('pm_doc_template') || sheet.getAttribute('data-default-template') || 'modern';
-      var savedColor = localStorage.getItem('pm_doc_color') || sheet.getAttribute('data-default-color') || '#4F46E5';
+      var savedDocTpl = sheet.getAttribute('data-saved-template');
+      var savedDocColor = sheet.getAttribute('data-saved-color');
+      var savedTpl = savedDocTpl || localStorage.getItem('pm_doc_template') || sheet.getAttribute('data-default-template') || 'modern';
+      var savedColor = savedDocColor || localStorage.getItem('pm_doc_color') || sheet.getAttribute('data-default-color') || '#4F46E5';
 
-      applyTemplate(savedTpl);
-      applyColor(savedColor);
+      applyTemplate(savedTpl, false);
+      applyColor(savedColor, false);
     }
   };
 
@@ -633,13 +819,13 @@
             statusDot.style.background = '';
           }
           if (statusTitle) {
-            statusTitle.textContent = 'Logo Active';
+            statusTitle.textContent = 'Logo active';
           }
           if (statusSubtitle) {
             statusSubtitle.textContent = 'Active on all issued invoices, quotations, and headers';
           }
           if (previewBadge) {
-            previewBadge.textContent = 'Active Logo';
+            previewBadge.textContent = 'Active logo';
           }
         } else {
           if (previewImg) {
@@ -654,7 +840,7 @@
             statusDot.style.background = '';
           }
           if (statusTitle) {
-            statusTitle.textContent = 'Ready to Upload';
+            statusTitle.textContent = 'Ready to upload';
           }
           if (statusSubtitle) {
             statusSubtitle.textContent = 'Choose a PNG, JPG, or SVG image to preview';
@@ -743,13 +929,13 @@
               statusDot.className = 'status-indicator-dot';
             }
             if (statusTitle) {
-              statusTitle.textContent = 'Marked for Removal';
+              statusTitle.textContent = 'Marked for removal';
             }
             if (statusSubtitle) {
-              statusSubtitle.textContent = 'Logo will be deleted upon clicking Save All Settings';
+              statusSubtitle.textContent = 'The logo is removed when you save settings';
             }
             if (previewBadge) {
-              previewBadge.textContent = 'To be Removed';
+              previewBadge.textContent = 'To be removed';
             }
           } else {
             if (statusDot) {

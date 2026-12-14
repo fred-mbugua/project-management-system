@@ -242,6 +242,51 @@
           }, 12000);
         }
       });
+
+      // Loading states on redirect / OAuth links tagged with data-loading-link
+      document.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        var link = e.target && e.target.closest ? e.target.closest('a[data-loading-link]') : null;
+        if (!link) return;
+        if (link.classList.contains('is-loading')) {
+          e.preventDefault();
+          return;
+        }
+        link.classList.add('is-loading');
+        link.setAttribute('aria-busy', 'true');
+        PageLoader.start();
+
+        var customLabel = link.getAttribute('data-loading-link');
+        var arrow = link.querySelector('.reg-oauth-arrow');
+        if (arrow) {
+          arrow.className = 'uil uil-spinner-alt btn-inline-spinner reg-oauth-arrow';
+        } else if (customLabel) {
+          link._savedLinkNodes = Array.prototype.slice.call(link.childNodes);
+          var spinner = createIcon('uil uil-spinner-alt btn-inline-spinner');
+          var lbl = document.createElement('span');
+          lbl.textContent = customLabel;
+          link.replaceChildren(spinner, lbl);
+        }
+      });
+
+      // Reset stuck loading states when returning via browser back/forward cache
+      window.addEventListener('pageshow', function () {
+        PageLoader.done();
+        document.querySelectorAll('button.is-loading').forEach(function (btn) {
+          setButtonLoading(btn, false);
+        });
+        document.querySelectorAll('a[data-loading-link].is-loading').forEach(function (link) {
+          link.classList.remove('is-loading');
+          link.removeAttribute('aria-busy');
+          var arrow = link.querySelector('.reg-oauth-arrow');
+          if (arrow) {
+            arrow.className = 'uil uil-angle-right reg-oauth-arrow';
+          } else if (link._savedLinkNodes) {
+            link.replaceChildren.apply(link, link._savedLinkNodes);
+            delete link._savedLinkNodes;
+          }
+        });
+      });
     },
   };
 
@@ -441,9 +486,9 @@
         { label: 'Today', key: 'today' },
         { label: '7D', key: '7d' },
         { label: '30D', key: '30d' },
-        { label: 'This Month', key: 'month' },
+        { label: 'This month', key: 'month' },
         { label: 'Quarter', key: 'quarter' },
-        { label: 'This Year', key: 'year' },
+        { label: 'This year', key: 'year' },
         { label: 'All', key: 'all' },
       ];
 
@@ -916,7 +961,7 @@
       if (selectEl.classList.contains('form-select-sm') || selectEl.classList.contains('filter-select')) {
         wrapper.classList.add('ss-sm');
       }
-      if (selectEl.classList.contains('task-status-select')) {
+      if (selectEl.classList.contains('task-status-select') || selectEl.classList.contains('gantt-filter-select')) {
         wrapper.classList.add('ss-compact', 'ss-inline');
       }
 
@@ -969,9 +1014,9 @@
       var searchInput = document.createElement('input');
       searchInput.type = 'text';
       searchInput.className = 'ss-search-input';
-      searchInput.placeholder = 'Search options...';
+      searchInput.placeholder = selectEl.getAttribute('data-search-placeholder') || 'Search options...';
       searchInput.setAttribute('autocomplete', 'off');
-      searchInput.setAttribute('aria-label', 'Search options');
+      searchInput.setAttribute('aria-label', searchInput.placeholder);
 
       var searchClear = document.createElement('button');
       searchClear.type = 'button';
@@ -994,8 +1039,23 @@
       var highlightedIndex = -1;
       var visibleOptionEls = [];
 
+      function optionMatchesQuery(opt, groupLabel, tokens) {
+        if (!tokens || tokens.length === 0) return true;
+        var haystack = [
+          opt.textContent || '',
+          opt.value || '',
+          opt.getAttribute('data-keywords') || '',
+          groupLabel || '',
+        ].join(' ').toLowerCase();
+        for (var i = 0; i < tokens.length; i++) {
+          if (haystack.indexOf(tokens[i]) === -1) return false;
+        }
+        return true;
+      }
+
       function buildOptions(filterText) {
         var q = (filterText || '').trim().toLowerCase();
+        var tokens = q ? q.split(/\s+/).filter(Boolean) : [];
         listEl.replaceChildren();
         visibleOptionEls = [];
         highlightedIndex = -1;
@@ -1009,7 +1069,7 @@
             ? (opt.parentElement.label || '')
             : '';
 
-          if (q && text.toLowerCase().indexOf(q) === -1 && groupLabel.toLowerCase().indexOf(q) === -1) {
+          if (tokens.length > 0 && !optionMatchesQuery(opt, groupLabel, tokens)) {
             return false;
           }
 
@@ -1056,9 +1116,7 @@
           if (child.tagName === 'OPTGROUP') {
             var opts = Array.prototype.slice.call(child.querySelectorAll('option'));
             var matching = opts.filter(function (o) {
-              var t = (o.textContent || '').toLowerCase();
-              var gl = (child.label || '').toLowerCase();
-              return !q || t.indexOf(q) !== -1 || gl.indexOf(q) !== -1;
+              return optionMatchesQuery(o, child.label || '', tokens);
             });
             if (matching.length > 0) {
               var groupHeader = document.createElement('li');
@@ -1099,6 +1157,7 @@
       function selectValue(val) {
         var changed = selectEl.value !== val;
         selectEl.value = val;
+        trigger.classList.remove('is-invalid');
         instance.sync();
         instance.close(true);
         if (changed) {
@@ -1106,6 +1165,15 @@
           selectEl.dispatchEvent(new Event('input', { bubbles: true }));
         }
       }
+
+      selectEl.addEventListener('invalid', function (e) {
+        e.preventDefault();
+        trigger.classList.add('is-invalid');
+        wrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        instance.open();
+        var fieldLabel = selectEl.getAttribute('data-label') || 'an option';
+        showToast('Please select ' + fieldLabel + ' before continuing.', 'warning');
+      });
 
       var instance = {
         select: selectEl,
@@ -1272,6 +1340,66 @@
   // 7. Mobile Table Data-Label Hydration
   // ──────────────────────────────────────────────
 
+  // Column headers whose values must not wrap (numbers, codes, money, dates)
+  const NOWRAP_HEADER = /(#|\bnumber\b|\bcode\b|\btotal\b|\bpaid\b|\bbalance\b|\bamount\b|\bgross\b|\bnet\b|\bvat\b|\bbudget\b|\brate\b|\bprice\b|\bdate\b|\bdue\b|\bissued\b|\bcreated\b|\bvalid until\b|\btimestamp\b|\bretainer\b)/i;
+  // Values that look like doc numbers (INV-2026-0010, PRJ-006) or money (KES 5,000.00, $120)
+  const NOWRAP_VALUE = /^(?:[A-Z]{2,6}(?:-[A-Z0-9]+)+|(?:[A-Z]{3}|[$€£¥₹])\s?-?[\d,]+(?:\.\d+)?|-?[\d,]+(?:\.\d+)?\s?[A-Z]{3})$/;
+
+  // ═══════════════════════════════════════════════════════
+  // Secret fields: an eye toggle on every password / key input
+  // that does not already have one (opt out with data-no-reveal)
+  // ═══════════════════════════════════════════════════════
+  const SecretFields = {
+    hydrate: function (root) {
+      var scope = root || document;
+      scope.querySelectorAll('input[type="password"]').forEach(function (input) {
+        if (input.dataset.revealReady === 'true' || input.hasAttribute('data-no-reveal')) return;
+        if (input.classList.contains('has-password-toggle')) return;
+        var parent = input.parentElement;
+        if (!parent || parent.querySelector('.input-toggle-password, [data-toggle-secret]')) return;
+        input.dataset.revealReady = 'true';
+
+        var wrapper = parent.classList.contains('secret-input-wrapper') ? parent : document.createElement('div');
+        if (wrapper !== parent) {
+          wrapper.className = 'secret-input-wrapper';
+          parent.insertBefore(wrapper, input);
+          wrapper.appendChild(input);
+        }
+
+        var labelEl = input.id ? document.querySelector('label[for="' + input.id + '"]') : null;
+        var name = labelEl ? labelEl.textContent.replace(/\s+/g, ' ').replace(/\*/g, '').trim() : 'value';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'input-toggle-password';
+        btn.setAttribute('data-reveal-secret', '');
+        btn.setAttribute('aria-label', 'Show ' + name);
+        btn.setAttribute('aria-pressed', 'false');
+        btn.title = 'Show value';
+        var icon = document.createElement('i');
+        icon.className = 'uil uil-eye';
+        icon.setAttribute('aria-hidden', 'true');
+        btn.appendChild(icon);
+        wrapper.appendChild(btn);
+      });
+    },
+    init: function () {
+      document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-reveal-secret]');
+        if (!btn) return;
+        var input = btn.parentElement && btn.parentElement.querySelector('input');
+        if (!input) return;
+        var reveal = input.type === 'password';
+        input.type = reveal ? 'text' : 'password';
+        btn.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+        btn.title = reveal ? 'Hide value' : 'Show value';
+        btn.setAttribute('aria-label', (reveal ? 'Hide ' : 'Show ') + btn.getAttribute('aria-label').replace(/^(Show|Hide) /, ''));
+        var icon = btn.querySelector('i');
+        if (icon) icon.className = reveal ? 'uil uil-eye-slash' : 'uil uil-eye';
+      });
+      SecretFields.hydrate(document);
+    },
+  };
+
   const MobileTables = {
     hydrate: function (root) {
       var scope = root || document;
@@ -1281,15 +1409,51 @@
         var headers = Array.prototype.map.call(table.querySelectorAll('thead th'), function (th) {
           return (th.textContent || '').replace(/\s+/g, ' ').trim();
         });
+        // Columns marked <th data-mobile="hide"> are left out of the compact mobile rows
+        var hiddenOnMobile = Array.prototype.map.call(table.querySelectorAll('thead th'), function (th) {
+          return th.getAttribute('data-mobile') === 'hide';
+        });
         if (!headers.length) return;
 
         var rows = table.querySelectorAll('tbody tr');
         rows.forEach(function (tr) {
           var cells = tr.querySelectorAll('td');
+          var hasStatusCell = false;
           cells.forEach(function (td, idx) {
             if (td.hasAttribute('colspan')) return;
             if (!td.getAttribute('data-label') && headers[idx]) {
               td.setAttribute('data-label', headers[idx]);
+            }
+            if (hiddenOnMobile[idx]) td.classList.add('hide-sm');
+
+            // Keep document numbers, codes, amounts and dates on one line
+            var cellText = (td.textContent || '').replace(/\s+/g, ' ').trim();
+            if (NOWRAP_HEADER.test(headers[idx] || '') || (cellText.length <= 28 && NOWRAP_VALUE.test(cellText))) {
+              td.classList.add('cell-nowrap');
+            }
+            if (idx === 0) return;
+
+            // Cell with interactive controls and no other text: actions row on mobile
+            var controls = td.querySelectorAll('a.btn, button, form, .table-actions, .action-buttons');
+            var textOutsideControls = Array.prototype.reduce.call(td.childNodes, function (acc, node) {
+              if (node.nodeType === 3) return acc + node.textContent.trim();
+              if (node.nodeType === 1 && !node.matches('a.btn, button, form, .table-actions, .action-buttons, .btn-group, .flex, .inline-flex, [class*="actions"]')) {
+                return acc + (node.textContent || '').trim();
+              }
+              return acc;
+            }, '');
+            if (controls.length > 0 && !textOutsideControls) {
+              td.classList.add('cell-actions');
+              var actionHeader = table.querySelectorAll('thead th')[idx];
+              if (actionHeader) actionHeader.classList.add('cell-actions');
+              return;
+            }
+
+            // Cell holding just one status tag: shown beside the title on mobile
+            var badges = td.querySelectorAll('.badge, .status-badge');
+            if (!hasStatusCell && badges.length === 1 && (td.textContent || '').trim() === (badges[0].textContent || '').trim()) {
+              td.classList.add('cell-status');
+              hasStatusCell = true;
             }
           });
           if (cells.length > 0 && !cells[0].hasAttribute('colspan')) {
@@ -1301,11 +1465,224 @@
   };
 
   // ──────────────────────────────────────────────
+  // 8. Non-Blocking Confirmation Modal & Delegated Helpers
+  // ──────────────────────────────────────────────
+
+  const ConfirmDialog = {
+    ask: function (message, options) {
+      var opts = options || {};
+      return new Promise(function (resolve) {
+        var existing = document.getElementById('platformConfirmOverlay');
+        if (existing && existing.parentNode) {
+          existing.parentNode.removeChild(existing);
+        }
+
+        var overlay = document.createElement('div');
+        overlay.id = 'platformConfirmOverlay';
+        overlay.className = 'modal-overlay active platform-confirm-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.setAttribute('aria-labelledby', 'platformConfirmTitle');
+
+        var dialog = document.createElement('div');
+        dialog.className = 'modal modal-sm platform-confirm-modal';
+
+        var header = document.createElement('div');
+        header.className = 'modal-header';
+        var titleEl = document.createElement('h3');
+        titleEl.className = 'modal-title';
+        titleEl.id = 'platformConfirmTitle';
+        titleEl.textContent = opts.title || 'Please Confirm';
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'modal-close';
+        closeBtn.setAttribute('aria-label', 'Close confirmation');
+        closeBtn.appendChild(createIcon('uil uil-times'));
+        header.appendChild(titleEl);
+        header.appendChild(closeBtn);
+
+        var body = document.createElement('div');
+        body.className = 'modal-body';
+        var msgEl = document.createElement('p');
+        msgEl.className = 'platform-confirm-message';
+        msgEl.textContent = String(message || 'Are you sure you want to continue?');
+        body.appendChild(msgEl);
+
+        var footer = document.createElement('div');
+        footer.className = 'modal-footer';
+        var cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn btn-secondary';
+        cancelBtn.textContent = opts.cancelText || 'Cancel';
+
+        var okBtn = document.createElement('button');
+        okBtn.type = 'button';
+        okBtn.className = opts.danger === false ? 'btn btn-primary' : 'btn btn-danger';
+        okBtn.textContent = opts.confirmText || 'Confirm';
+
+        footer.appendChild(cancelBtn);
+        footer.appendChild(okBtn);
+
+        dialog.appendChild(header);
+        dialog.appendChild(body);
+        dialog.appendChild(footer);
+        overlay.appendChild(dialog);
+        document.body.appendChild(overlay);
+        document.body.style.overflow = 'hidden';
+
+        var settled = false;
+        function finish(result) {
+          if (settled) return;
+          settled = true;
+          document.removeEventListener('keydown', onKeyDown);
+          if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+          if (!document.querySelector('.modal-overlay.active')) {
+            document.body.style.overflow = '';
+          }
+          resolve(result);
+        }
+
+        function onKeyDown(e) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            finish(false);
+          }
+        }
+
+        closeBtn.addEventListener('click', function () { finish(false); });
+        cancelBtn.addEventListener('click', function () { finish(false); });
+        okBtn.addEventListener('click', function () { finish(true); });
+        overlay.addEventListener('click', function (e) {
+          if (e.target === overlay) finish(false);
+        });
+        document.addEventListener('keydown', onKeyDown);
+        setTimeout(function () { okBtn.focus(); }, 20);
+      });
+    },
+
+    init: function () {
+      document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (!form || !form.getAttribute) return;
+        var msg = form.getAttribute('data-confirm');
+        if (!msg) return;
+        if (form.dataset.confirmBypass === 'true') {
+          delete form.dataset.confirmBypass;
+          return;
+        }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        var title = form.getAttribute('data-confirm-title') || 'Please Confirm';
+        var confirmText = form.getAttribute('data-confirm-ok') || 'Confirm';
+        var isDanger = form.getAttribute('data-confirm-tone') !== 'primary';
+        ConfirmDialog.ask(msg, { title: title, confirmText: confirmText, danger: isDanger }).then(function (ok) {
+          if (!ok) return;
+          form.dataset.confirmBypass = 'true';
+          if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+          } else {
+            form.submit();
+          }
+        });
+      }, true);
+
+      document.addEventListener('click', function (e) {
+        var trigger = e.target && e.target.closest ? e.target.closest('[data-confirm]:not(form)') : null;
+        if (!trigger) return;
+        if (trigger.dataset.confirmBypass === 'true') {
+          delete trigger.dataset.confirmBypass;
+          return;
+        }
+        var msg = trigger.getAttribute('data-confirm');
+        if (!msg) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        var title = trigger.getAttribute('data-confirm-title') || 'Please Confirm';
+        var confirmText = trigger.getAttribute('data-confirm-ok') || 'Confirm';
+        var isDanger = trigger.getAttribute('data-confirm-tone') !== 'primary';
+        ConfirmDialog.ask(msg, { title: title, confirmText: confirmText, danger: isDanger }).then(function (ok) {
+          if (!ok) return;
+          if (trigger.tagName === 'A' && trigger.getAttribute('href')) {
+            window.location.href = trigger.getAttribute('href');
+          } else {
+            trigger.dataset.confirmBypass = 'true';
+            trigger.click();
+          }
+        });
+      }, true);
+    },
+  };
+
+  // ──────────────────────────────────────────────
+  // 9. Auto-Submit Controls & Dynamic Safe Style Hydration
+  // ──────────────────────────────────────────────
+
+  const DelegatedUIHelpers = {
+    isValidHexColor: function (val) {
+      return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(String(val || '').trim());
+    },
+
+    hydrateStyles: function (root) {
+      var scope = root || document;
+
+      scope.querySelectorAll('[data-width-pct]').forEach(function (el) {
+        var num = parseFloat(el.getAttribute('data-width-pct') || '');
+        if (Number.isFinite(num)) {
+          el.style.width = Math.max(0, Math.min(100, num)) + '%';
+        }
+      });
+
+      scope.querySelectorAll('[data-doc-accent]').forEach(function (el) {
+        var color = String(el.getAttribute('data-doc-accent') || '').trim();
+        if (DelegatedUIHelpers.isValidHexColor(color)) {
+          el.style.setProperty('--doc-accent', color);
+        }
+      });
+
+      scope.querySelectorAll('[data-bg-color]').forEach(function (el) {
+        var color = String(el.getAttribute('data-bg-color') || '').trim();
+        if (DelegatedUIHelpers.isValidHexColor(color)) {
+          el.style.backgroundColor = color;
+        }
+      });
+
+      scope.querySelectorAll('[data-border-color]').forEach(function (el) {
+        var color = String(el.getAttribute('data-border-color') || '').trim();
+        if (DelegatedUIHelpers.isValidHexColor(color)) {
+          el.style.borderColor = color;
+        }
+      });
+
+      scope.querySelectorAll('[data-text-color]').forEach(function (el) {
+        var color = String(el.getAttribute('data-text-color') || '').trim();
+        if (DelegatedUIHelpers.isValidHexColor(color)) {
+          el.style.color = color;
+        }
+      });
+    },
+
+    init: function () {
+      this.hydrateStyles(document);
+
+      document.addEventListener('change', function (e) {
+        var el = e.target;
+        if (!el || !el.hasAttribute || !el.hasAttribute('data-auto-submit')) return;
+        var form = el.form || (el.closest ? el.closest('form') : null);
+        if (form) {
+          PageLoader.start();
+          form.submit();
+        }
+      });
+    },
+  };
+
+  // ──────────────────────────────────────────────
   // Public API & Initialization
   // ──────────────────────────────────────────────
 
   window.PlatformUI = {
     toast: showToast,
+    confirm: function (message, options) { return ConfirmDialog.ask(message, options); },
     setButtonLoading: setButtonLoading,
     startPageLoading: function () { PageLoader.start(); },
     stopPageLoading: function () { PageLoader.done(); },
@@ -1317,17 +1694,22 @@
     initTimePickers: function (root) { TimePickerManager.init(root); },
     initSearchableSelects: function (root) { SearchableSelect.init(root); },
     hydrateMobileTables: function (root) { MobileTables.hydrate(root); },
+    hydrateSecretFields: function (root) { SecretFields.hydrate(root); },
+    hydrateDynamicStyles: function (root) { DelegatedUIHelpers.hydrateStyles(root); },
   };
 
   document.addEventListener('DOMContentLoaded', function () {
     var steps = [
       function () { PageLoader.init(); },
       function () { LoadingForms.init(); },
+      function () { ConfirmDialog.init(); },
+      function () { DelegatedUIHelpers.init(); },
       function () { DatePickerManager.init(document); },
       function () { TimePickerManager.init(document); },
       function () { DateTimePair.init(document); },
       function () { SearchableSelect.init(document); },
       function () { MobileTables.hydrate(document); },
+      function () { SecretFields.init(); },
     ];
     steps.forEach(function (fn) {
       try { fn(); } catch (err) { console.error('[PlatformUI]', err); }

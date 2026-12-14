@@ -7,11 +7,10 @@
     <div class="page-title-group">
       <a href="/invoices/<%= invoice.id %>" class="btn btn-sm btn-secondary mb-2">
         <i class="uil uil-arrow-left"></i>
-        <span>Back to Invoice</span>
+        <span>Back to invoice</span>
       </a>
 
-      <h1 class="page-title">Edit Invoice <%= invoice.invoice_number %></h1>
-      <p class="page-subtitle">Update line items, VAT settings, and due date.</p>
+      <h1 class="page-title">Edit invoice <%= invoice.invoice_number %></h1>
     </div>
   </div>
 
@@ -27,7 +26,7 @@
       </div>
       <a href="/quotations/<%= sourceQuotation.id %>/edit" class="btn btn-sm btn-primary">
         <i class="uil uil-edit"></i>
-        <span>Edit Quotation</span>
+        <span>Edit quotation</span>
       </a>
     </div>
   <% } %>
@@ -36,13 +35,13 @@
     <div class="card-body">
       <% if (typeof sourceQuotation !== 'undefined' && sourceQuotation) { %>
         <!-- Readonly summary if quotation-derived -->
-        <div style="padding: 10px 0;">
+        <div class="py-2-5">
           <p class="text-sm text-muted mb-4">
             Direct edits on this invoice are locked to prevent desynchronization with Quotation <strong><%= sourceQuotation.quotation_number %></strong>. Click below to edit the quotation, which automatically updates this invoice's items and totals:
           </p>
           <a href="/quotations/<%= sourceQuotation.id %>/edit" class="btn btn-primary">
             <i class="uil uil-edit"></i>
-            <span>Proceed to Edit Source Quotation</span>
+            <span>Proceed to edit source quotation</span>
           </a>
         </div>
       <% } else { %>
@@ -51,7 +50,7 @@
           <%- include('../../partials/doc-recipient-project-fields', {
             docNumberInputId: 'invoiceNumber',
             docNumberFieldName: 'invoiceNumber',
-            docNumberLabel: 'Invoice Number',
+            docNumberLabel: 'Invoice number',
             docNumberValue: invoice.invoice_number,
             lockDocNumber: true,
             selectedClientId: invoice.client_id || '',
@@ -65,23 +64,41 @@
             projects,
           }) %>
 
+          <%
+            const editInvCur = (invoice.currency || (typeof tenantDefaultCurrency !== 'undefined' && tenantDefaultCurrency) || 'KES').toUpperCase();
+            const fmtInvEdit = (amt) => typeof formatCurrency === 'function' ? formatCurrency(amt, editInvCur) : formatKES(amt);
+          %>
+
           <div class="form-row-2-1">
             <div class="form-group">
-              <label class="form-label" for="title">Invoice Description/Subject</label>
+              <label class="form-label" for="title">Invoice description/subject</label>
               <input type="text" class="form-input" id="title" name="title" value="<%= invoice.title || '' %>" required>
             </div>
             <div class="form-group">
-              <label class="form-label" for="dueDate">Due Date *</label>
+              <label class="form-label" for="dueDate">Due date *</label>
               <% const dueDateFormatted = invoice.due_date ? new Date(invoice.due_date).toISOString().split('T')[0] : ''; %>
               <input type="date" class="form-input" id="dueDate" name="dueDate" value="<%= dueDateFormatted %>" required>
             </div>
           </div>
 
+          <div class="surface-inset surface-inset-padded">
+            <%- include('../../partials/currency-select', {
+              selectId: 'documentCurrency',
+              fieldName: 'currency',
+              label: 'Invoice currency',
+              selectedCurrency: editInvCur,
+              allowEmpty: false,
+              required: true,
+              hintText: 'Currency displayed across this invoice, its PDF, payment portal, and receipts.',
+              showSaveDefaultOption: false,
+            }) %>
+          </div>
+
           <div class="mt-4 mb-2 flex items-center justify-between">
-            <h3 class="font-semibold text-primary">Billable Line Items</h3>
+            <h3 class="font-semibold text-primary">Billable line items</h3>
             <button type="button" class="btn btn-sm btn-secondary" id="btn-add-line-item">
               <i class="uil uil-plus"></i>
-              <span>Add Item</span>
+              <span>Add item</span>
             </button>
           </div>
 
@@ -91,7 +108,7 @@
                 <div class="line-item-row">
                   <div class="line-item-grid">
                     <div class="form-group">
-                      <label class="form-label">Item / Description *</label>
+                      <label class="form-label">Item / description *</label>
                       <input type="text" class="form-input" name="itemDescriptions" required placeholder="e.g. Fiber optic network installation" value="<%= item.description %>">
                     </div>
                     <div class="form-group">
@@ -99,7 +116,7 @@
                       <input type="number" step="any" min="1" class="form-input" name="itemQuantities" value="<%= item.quantity %>" required>
                     </div>
                     <div class="form-group">
-                      <label class="form-label">Unit Price (KES) *</label>
+                      <label class="form-label">Unit price (<span class="js-currency-code"><%= editInvCur %></span>) *</label>
                       <input type="number" step="any" min="0" class="form-input" name="itemUnitPrices" required placeholder="0.00" value="<%= item.unit_price %>">
                     </div>
                     <div class="line-item-remove-wrapper">
@@ -114,7 +131,7 @@
               <div class="line-item-row">
                 <div class="line-item-grid">
                   <div class="form-group">
-                    <label class="form-label">Item / Description *</label>
+                    <label class="form-label">Item / description *</label>
                     <input type="text" class="form-input" name="itemDescriptions" required placeholder="e.g. Service or equipment description">
                   </div>
                   <div class="form-group">
@@ -122,7 +139,7 @@
                     <input type="number" step="1" min="1" class="form-input" name="itemQuantities" value="1" required>
                   </div>
                   <div class="form-group">
-                    <label class="form-label">Unit Price (KES) *</label>
+                    <label class="form-label">Unit price (<span class="js-currency-code"><%= editInvCur %></span>) *</label>
                     <input type="number" step="any" min="0" class="form-input" name="itemUnitPrices" required placeholder="0.00">
                   </div>
                   <div class="line-item-remove-wrapper">
@@ -135,46 +152,48 @@
             <% } %>
           </div>
 
-          <!-- VAT Option Box -->
-          <% const hasVat = invoice.include_vat !== false && parseFloat(invoice.tax_amount || 0) > 0; %>
-          <div class="vat-option-box">
-            <div class="vat-option-main">
-              <input type="checkbox" id="includeVat" name="includeVat" value="true" class="form-check-input" <%= hasVat ? 'checked' : '' %>>
-              <div>
-                <label for="includeVat" class="vat-option-title">Apply Kenya VAT (16%)</label>
-                <p class="vat-option-desc">Uncheck for tax-exempt or zero-rated invoices.</p>
-              </div>
-            </div>
-            <div id="vat-mode-badge">
-              <span class="badge <%= hasVat ? 'badge-success' : 'badge-subtle' %>">
-                <%= hasVat ? 'VAT Included (16%)' : 'No VAT (0% Exempt)' %>
-              </span>
-            </div>
-          </div>
+          <!-- Tax Classification & Pricing Mode -->
+          <%
+            const editTaxType = (typeof taxMeta !== 'undefined' && taxMeta && taxMeta.taxType)
+              ? taxMeta.taxType
+              : (invoice.tax_type || ((invoice.include_vat !== false && parseFloat(invoice.tax_amount || 0) > 0) ? 'VAT_16' : 'EXEMPT'));
+            const editPricingMode = (typeof taxMeta !== 'undefined' && taxMeta && taxMeta.pricingMode)
+              ? taxMeta.pricingMode
+              : (invoice.pricing_mode === 'INCLUSIVE' ? 'INCLUSIVE' : 'EXCLUSIVE');
+            const editIsVat16 = editTaxType === 'VAT_16';
+            const editVatLabel = editIsVat16
+              ? (editPricingMode === 'INCLUSIVE' ? 'VAT (16% Included):' : 'VAT (16% Standard):')
+              : (editTaxType === 'NON_VAT' ? 'Non-VAT (0%):' : 'VAT (0% Exempt):');
+          %>
+          <%- include('../../partials/tax-config-fields', {
+            selectedTaxType: editTaxType,
+            selectedPricingMode: editPricingMode,
+            title: 'Invoice Tax & Pricing',
+          }) %>
 
           <!-- Real-Time Calculation Preview -->
           <div class="invoice-live-summary">
             <div class="live-summary-row">
-              <span>Subtotal (Net):</span>
-              <strong id="live-subtotal"><%= formatKES(parseFloat(invoice.subtotal || 0)) %></strong>
+              <span id="live-subtotal-label"><%= (editIsVat16 && editPricingMode === 'INCLUSIVE') ? 'Subtotal (Base / Excl. Tax):' : 'Subtotal (Net):' %></span>
+              <strong id="live-subtotal"><%= fmtInvEdit(parseFloat(invoice.subtotal || 0)) %></strong>
             </div>
             <div class="live-summary-row" id="live-vat-row">
-              <span id="live-vat-label"><%= hasVat ? 'VAT (16% Standard):' : 'VAT (0% Exempt / Zero-Rated):' %></span>
-              <strong id="live-vat"><%= hasVat ? formatKES(parseFloat(invoice.tax_amount || 0)) : 'KES 0.00 (Exempt / 0%)' %></strong>
+              <span id="live-vat-label"><%= editVatLabel %></span>
+              <strong id="live-vat"><%= editIsVat16 ? fmtInvEdit(parseFloat(invoice.tax_amount || 0)) : (editTaxType === 'NON_VAT' ? (editInvCur + ' 0.00 (Non-VAT)') : (editInvCur + ' 0.00 (Exempt)')) %></strong>
             </div>
             <div class="live-summary-row live-summary-grand">
-              <span>Estimated Grand Total:</span>
-              <strong class="text-primary-color" id="live-grand-total"><%= formatKES(parseFloat(invoice.total_amount || 0)) %></strong>
+              <span>Estimated grand total:</span>
+              <strong class="text-primary-color" id="live-grand-total"><%= fmtInvEdit(parseFloat(invoice.total_amount || 0)) %></strong>
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="notes">Notes to Client</label>
+              <label class="form-label" for="notes">Notes to client</label>
               <textarea class="form-input" id="notes" name="notes" rows="2" placeholder="Bank payment instructions, M-Pesa Till number, or cheque details..."><%= invoice.notes || '' %></textarea>
             </div>
             <div class="form-group">
-              <label class="form-label" for="terms">Payment Terms</label>
+              <label class="form-label" for="terms">Payment terms</label>
               <textarea class="form-input" id="terms" name="terms" rows="2"><%= invoice.terms || 'Payment due within 30 days.' %></textarea>
             </div>
           </div>
@@ -183,7 +202,7 @@
             <a href="/invoices/<%= invoice.id %>" class="btn btn-secondary">Cancel</a>
             <button type="submit" class="btn btn-primary" id="btn-save-invoice">
               <i class="uil uil-check"></i>
-              <span>Save Changes</span>
+              <span>Save changes</span>
             </button>
           </div>
         </form>

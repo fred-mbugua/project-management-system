@@ -78,6 +78,7 @@
     installBanner = document.getElementById('pwa-install-banner');
     if (!installBanner || installDismissed) return;
 
+    installBanner.classList.remove('hidden');
     installBanner.style.display = 'block';
     requestAnimationFrame(function () {
       installBanner.classList.remove('pwa-install-hide');
@@ -115,6 +116,7 @@
       setTimeout(function () {
         if (!installBanner.classList.contains('pwa-install-show')) {
           installBanner.style.display = 'none';
+          installBanner.classList.add('hidden');
         }
       }, 400);
     }
@@ -142,6 +144,7 @@
   function showUpdateBanner() {
     var updateBanner = document.getElementById('pwa-update-banner');
     if (updateBanner) {
+      updateBanner.classList.remove('hidden');
       updateBanner.style.display = 'block';
       requestAnimationFrame(function () {
         updateBanner.classList.add('pwa-install-show');

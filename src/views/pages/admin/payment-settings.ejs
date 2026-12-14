@@ -5,8 +5,7 @@
 <div class="admin-payment-settings-page">
   <div class="page-header mb-6">
     <div class="page-title-group">
-      <h1 class="page-title">Platform Payment Gateways</h1>
-      <p class="page-subtitle">Configure M-Pesa, card, and PayPal gateways for tenant subscription renewals.</p>
+      <h1 class="page-title">Platform payment gateways</h1>
     </div>
   </div>
 
@@ -15,7 +14,7 @@
     <div class="card mb-6">
       <div class="card-header flex-between flex-wrap gap-2">
         <div>
-          <h2 class="card-title">Pay-Per-Document Pricing (Invoices &amp; Quotations)</h2>
+          <h2 class="card-title">Pay-per-document pricing (invoices &amp; quotations)</h2>
           <p class="text-xs text-muted m-0">Charge pay-as-you-go users per individual invoice or quotation before PDF download &amp; sharing.</p>
         </div>
         <label class="form-check">
@@ -27,14 +26,26 @@
       <div class="card-body form-stack">
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="payPerInvoicePrice">Price per Invoice (KES) *</label>
+            <label class="form-label" for="payPerInvoicePrice">Price per invoice (KES) *</label>
             <input type="number" step="1" min="1" id="payPerInvoicePrice" name="payPerInvoicePrice" class="form-input" value="<%= settings.payPerInvoicePrice || 10 %>" required>
             <small class="text-xs text-muted">Amount charged via M-Pesa to unlock downloading/sharing a single invoice (e.g. 10).</small>
           </div>
           <div class="form-group">
-            <label class="form-label" for="payPerQuotationPrice">Price per Quotation (KES) *</label>
+            <label class="form-label" for="payPerQuotationPrice">Price per quotation (KES) *</label>
             <input type="number" step="1" min="1" id="payPerQuotationPrice" name="payPerQuotationPrice" class="form-input" value="<%= settings.payPerQuotationPrice || 10 %>" required>
             <small class="text-xs text-muted">Amount charged via M-Pesa to unlock downloading/sharing a single quotation (e.g. 10).</small>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="payPerInvoicePriceUsd">Price per invoice (USD — optional)</label>
+            <input type="number" step="0.01" min="0.01" id="payPerInvoicePriceUsd" name="payPerInvoicePriceUsd" class="form-input" value="<%= settings.payPerInvoicePriceUsd || '' %>" placeholder="Auto-converted from KES/USD rate if blank">
+            <small class="text-xs text-muted">Displayed to global visitors viewing pricing in USD.</small>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="payPerQuotationPriceUsd">Price per quotation (USD — optional)</label>
+            <input type="number" step="0.01" min="0.01" id="payPerQuotationPriceUsd" name="payPerQuotationPriceUsd" class="form-input" value="<%= settings.payPerQuotationPriceUsd || '' %>" placeholder="Auto-converted from KES/USD rate if blank">
+            <small class="text-xs text-muted">Displayed to global visitors viewing pricing in USD.</small>
           </div>
         </div>
       </div>
@@ -44,7 +55,7 @@
     <div class="card mb-6">
       <div class="card-header flex-between flex-wrap gap-2">
         <div>
-          <h2 class="card-title">Google Sign-In &amp; Sign-Up (OAuth 2.0)</h2>
+          <h2 class="card-title">Google sign-in &amp; sign-up (OAuth 2.0)</h2>
           <p class="text-xs text-muted m-0">Allow new and existing users to sign up or sign in with one click using Google.</p>
         </div>
         <label class="form-check">
@@ -56,11 +67,11 @@
       <div class="card-body form-stack">
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="googleClientId">Google OAuth Client ID</label>
+            <label class="form-label" for="googleClientId">Google OAuth client ID</label>
             <input type="text" id="googleClientId" name="googleClientId" class="form-input" value="<%= settings.googleClientId || '' %>" placeholder="1234567890-xxxx.apps.googleusercontent.com">
           </div>
           <div class="form-group">
-            <label class="form-label" for="googleClientSecret">Google OAuth Client Secret</label>
+            <label class="form-label" for="googleClientSecret">Google OAuth client secret</label>
             <input type="password" id="googleClientSecret" name="googleClientSecret" class="form-input" value="" placeholder="<%= settings.googleClientSecret ? '•••••••• (saved — leave blank to keep)' : 'GOCSPX-...' %>">
           </div>
         </div>
@@ -74,7 +85,16 @@
     <!-- Safaricom M-Pesa Configuration -->
     <div class="card mb-6">
       <div class="card-header flex-between flex-wrap gap-2">
-        <h2 class="card-title">Safaricom M-Pesa (Daraja)</h2>
+        <div class="flex-align-center gap-2 flex-wrap">
+          <h2 class="card-title">Safaricom M-Pesa (Daraja)</h2>
+          <% if (typeof isPlatformC2bActive !== 'undefined' && isPlatformC2bActive) { %>
+            <span class="badge badge-success">STK push + C2B active</span>
+          <% } else if (settings.mpesaC2bEnabled) { %>
+            <span class="badge badge-warning">C2B setup pending</span>
+          <% } else { %>
+            <span class="badge badge-subtle">STK push only</span>
+          <% } %>
+        </div>
         <label class="form-check">
           <input type="checkbox" name="mpesaEnabled" class="form-check-input" <%= settings.mpesaEnabled ? 'checked' : '' %>>
           <span class="form-check-label font-semibold">Enable M-Pesa</span>
@@ -92,7 +112,7 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="mpesaShortcodeType">Shortcode Type</label>
+            <label class="form-label" for="mpesaShortcodeType">Shortcode type</label>
             <select name="mpesaShortcodeType" id="mpesaShortcodeType" class="form-select">
               <option value="PAYBILL" <%= settings.mpesaShortcodeType === 'PAYBILL' ? 'selected' : '' %>>Paybill</option>
               <option value="TILL" <%= settings.mpesaShortcodeType === 'TILL' ? 'selected' : '' %>>Buy Goods / Till</option>
@@ -100,68 +120,252 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="mpesaShortcode">Business Shortcode / Till *</label>
+            <label class="form-label" for="mpesaShortcode">Business shortcode / Till *</label>
             <input type="text" id="mpesaShortcode" name="mpesaShortcode" class="form-input" value="<%= settings.mpesaShortcode %>" required>
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="mpesaPasskey">Daraja Passkey (Lipa na M-Pesa)</label>
+          <label class="form-label" for="mpesaPasskey">Daraja passkey (Lipa na M-Pesa)</label>
           <input type="password" id="mpesaPasskey" name="mpesaPasskey" class="form-input" value="<%= settings.mpesaPasskey %>" placeholder="Enter Daraja Passkey">
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="mpesaConsumerKey">Consumer Key</label>
+            <label class="form-label" for="mpesaConsumerKey">Consumer key</label>
             <input type="text" id="mpesaConsumerKey" name="mpesaConsumerKey" class="form-input" value="<%= settings.mpesaConsumerKey %>" placeholder="Consumer Key">
           </div>
           <div class="form-group">
-            <label class="form-label" for="mpesaConsumerSecret">Consumer Secret</label>
+            <label class="form-label" for="mpesaConsumerSecret">Consumer secret</label>
             <input type="password" id="mpesaConsumerSecret" name="mpesaConsumerSecret" class="form-input" value="<%= settings.mpesaConsumerSecret %>" placeholder="Consumer Secret">
           </div>
         </div>
 
-        <div class="pt-4 flex-between flex-wrap gap-2" style="border-top: 1px solid var(--border-color);">
-          <div>
-            <strong class="text-sm">Manual M-Pesa Code Verification</strong>
-            <div class="text-xs text-muted">Allow tenants to pay manually and submit their 10-character M-Pesa receipt code.</div>
+        <!-- Platform M-Pesa C2B API (Manual Paybill / Till Auto-Reconciliation) -->
+        <div class="surface-inset surface-inset-padded mt-4">
+          <div class="flex-between flex-wrap gap-3 mb-3">
+            <label class="form-check m-0">
+              <input
+                type="checkbox"
+                id="mpesaC2bEnabled"
+                name="mpesaC2bEnabled"
+                class="form-check-input"
+                value="1"
+                <%= settings.mpesaC2bEnabled ? 'checked' : '' %>
+              >
+              <span class="form-check-label">
+                <strong>Enable Platform M-Pesa C2B API (Manual Paybill / Till Auto-Reconciliation)</strong>
+              </span>
+            </label>
+            <% if (settings.mpesaC2bRegisteredAt) { %>
+              <span class="badge badge-success" id="platC2bRegBadge">
+                <i class="uil uil-check-circle"></i> URLs registered
+              </span>
+            <% } else { %>
+              <span class="badge badge-subtle" id="platC2bRegBadge">URLs not registered yet</span>
+            <% } %>
           </div>
-          <label class="form-check">
-            <input type="checkbox" name="manualPesaEnabled" class="form-check-input" <%= settings.manualPesaEnabled ? 'checked' : '' %>>
-            <span class="form-check-label font-semibold">Enabled</span>
-          </label>
+
+          <p class="text-xs text-muted mb-4">
+            Manual M-Pesa Paybill / Till payment options on Subscription Checkout and Pay-Per-Document unlock only appear when Platform C2B API is enabled and registered.
+            When disabled or unconfigured, tenants see <strong>M-Pesa STK Push</strong> only. Once active, manual Paybill/Till payments automatically reconcile subscriptions and single-document unlocks.
+          </p>
+
+          <div id="platC2bConfigPanel" class="<%= settings.mpesaC2bEnabled ? '' : 'hidden' %> form-stack">
+            <div class="notice-banner notice-banner-info">
+              <i class="uil uil-list-ul notice-banner-icon"></i>
+              <div class="notice-banner-content">
+                <strong class="notice-banner-title">Safaricom Daraja C2B API Setup &amp; Credentials</strong>
+                <p class="notice-banner-text m-0">
+                  Configure your C2B Shortcode, Daraja C2B App Consumer Key &amp; Secret (or leave blank to inherit the STK credentials above), choose your Validation Response Type, then click <strong>Register Platform C2B URLs with Safaricom</strong> (or copy the HTTPS callback URLs into the Safaricom Daraja Portal).
+                </p>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="mpesaC2bEnvironment">C2B API environment</label>
+                <select id="mpesaC2bEnvironment" name="mpesaC2bEnvironment" class="form-select">
+                  <option value="" <%= !settings.mpesaC2bEnvironment ? 'selected' : '' %>>Inherit STK Environment (<%= settings.mpesaEnvironment === 'sandbox' ? 'Sandbox' : 'Production live' %>)</option>
+                  <option value="production" <%= settings.mpesaC2bEnvironment === 'production' ? 'selected' : '' %>>Production (Live Safaricom C2B)</option>
+                  <option value="sandbox" <%= settings.mpesaC2bEnvironment === 'sandbox' ? 'selected' : '' %>>Sandbox (Daraja Testing)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mpesaC2bShortcodeType">C2B shortcode type</label>
+                <select id="mpesaC2bShortcodeType" name="mpesaC2bShortcodeType" class="form-select">
+                  <option value="" <%= !settings.mpesaC2bShortcodeType ? 'selected' : '' %>>Inherit STK Type (<%= settings.mpesaShortcodeType === 'TILL' ? 'Buy goods Till' : 'Paybill' %>)</option>
+                  <option value="PAYBILL" <%= settings.mpesaC2bShortcodeType === 'PAYBILL' ? 'selected' : '' %>>Paybill (Business No. + Account No.)</option>
+                  <option value="TILL" <%= settings.mpesaC2bShortcodeType === 'TILL' ? 'selected' : '' %>>Buy Goods (Till Number)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="form-group">
+                <label class="form-label" for="mpesaC2bShortcode">C2B shortcode / Paybill / Till</label>
+                <input
+                  type="text"
+                  id="mpesaC2bShortcode"
+                  name="mpesaC2bShortcode"
+                  class="form-input font-mono"
+                  value="<%= settings.mpesaC2bShortcode || '' %>"
+                  placeholder="<%= settings.mpesaShortcode ? ('Inherits ' + settings.mpesaShortcode + ' if blank') : 'Enter C2B Paybill or Till' %>"
+                >
+                <small class="text-xs text-muted">Leave blank to reuse Shortcode above, or enter a dedicated C2B Paybill/Till.</small>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mpesaC2bConsumerKey">C2B app consumer key</label>
+                <input
+                  type="text"
+                  id="mpesaC2bConsumerKey"
+                  name="mpesaC2bConsumerKey"
+                  class="form-input font-mono"
+                  value="<%= settings.mpesaC2bConsumerKey || '' %>"
+                  placeholder="Inherits Consumer Key above if blank"
+                >
+                <small class="text-xs text-muted">From your Safaricom Daraja app with C2B API enabled.</small>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mpesaC2bConsumerSecret">C2B app consumer secret</label>
+                <input
+                  type="password"
+                  id="mpesaC2bConsumerSecret"
+                  name="mpesaC2bConsumerSecret"
+                  class="form-input font-mono"
+                  value=""
+                  placeholder="<%= settings.mpesaC2bConsumerSecret ? '•••••••• (saved — leave blank to keep)' : 'Inherits consumer secret above if blank' %>"
+                  autocomplete="new-password"
+                >
+                <small class="text-xs text-muted">Encrypted on server; leave blank to keep saved/inherited secret.</small>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="mpesaC2bResponseType">Default validation response type</label>
+                <select id="mpesaC2bResponseType" name="mpesaC2bResponseType" class="form-select">
+                  <option value="Completed" <%= (settings.mpesaC2bResponseType || 'Completed') === 'Completed' ? 'selected' : '' %>>Completed (Accept payment if validation unreachable — Recommended)</option>
+                  <option value="Cancelled" <%= settings.mpesaC2bResponseType === 'Cancelled' ? 'selected' : '' %>>Cancelled (Reject payment unless invoice/doc number matches)</option>
+                </select>
+              </div>
+              <div class="form-group align-end">
+                <label class="form-check">
+                  <input
+                    type="checkbox"
+                    id="mpesaC2bMarkRegistered"
+                    name="mpesaC2bMarkRegistered"
+                    class="form-check-input"
+                    value="1"
+                    <%= settings.mpesaC2bRegisteredAt ? 'checked' : '' %>
+                  >
+                  <span class="form-check-label text-xs">
+                    <strong>URLs already registered in Safaricom Daraja Portal</strong><br>
+                    <span class="text-muted">Check this if you registered these callback URLs manually on Daraja, or click Register below.</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <% if (typeof platformC2bUrls !== 'undefined' && platformC2bUrls) { %>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="form-label" for="platC2bValidationUrl">Platform C2B validation URL</label>
+                  <div class="flex gap-2">
+                    <input type="text" id="platC2bValidationUrl" class="form-input font-mono text-xs flex-1 min-w-0" value="<%= platformC2bUrls.validationUrl %>" readonly>
+                    <button type="button" class="btn btn-secondary btn-sm" data-copy-target="platC2bValidationUrl" data-copy-label="Validation URL">
+                      <i class="uil uil-copy"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="platC2bConfirmationUrl">Platform C2B confirmation URL</label>
+                  <div class="flex gap-2">
+                    <input type="text" id="platC2bConfirmationUrl" class="form-input font-mono text-xs flex-1 min-w-0" value="<%= platformC2bUrls.confirmationUrl %>" readonly>
+                    <button type="button" class="btn btn-secondary btn-sm" data-copy-target="platC2bConfirmationUrl" data-copy-label="Confirmation URL">
+                      <i class="uil uil-copy"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            <% } %>
+
+            <div class="flex-align-center flex-wrap gap-3">
+              <button type="button" class="btn btn-primary btn-sm" id="btnRegisterPlatC2b">
+                <i class="uil uil-link-add"></i>
+                <span>Register platform C2B URLs with Safaricom</span>
+              </button>
+              <span class="text-xs text-muted">Calls Safaricom Daraja C2B Register URL API using the C2B credentials above.</span>
+            </div>
+
+            <div id="platC2bResult" class="hidden"></div>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- Credit & Debit Card Checkout -->
+    <!-- Credit & Debit Card Checkout (Paystack Recurring & Saved Cards) -->
     <div class="card mb-6">
       <div class="card-header flex-between flex-wrap gap-2">
-        <h2 class="card-title">Card Checkout</h2>
+        <div class="flex-align-center gap-2 flex-wrap">
+          <h2 class="card-title">Card checkout &amp; recurring billing</h2>
+          <% if (typeof isPaystackActive !== 'undefined' && isPaystackActive) { %>
+            <span class="badge <%= isPaystackLive ? 'badge-success' : 'badge-warning' %>">
+              <%= isPaystackLive ? 'Paystack live' : 'Paystack test' %>
+            </span>
+          <% } else if (settings.cardEnabled && settings.cardProvider === 'PAYSTACK') { %>
+            <span class="badge badge-warning">Paystack keys required</span>
+          <% } %>
+        </div>
         <label class="form-check">
-          <input type="checkbox" name="cardEnabled" class="form-check-input" <%= settings.cardEnabled ? 'checked' : '' %>>
+          <input type="checkbox" name="cardEnabled" id="cardEnabled" class="form-check-input" <%= settings.cardEnabled ? 'checked' : '' %>>
           <span class="form-check-label font-semibold">Enable Card Checkout</span>
         </label>
       </div>
 
       <div class="card-body form-stack">
-        <div class="form-group">
-          <label class="form-label" for="cardProvider">Gateway Provider</label>
-          <select name="cardProvider" id="cardProvider" class="form-select">
-            <option value="STRIPE" <%= settings.cardProvider === 'STRIPE' ? 'selected' : '' %>>Stripe</option>
-            <option value="PAYSTACK" <%= settings.cardProvider === 'PAYSTACK' ? 'selected' : '' %>>Paystack</option>
-            <option value="FLUTTERWAVE" <%= settings.cardProvider === 'FLUTTERWAVE' ? 'selected' : '' %>>Flutterwave</option>
-          </select>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="cardProvider">Gateway provider</label>
+            <select name="cardProvider" id="cardProvider" class="form-select">
+              <option value="PAYSTACK" <%= settings.cardProvider === 'PAYSTACK' ? 'selected' : '' %>>Paystack (Saved Cards &amp; Auto-Renewal)</option>
+              <option value="STRIPE" <%= settings.cardProvider === 'STRIPE' ? 'selected' : '' %>>Stripe</option>
+              <option value="FLUTTERWAVE" <%= settings.cardProvider === 'FLUTTERWAVE' ? 'selected' : '' %>>Flutterwave</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="paystackCurrency">Paystack currency</label>
+            <select name="paystackCurrency" id="paystackCurrency" class="form-select">
+              <option value="KES" <%= (settings.paystackCurrency || 'KES') === 'KES' ? 'selected' : '' %>>KES (Kenyan Shilling)</option>
+              <option value="USD" <%= settings.paystackCurrency === 'USD' ? 'selected' : '' %>>USD (US Dollar)</option>
+              <option value="NGN" <%= settings.paystackCurrency === 'NGN' ? 'selected' : '' %>>NGN (Nigerian Naira)</option>
+              <option value="GHS" <%= settings.paystackCurrency === 'GHS' ? 'selected' : '' %>>GHS (Ghanaian Cedi)</option>
+              <option value="ZAR" <%= settings.paystackCurrency === 'ZAR' ? 'selected' : '' %>>ZAR (South African Rand)</option>
+            </select>
+          </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="cardPublicKey">Public / Publishable Key</label>
-            <input type="text" id="cardPublicKey" name="cardPublicKey" class="form-input" value="<%= settings.cardPublicKey %>" placeholder="pk_test_... or pk_live_...">
+            <label class="form-label" for="cardPublicKey">Public / publishable key</label>
+            <input type="text" id="cardPublicKey" name="cardPublicKey" class="form-input font-mono" value="<%= settings.cardPublicKey %>" placeholder="pk_test_... or pk_live_...">
           </div>
           <div class="form-group">
-            <label class="form-label" for="cardSecretKey">Secret Key</label>
-            <input type="password" id="cardSecretKey" name="cardSecretKey" class="form-input" value="<%= settings.cardSecretKey %>" placeholder="sk_test_... or sk_live_...">
+            <label class="form-label" for="cardSecretKey">Secret key</label>
+            <input type="password" id="cardSecretKey" name="cardSecretKey" class="form-input font-mono" value="" placeholder="<%= settings.cardSecretKey ? '•••••••• (saved — leave blank to keep)' : 'sk_test_... or sk_live_...' %>" autocomplete="new-password">
+          </div>
+        </div>
+
+        <div class="surface-inset surface-inset-md form-stack">
+          <div class="form-group m-0">
+            <label class="form-label" for="paystackWebhookUrlInput">Paystack webhook URL</label>
+            <div class="flex gap-2">
+              <input type="text" id="paystackWebhookUrlInput" class="form-input font-mono text-xs flex-1 min-w-0" value="<%= typeof paystackWebhookUrl !== 'undefined' ? paystackWebhookUrl : '' %>" readonly>
+              <button type="button" class="btn btn-secondary btn-sm" data-copy-target="paystackWebhookUrlInput" data-copy-label="Paystack Webhook URL">
+                <i class="uil uil-copy"></i>
+              </button>
+            </div>
+            <small class="text-xs text-muted">Paste this URL into Paystack Dashboard &rarr; Settings &rarr; API Keys &amp; Webhooks to automatically sync card renewals and failure alerts. Tenants can save multiple cards, set a default card, and get billed automatically via Paystack tokenized authorizations.</small>
           </div>
         </div>
       </div>
@@ -170,7 +374,7 @@
     <!-- PayPal Payment Gateway -->
     <div class="card mb-6">
       <div class="card-header flex-between flex-wrap gap-2">
-        <h2 class="card-title">PayPal Business</h2>
+        <h2 class="card-title">PayPal business</h2>
         <label class="form-check">
           <input type="checkbox" name="paypalEnabled" class="form-check-input" <%= settings.paypalEnabled ? 'checked' : '' %>>
           <span class="form-check-label font-semibold">Enable PayPal</span>
@@ -188,14 +392,14 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="paypalBusinessEmail">PayPal Business Email *</label>
+            <label class="form-label" for="paypalBusinessEmail">PayPal business email *</label>
             <input type="email" id="paypalBusinessEmail" name="paypalBusinessEmail" class="form-input" value="<%= settings.paypalBusinessEmail || '' %>" placeholder="payments@example.com">
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="paypalCurrency">Settlement Currency</label>
+            <label class="form-label" for="paypalCurrency">Settlement currency</label>
             <select name="paypalCurrency" id="paypalCurrency" class="form-select">
               <option value="USD" <%= settings.paypalCurrency === 'USD' ? 'selected' : '' %>>USD ($)</option>
               <option value="EUR" <%= settings.paypalCurrency === 'EUR' ? 'selected' : '' %>>EUR (€)</option>
@@ -204,18 +408,18 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="paypalExchangeRate">Exchange Rate (KES per 1 USD)</label>
+            <label class="form-label" for="paypalExchangeRate">Exchange rate (KES per 1 USD)</label>
             <input type="number" step="0.01" min="1" id="paypalExchangeRate" name="paypalExchangeRate" class="form-input" value="<%= settings.paypalExchangeRate || 130.00 %>">
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="paypalClientId">REST Client ID</label>
+            <label class="form-label" for="paypalClientId">REST client ID</label>
             <input type="text" id="paypalClientId" name="paypalClientId" class="form-input" value="<%= settings.paypalClientId || '' %>" placeholder="PayPal REST App Client ID">
           </div>
           <div class="form-group">
-            <label class="form-label" for="paypalClientSecret">REST Client Secret</label>
+            <label class="form-label" for="paypalClientSecret">REST client secret</label>
             <input type="password" id="paypalClientSecret" name="paypalClientSecret" class="form-input" value="<%= settings.paypalClientSecret || '' %>" placeholder="PayPal REST Secret">
           </div>
         </div>
@@ -226,12 +430,14 @@
     <div class="form-actions-between">
       <a href="/admin/plans" class="btn btn-secondary">
         <i class="uil uil-arrow-left"></i>
-        <span>Back to Plans</span>
+        <span>Back to plans</span>
       </a>
       <button type="submit" class="btn btn-primary">
         <i class="uil uil-check"></i>
-        <span>Save Gateway Settings</span>
+        <span>Save gateway settings</span>
       </button>
     </div>
   </form>
 </div>
+
+<script src="/js/admin-payment-settings.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

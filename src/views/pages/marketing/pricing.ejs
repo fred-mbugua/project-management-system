@@ -1,183 +1,224 @@
 <!-- Pricing Page -->
-<section class="hero-section">
-  <div class="hero-content">
-    <h1 class="hero-title">
-      Subscription plans priced in <span class="highlight">KES</span>
-    </h1>
+<%
+  function fmtPricingStorage(mb) {
+    var val = Number(mb || 0);
+    if (val >= 1000) {
+      var gb = val % 1024 === 0 ? (val / 1024) : (val / 1000);
+      return Number(gb.toFixed(1)) + ' GB';
+    }
+    return val + ' MB';
+  }
+  var ppd = (typeof payPerDoc !== 'undefined' && payPerDoc) ? payPerDoc : null;
+  var hasPlans = typeof plans !== 'undefined' && plans && plans.length > 0;
+  var pCur = (typeof pricingCurrency !== 'undefined' && pricingCurrency === 'USD') ? 'USD' : 'KES';
+  var isUsd = pCur === 'USD';
+  function fmtP(amt, cur, forceDec) {
+    if (typeof formatPlanPrice === 'function') return formatPlanPrice(amt, cur, forceDec);
+    var n = Number(amt || 0);
+    if (cur === 'USD') {
+      var hasCents = forceDec || Math.abs(n - Math.round(n)) > 0.001;
+      return '$' + n.toLocaleString('en-US', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 });
+    }
+    return 'KES ' + n.toLocaleString('en-KE');
+  }
+  function getPlanKes(plan) { return Number(plan.price || plan.monthlyPrice || 0); }
+  function getPlanUsd(plan) {
+    var k = getPlanKes(plan);
+    var u = plan.usdPrice || plan.priceUsd;
+    return Number(u > 0 ? u : Math.max(1, Math.round((k / 130) * 100) / 100));
+  }
+  function includedRow(label, text) {
+    var html = '<tr><td class="feature-name-cell">' + label + '</td>';
+    if (hasPlans) plans.forEach(function (plan) {
+      html += '<td data-label="' + String(plan.name).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }) + '" class="cell-included"><i class="uil uil-check"></i> ' + text + '</td>';
+    });
+    return html + '</tr>';
+  }
+%>
 
-    <p class="hero-desc">
-      Choose a plan based on your team size, active project count, and document storage needs. Upgrade, switch, or cancel from your workspace settings.
+<section class="page-hero">
+  <div class="wrap">
+    <h1 class="hero-title">Pay for a plan, or pay per document</h1>
+    <p
+      class="hero-desc"
+      data-copy-kes="Plans are billed monthly in KES and differ only in team size, active projects and storage. Every feature is in every plan. Each one starts with a 30-day trial."
+      data-copy-usd="Plans are billed monthly in USD and differ only in team size, active projects and storage. Every feature is in every plan. Each one starts with a 30-day trial."
+    >
+      <%= isUsd
+        ? 'Plans are billed monthly in USD and differ only in team size, active projects and storage. Every feature is in every plan. Each one starts with a 30-day trial.'
+        : 'Plans are billed monthly in KES and differ only in team size, active projects and storage. Every feature is in every plan. Each one starts with a 30-day trial.' %>
     </p>
+    <div class="pricing-currency-bar">
+      <div class="currency-toggle" role="group" aria-label="Pricing display currency">
+        <button
+          type="button"
+          class="currency-toggle-btn<%= isUsd ? '' : ' is-active' %>"
+          data-set-pricing-currency="KES"
+          aria-pressed="<%= isUsd ? 'false' : 'true' %>"
+        >KES (Kenya)</button>
+        <button
+          type="button"
+          class="currency-toggle-btn<%= isUsd ? ' is-active' : '' %>"
+          data-set-pricing-currency="USD"
+          aria-pressed="<%= isUsd ? 'true' : 'false' %>"
+        >USD (Global)</button>
+      </div>
+    </div>
   </div>
 </section>
 
 <section class="pricing-section">
   <div class="pricing-grid">
-    <% if (typeof plans !== 'undefined' && plans && plans.length > 0) { %>
+    <% if (hasPlans) { %>
       <% plans.forEach(function(plan) { %>
-        <% const isPopular = plan.tier === 'PROFESSIONAL'; %>
+        <%
+          const isPopular = plan.tier === 'PROFESSIONAL';
+          const kesLabel = fmtP(getPlanKes(plan), 'KES');
+          const usdLabel = fmtP(getPlanUsd(plan), 'USD');
+        %>
         <div class="pricing-card<%= isPopular ? ' popular' : '' %>">
-          <% if (isPopular) { %>
-            <div class="plan-recommended-note">Recommended</div>
-          <% } %>
-          <h3 class="plan-name"><%= plan.name %></h3>
-          <p class="plan-desc"><%= plan.description || 'Projects, invoicing, and client billing workspace' %></p>
-
+          <% if (isPopular) { %><div class="plan-recommended-note">Most teams pick this</div><% } %>
+          <h2 class="plan-name"><%= plan.name %></h2>
+          <p class="plan-desc"><%= plan.description || 'Projects, invoicing and client billing' %></p>
           <div class="plan-price-wrap">
-            <span class="plan-price">KES <%= Number(plan.monthlyPrice).toLocaleString('en-KE') %></span>
+            <span
+              class="plan-price"
+              data-price-kes="<%= kesLabel %>"
+              data-price-usd="<%= usdLabel %>"
+            ><%= isUsd ? usdLabel : kesLabel %></span>
             <span class="plan-cycle">/ <%= (plan.frequency || 'monthly').toLowerCase() %></span>
           </div>
-
           <ul class="plan-features-list">
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span><strong><%= plan.maxUsers %></strong> <%= plan.maxUsers === 1 ? 'team member' : 'team members' %></span>
-            </li>
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span><strong><%= plan.maxProjects %></strong> active projects</span>
-            </li>
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span><strong><%= plan.maxStorageMb >= 1024 ? (plan.maxStorageMb / 1024) + ' GB' : plan.maxStorageMb + ' MB' %></strong> file storage</span>
-            </li>
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span>Unlimited invoices, quotations &amp; PDF exports</span>
-            </li>
-            <% if (plan.tier === 'STARTER') { %>
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span>Email support</span>
-            </li>
-            <% } %>
-            <% if (plan.tier === 'PROFESSIONAL' || plan.tier === 'ENTERPRISE') { %>
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span>Safaricom M-Pesa STK Push integration</span>
-            </li>
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span>Client payment portal &amp; recurring contracts</span>
-            </li>
-            <% } %>
-            <% if (plan.tier === 'ENTERPRISE') { %>
-            <li class="plan-feature-item">
-              <i class="uil uil-check"></i>
-              <span>Accounting, VAT summaries &amp; audit logs</span>
-            </li>
-            <% } %>
+            <li class="plan-feature-item"><i class="uil uil-check"></i><span><strong><%= plan.maxUsers %></strong> <%= plan.maxUsers === 1 ? 'team member' : 'team members' %></span></li>
+            <li class="plan-feature-item"><i class="uil uil-check"></i><span><strong><%= plan.maxProjects %></strong> active projects</span></li>
+            <li class="plan-feature-item"><i class="uil uil-check"></i><span><strong><%= fmtPricingStorage(plan.maxStorageMb) %></strong> file storage</span></li>
+            <li class="plan-feature-item"><i class="uil uil-check"></i><span><strong><%= plan.freePlatformEmailsPerMonth ?? 50 %></strong> platform emails and <strong><%= plan.freePlatformWhatsappPerMonth ?? 20 %></strong> WhatsApp messages a month</span></li>
+            <li class="plan-feature-item"><i class="uil uil-check"></i><span>Unlimited invoices and quotations</span></li>
+            <li class="plan-feature-item"><i class="uil uil-check"></i><span>Gantt charts and calendar sync</span></li>
           </ul>
-
           <a href="/auth/register?plan=<%= plan.id %>" class="btn-plan <%= isPopular ? 'btn-plan-primary' : 'btn-plan-outline' %>" id="btn-pricing-<%= plan.tier.toLowerCase() %>">
-            <%= isPopular ? 'Start 30-Day Trial' : 'Select ' + plan.name %>
+            Start 30-day trial
           </a>
         </div>
       <% }); %>
     <% } %>
   </div>
+  <p
+    class="pricing-foot"
+    data-copy-kes="Pay by M-Pesa, card or PayPal. Change or cancel your plan from workspace settings."
+    data-copy-usd="Pay by card, PayPal or M-Pesa. Change or cancel your plan from workspace settings."
+  ><%= isUsd ? 'Pay by card, PayPal or M-Pesa. Change or cancel your plan from workspace settings.' : 'Pay by M-Pesa, card or PayPal. Change or cancel your plan from workspace settings.' %></p>
 </section>
 
-<!-- Plan Comparison Table -->
-<section class="section">
-  <div class="section-header">
-    <h2 class="section-title">Plan comparison</h2>
+<% if (ppd && ppd.enabled) { %>
+<%
+  const ppdInvKes = fmtP(ppd.invoicePrice, 'KES');
+  const ppdInvUsd = fmtP(ppd.invoicePriceUsd || (ppd.invoicePrice / 130), 'USD', true);
+  const ppdQuoKes = fmtP(ppd.quotationPrice, 'KES');
+  const ppdQuoUsd = fmtP(ppd.quotationPriceUsd || (ppd.quotationPrice / 130), 'USD', true);
+%>
+<section class="section" style="padding-top:0">
+  <div class="wrap">
+    <div class="ppd">
+      <div>
+        <h2>Pay per document</h2>
+        <p>
+          No subscription. Create one invoice or one quotation, pay for it on demand, and download or share it.
+          You get the same templates, colours and currencies as subscribers, and the document stays in your
+          history.
+        </p>
+      </div>
+      <div class="ppd-prices">
+        <div class="ppd-price"><span>One invoice</span><strong data-price-kes="<%= ppdInvKes %>" data-price-usd="<%= ppdInvUsd %>"><%= isUsd ? ppdInvUsd : ppdInvKes %></strong></div>
+        <div class="ppd-price"><span>One quotation</span><strong data-price-kes="<%= ppdQuoKes %>" data-price-usd="<%= ppdQuoUsd %>"><%= isUsd ? ppdQuoUsd : ppdQuoKes %></strong></div>
+        <% if (ppd.freeEmails || ppd.freeWhatsapp) { %>
+          <span class="ppd-note">Includes <%= ppd.freeEmails %> platform emails and <%= ppd.freeWhatsapp %> WhatsApp messages a month.</span>
+        <% } %>
+      </div>
+    </div>
   </div>
+</section>
+<% } %>
 
-  <div class="comparison-table-card">
-    <div class="comparison-table-scroll">
-      <table class="comparison-table">
-        <thead>
-          <tr>
-            <th>Capability</th>
-            <% if (typeof plans !== 'undefined' && plans && plans.length > 0) { %>
-              <% plans.forEach(function(plan) { %>
+<section class="section section-alt">
+  <div class="wrap">
+    <div class="section-header">
+      <h2 class="section-title">Compare plans</h2>
+    </div>
+
+    <div class="comparison-table-card">
+      <div class="comparison-table-scroll">
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th>Capability</th>
+              <% if (hasPlans) { plans.forEach(function(plan) { %>
+                <%
+                  const cmpKes = fmtP(getPlanKes(plan), 'KES') + ' / mo';
+                  const cmpUsd = fmtP(getPlanUsd(plan), 'USD') + ' / mo';
+                %>
                 <th class="<%= plan.tier === 'PROFESSIONAL' ? 'is-highlighted' : '' %>">
                   <%= plan.name %>
-                  <div class="plan-price-sub">
-                    KES <%= Number(plan.monthlyPrice).toLocaleString('en-KE') %> / mo
-                  </div>
+                  <div class="plan-price-sub" data-price-kes="<%= cmpKes %>" data-price-usd="<%= cmpUsd %>"><%= isUsd ? cmpUsd : cmpKes %></div>
                 </th>
+              <% }); } %>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="feature-name-cell">Team members</td>
+              <% if (hasPlans) plans.forEach(function(plan) { %>
+                <td data-label="<%= plan.name %>"><%= plan.maxUsers %> <%= plan.maxUsers === 1 ? 'user' : 'users' %></td>
               <% }); %>
-            <% } %>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td class="feature-name-cell">Team Seats</td>
-            <% if (typeof plans !== 'undefined' && plans) { plans.forEach(function(plan) { %>
-              <td data-label="<%= plan.name %>"><%= plan.maxUsers %> <%= plan.maxUsers === 1 ? 'user' : 'users' %></td>
-            <% }); } %>
-          </tr>
-          <tr>
-            <td class="feature-name-cell">Active Projects</td>
-            <% if (typeof plans !== 'undefined' && plans) { plans.forEach(function(plan) { %>
-              <td data-label="<%= plan.name %>">Up to <%= plan.maxProjects %></td>
-            <% }); } %>
-          </tr>
-          <tr>
-            <td class="feature-name-cell">File Storage</td>
-            <% if (typeof plans !== 'undefined' && plans) { plans.forEach(function(plan) { %>
-              <td data-label="<%= plan.name %>"><%= plan.maxStorageMb >= 1024 ? (plan.maxStorageMb / 1024) + ' GB' : plan.maxStorageMb + ' MB' %></td>
-            <% }); } %>
-          </tr>
-          <tr>
-            <td class="feature-name-cell">Invoices &amp; PDF Exports</td>
-            <% if (typeof plans !== 'undefined' && plans) { plans.forEach(function(plan) { %>
-              <td data-label="<%= plan.name %>" class="cell-included"><i class="uil uil-check"></i> Unlimited</td>
-            <% }); } %>
-          </tr>
-          <tr>
-            <td class="feature-name-cell">Quotations &amp; Invoice Conversion</td>
-            <% if (typeof plans !== 'undefined' && plans) { plans.forEach(function(plan) { %>
-              <td data-label="<%= plan.name %>" class="cell-included"><i class="uil uil-check"></i> Unlimited</td>
-            <% }); } %>
-          </tr>
-          <tr>
-            <td class="feature-name-cell">M-Pesa STK Push</td>
-            <% if (typeof plans !== 'undefined' && plans) { plans.forEach(function(plan) { %>
-              <td data-label="<%= plan.name %>" class="<%= plan.tier === 'STARTER' ? 'cell-muted' : 'cell-included' %>">
-                <%= plan.tier === 'STARTER' ? 'Manual Paybill' : 'Automated STK Push' %>
-              </td>
-            <% }); } %>
-          </tr>
-          <tr>
-            <td class="feature-name-cell">Client Payment Portal</td>
-            <% if (typeof plans !== 'undefined' && plans) { plans.forEach(function(plan) { %>
-              <td data-label="<%= plan.name %>" class="<%= plan.tier === 'STARTER' ? 'cell-muted' : 'cell-included' %>">
-                <%= plan.tier === 'STARTER' ? '—' : (plan.tier === 'PROFESSIONAL' ? 'Included' : 'Custom Branded') %>
-              </td>
-            <% }); } %>
-          </tr>
-          <tr>
-            <td class="feature-name-cell">Recurring Maintenance &amp; SLAs</td>
-            <% if (typeof plans !== 'undefined' && plans) { plans.forEach(function(plan) { %>
-              <td data-label="<%= plan.name %>" class="<%= plan.tier === 'STARTER' ? 'cell-muted' : 'cell-included' %>">
-                <%= plan.tier === 'STARTER' ? '—' : 'Included' %>
-              </td>
-            <% }); } %>
-          </tr>
-          <tr>
-            <td class="feature-name-cell">Audit Logs</td>
-            <% if (typeof plans !== 'undefined' && plans) { plans.forEach(function(plan) { %>
-              <td data-label="<%= plan.name %>" class="<%= plan.tier === 'ENTERPRISE' ? 'cell-included' : 'cell-muted' %>">
-                <%= plan.tier === 'ENTERPRISE' ? 'Full Audit Trail' : '—' %>
-              </td>
-            <% }); } %>
-          </tr>
-        </tbody>
-      </table>
+            </tr>
+            <tr>
+              <td class="feature-name-cell">Active projects</td>
+              <% if (hasPlans) plans.forEach(function(plan) { %>
+                <td data-label="<%= plan.name %>">Up to <%= plan.maxProjects %></td>
+              <% }); %>
+            </tr>
+            <tr>
+              <td class="feature-name-cell">File storage</td>
+              <% if (hasPlans) plans.forEach(function(plan) { %>
+                <td data-label="<%= plan.name %>"><%= fmtPricingStorage(plan.maxStorageMb) %></td>
+              <% }); %>
+            </tr>
+            <tr>
+              <td class="feature-name-cell">Platform emails / WhatsApp per month</td>
+              <% if (hasPlans) plans.forEach(function(plan) { %>
+                <td data-label="<%= plan.name %>"><%= plan.freePlatformEmailsPerMonth ?? 50 %> / <%= plan.freePlatformWhatsappPerMonth ?? 20 %></td>
+              <% }); %>
+            </tr>
+            <%- includedRow('Invoices and quotations', 'Unlimited') %>
+            <%- includedRow('Invoice and quotation templates', 'All 8') %>
+            <%- includedRow('Custom document colours', 'Included') %>
+            <%- includedRow('Currencies', 'All 160') %>
+            <%- includedRow('Payment links by WhatsApp, SMS and email', 'Included') %>
+            <%- includedRow('M-Pesa STK Push, Paybill/Till and card', 'Included') %>
+            <%- includedRow('Full invoice and quotation history', 'From day one') %>
+            <%- includedRow('Gantt charts with dependencies', 'Included') %>
+            <%- includedRow('Google Calendar and iCal feeds', 'Included') %>
+            <%- includedRow('Role and project-level team permissions', 'Included') %>
+            <%- includedRow('Recurring maintenance and SLAs', 'Included') %>
+            <%- includedRow('Expenses, VAT summary and audit log', 'Included') %>
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="cta-banner-section">
-  <div class="cta-banner-card">
-    <h2>Start with a 30-day trial</h2>
-    <p>Create your workspace and upgrade whenever your team requires higher limits.</p>
-    <a href="/auth/register" class="btn-hero-primary">
-      <span>Create Account</span>
-      <i class="uil uil-arrow-right"></i>
-    </a>
+<section class="cta-banner-section" style="padding-top:88px">
+  <div class="wrap">
+    <div class="cta-banner-card">
+      <div>
+        <h2>Try any plan for 30 days</h2>
+        <p>Start on the plan that fits your team now and move up when you add people or projects.</p>
+      </div>
+      <a href="/auth/register" class="btn-hero-primary">
+        <span>Create a workspace</span>
+        <i class="uil uil-arrow-right"></i>
+      </a>
+    </div>
   </div>
 </section>

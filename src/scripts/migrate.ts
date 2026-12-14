@@ -13,6 +13,13 @@ import { runMigration as runUserPermissionsMigration } from './migrate_user_perm
 import { runMigration as runSubscriptionManagementMigration } from './migrate_subscription_management';
 import { runMigration as runPayPalMigration } from './migrate_paypal_settings';
 import { runMigration as runWhitelistMigration } from './migrate_whitelist_and_cancellation';
+import { runTaxClassificationMigration } from './migrate_tax_classification_and_pricing_mode';
+import { runCalendarWhatsappEmailMigration } from './migrate_calendar_whatsapp_email';
+import { runWhatsappWebhooksMigration } from './migrate_whatsapp_webhooks';
+import { runReceiptsAndCurrenciesMigration } from './migrate_receipts_and_currencies';
+import { runGlobalUsdPricingMigration } from './migrate_global_usd_pricing';
+import { runTaxEinvoicingMigration } from './migrate_tax_einvoicing';
+import { runEncryptTenantCredentialsMigration } from './migrate_encrypt_tenant_credentials';
 
 const migrateLogger = logger.child('Migrate');
 
@@ -32,6 +39,13 @@ export async function runMigration(closePool: boolean = true): Promise<void> {
     await runSubscriptionManagementMigration();
     await runPayPalMigration();
     await runWhitelistMigration();
+    await runTaxClassificationMigration();
+    await runCalendarWhatsappEmailMigration();
+    await runWhatsappWebhooksMigration();
+    await runReceiptsAndCurrenciesMigration();
+    await runGlobalUsdPricingMigration();
+    await runTaxEinvoicingMigration();
+    await runEncryptTenantCredentialsMigration();
 
     migrateLogger.info('✅ All database migrations completed successfully!');
   } catch (error: any) {

@@ -4,6 +4,7 @@
 // with automatic high-fidelity fallback to native PDFKit generator
 // ══════════════════════════════════════════════════════════════════════
 
+import type { EtimsVerificationBlock } from '../utils/taxEinvoicing';
 import PDFDocument from 'pdfkit';
 import path from 'path';
 import fs from 'fs';
@@ -12,11 +13,38 @@ import { PassThrough } from 'stream';
 import axios from 'axios';
 import puppeteer, { Browser } from 'puppeteer-core';
 import { Response } from 'express';
-import { formatKES } from '../utils/taxCalculator';
-import { TenantDisplayFields } from '../models/types';
+import { resolveDocumentTaxMeta } from '../utils/taxCalculator';
+import { formatCurrency, normalizeCurrencyCode } from '../utils/currencies';
+import { TenantDisplayFields, TenantReceiptFields, TaxType } from '../models/types';
 import logger from '../utils/logger';
 
 const pdfLogger = logger.child('PdfService');
+
+const ALLOWED_DOCUMENT_TEMPLATES = new Set([
+  'modern',
+  'corporate',
+  'classic',
+  'creative',
+  'executive',
+  'compact',
+  'minimal',
+  'bold',
+]);
+
+function sanitizeTemplateName(raw?: string | null): string {
+  const cleaned = String(raw || 'modern').trim().toLowerCase();
+  return ALLOWED_DOCUMENT_TEMPLATES.has(cleaned) ? cleaned : 'modern';
+}
+
+function sanitizeHexColor(raw?: string | null, fallback: string = '#4F46E5'): string {
+  const cleaned = String(raw || '').trim();
+  return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(cleaned) ? cleaned : fallback;
+}
+
+function sanitizePdfFilenamePart(raw?: string | null, fallback: string = 'document'): string {
+  const cleaned = String(raw || '').replace(/[^A-Za-z0-9._-]/g, '');
+  return cleaned || fallback;
+}
 
 export interface DocumentPdfData {
   type: 'invoice' | 'quotation';
@@ -37,14 +65,18 @@ export interface DocumentPdfData {
   totalAmount: number | string;
   amountPaid?: number | string;
   balanceDue?: number | string;
+  currency?: string | null;
   includeVat?: boolean;
-  etimsHash?: string | null;
+  taxType?: string | null;
+  pricingMode?: string | null;
+  etims?: EtimsVerificationBlock | null;
   tenant: {
     name: string;
     email?: string;
     phone?: string | null;
     address?: string | null;
     city?: string | null;
+    country?: string | null;
     kraPin?: string | null;
     logoUrl?: string | null;
     primaryColor?: string;
@@ -70,18 +102,36 @@ export interface DocumentPdfData {
     description: string;
     quantity: number | string;
     unitPrice: number | string;
+    taxType?: string | null;
+    taxRate?: number | string | null;
     lineTax?: number | string;
     lineTotal: number | string;
   }>;
 }
 
-export interface ReceiptPdfData {
+export interface ReceiptPaymentHistoryItem {
   receiptNumber: string;
-  invoiceNumber: string;
   paymentDate: Date | string;
   paymentMethod: string;
   paymentReference: string;
+  amount: number | string;
+  notes?: string | null;
+}
+
+export interface ReceiptPdfData {
+  receiptNumber: string;
+  receiptType?: 'PAYMENT' | 'FULL_SETTLEMENT';
+  invoiceNumber: string;
+  invoiceTitle?: string | null;
+  currency?: string | null;
+  template?: string | null;
+  customColor?: string | null;
+  paymentDate: Date | string;
+  paymentMethod: string;
+  paymentReference: string;
+  paymentNotes?: string | null;
   amountPaid: number | string;
+  totalPaidToDate?: number | string;
   totalInvoiceAmount: number | string;
   balanceDue: number | string;
   tenant: {
@@ -90,9 +140,12 @@ export interface ReceiptPdfData {
     phone?: string | null;
     address?: string | null;
     city?: string | null;
+    country?: string | null;
     kraPin?: string | null;
     logoUrl?: string | null;
     primaryColor?: string;
+    secondaryColor?: string;
+    accentColor?: string;
     bankDetails?: string | null;
     darajaShortcode?: string | null;
     darajaShortcodeType?: string | null;
@@ -115,16 +168,8 @@ export interface ReceiptPdfData {
     unitPrice: number | string;
     lineTotal: number | string;
   }>;
-  receiptFields?: {
-    showTenantKraPin?: boolean;
-    showBankDetails?: boolean;
-    showMpesaRef?: boolean;
-    showProject?: boolean;
-    showClientPhone?: boolean;
-    showClientAddress?: boolean;
-    showNotes?: boolean;
-    receiptFooterNote?: string;
-  };
+  paymentsHistory?: ReceiptPaymentHistoryItem[];
+  receiptFields?: TenantReceiptFields;
 }
 
 export class PdfService {
@@ -304,8 +349,10 @@ export class PdfService {
    * Generates the standalone HTML document representing the exact web sheet
    */
   public async generateDocumentHtml(data: DocumentPdfData): Promise<string> {
-    const template = (data.template || 'modern').toLowerCase();
-    const primaryColor = data.customColor || data.tenant?.primaryColor || '#4F46E5';
+    const template = sanitizeTemplateName(data.template);
+    const primaryColor = sanitizeHexColor(data.customColor || data.tenant?.primaryColor, '#4F46E5');
+    const currencyCode = normalizeCurrencyCode(data.currency);
+    const fmt = (val: any) => formatCurrency(val, currencyCode);
     const df: TenantDisplayFields = {
       showTenantPhone: true,
       showTenantEmail: true,
@@ -327,8 +374,16 @@ export class PdfService {
       ...(data.displayFields || {}),
     };
 
+    const taxMeta = resolveDocumentTaxMeta({
+      taxType: data.taxType,
+      pricingMode: data.pricingMode,
+      includeVat: data.includeVat,
+      taxAmount: data.taxAmount,
+    });
     const isInvoice = data.type === 'invoice';
-    const docTypeLabel = isInvoice ? 'Tax Invoice' : 'Commercial Quotation';
+    const docTypeLabel = isInvoice
+      ? (taxMeta.taxType === TaxType.NON_VAT ? 'Invoice' : 'Tax Invoice')
+      : 'Commercial Quotation';
     const clientHeading = isInvoice ? 'Billed To:' : 'Estimate Prepared For:';
     const totalHeading = isInvoice ? 'Grand Total:' : 'Estimated Total:';
 
@@ -354,9 +409,8 @@ export class PdfService {
       ${this.escapeHtml(statusText)}
     </span>`;
 
-    const hasVat = isInvoice
-      ? (data.includeVat !== false && parseFloat(String(data.taxAmount || 0)) > 0)
-      : true;
+    const hasVat = taxMeta.isTaxableVat;
+    const unitPriceColHeader = hasVat && taxMeta.isInclusive ? 'Unit Price (Tax Incl.)' : 'Unit Price';
 
     // Render table rows matching show.ejs
     let itemsRows = '';
@@ -367,35 +421,35 @@ export class PdfService {
         const price = parseFloat(String(it.unitPrice)) || 0;
         const lineTax = (it.lineTax !== undefined && it.lineTax !== null)
           ? parseFloat(String(it.lineTax))
-          : (hasVat ? qty * price * 0.16 : 0);
+          : (hasVat ? (taxMeta.isInclusive ? (qty * price) - (qty * price / 1.16) : qty * price * 0.16) : 0);
         const lineTotal = (it.lineTotal !== undefined && it.lineTotal !== null)
           ? parseFloat(String(it.lineTotal))
-          : qty * price * (hasVat ? 1.16 : 1);
+          : (hasVat ? (taxMeta.isInclusive ? qty * price : qty * price * 1.16) : qty * price);
 
         return `<tr>
           <td><strong>${this.escapeHtml(this.cleanText(it.description))}</strong></td>
           <td class="text-center">${qty}</td>
-          <td class="text-right">${formatKES(price)}</td>
-          ${(hasVat && df.showTaxBreakdown !== false) ? `<td class="text-right">${formatKES(lineTax)}</td>` : ''}
-          <td class="text-right font-semibold">${formatKES(lineTotal)}</td>
+          <td class="text-right">${fmt(price)}</td>
+          ${(hasVat && df.showTaxBreakdown !== false) ? `<td class="text-right">${fmt(lineTax)}</td>` : ''}
+          <td class="text-right font-semibold">${fmt(lineTotal)}</td>
         </tr>`;
       }).join('');
     } else {
-      // Quotations table: # | Item & Service Description | Qty | Unit Price | Tax Rate | Total (KES)
+      // Quotations table: # | Item & Service Description | Qty | Unit Price | Tax | Total
       itemsRows = data.items.map((it, idx) => {
         const qty = parseFloat(String(it.quantity)) || 1;
         const price = parseFloat(String(it.unitPrice)) || 0;
-        const lineTotal = it.lineTotal
+        const lineTotal = (it.lineTotal !== undefined && it.lineTotal !== null)
           ? parseFloat(String(it.lineTotal))
-          : qty * price * (df.showTaxBreakdown !== false ? 1.16 : 1);
+          : (hasVat ? (taxMeta.isInclusive ? qty * price : qty * price * 1.16) : qty * price);
 
         return `<tr>
           <td>${idx + 1}</td>
           <td><strong>${this.escapeHtml(this.cleanText(it.description))}</strong></td>
           <td class="text-right">${qty}</td>
-          <td class="text-right">${formatKES(price)}</td>
-          ${df.showTaxBreakdown !== false ? `<td class="text-right"><span class="badge badge-subtle">16% VAT</span></td>` : ''}
-          <td class="text-right font-bold">${formatKES(lineTotal)}</td>
+          <td class="text-right">${fmt(price)}</td>
+          ${df.showTaxBreakdown !== false ? `<td class="text-right"><span class="badge badge-subtle">${this.escapeHtml(taxMeta.shortLabel)}</span></td>` : ''}
+          <td class="text-right font-bold">${fmt(lineTotal)}</td>
         </tr>`;
       }).join('');
     }
@@ -438,16 +492,17 @@ export class PdfService {
       </div>
     ` : '';
 
-    const etimsHtml = (isInvoice && df.showEtimsQr !== false) ? `
+    const etims = data.etims;
+    const etimsHtml = (isInvoice && df.showEtimsQr !== false && etims) ? `
       <div class="invoice-etims-banner">
         <div class="invoice-etims-info">
-          <div class="invoice-etims-title">KRA eTIMS Verification</div>
-          <div class="invoice-etims-hash">Hash: ${this.escapeHtml(data.etimsHash || 'ETIMS-SIGNATURE-NOT-AVAILABLE')}</div>
+          <div class="invoice-etims-title">Tax verification</div>
+          ${etims.controlUnit || etims.receiptNo ? `<div class="invoice-etims-hash">CU invoice no.: ${this.escapeHtml([etims.controlUnit, etims.receiptNo].filter(Boolean).join('/'))}</div>` : ''}
+          ${etims.internalData ? `<div class="invoice-etims-hash">Internal data: ${this.escapeHtml(etims.internalData)}</div>` : ''}
+          <div class="invoice-etims-hash">Signature: ${this.escapeHtml(etims.signature)}</div>
+          ${etims.signedAt ? `<div class="invoice-etims-hash">Signed: ${this.escapeHtml(etims.signedAt)}</div>` : ''}
         </div>
-        <div class="invoice-etims-badge">
-          <i class="uil uil-qrcode-scan"></i>
-          <span class="invoice-etims-badge-text">eTIMS QR</span>
-        </div>
+        ${etims.qrDataUrl ? `<div class="invoice-etims-badge"><img src="${etims.qrDataUrl}" alt="KRA verification QR" width="84" height="84"></div>` : ''}
       </div>
     ` : '';
 
@@ -467,7 +522,7 @@ export class PdfService {
   <title>${docTypeLabel} - ${this.escapeHtml(data.documentNumber)}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.0.8/css/line.css">
   <style>
     ${this.getEmbeddedCss()}
@@ -486,7 +541,8 @@ export class PdfService {
       margin: 0 !important;
       padding: 0 !important;
       color: #0f172a !important;
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-variant-numeric: tabular-nums;
       font-size: 13px;
       width: 100% !important;
     }
@@ -674,7 +730,7 @@ export class PdfService {
     .template-compact {
       border: 1px solid #e2e8f0 !important;
       padding: 16px 20px !important;
-      font-family: 'JetBrains Mono', Consolas, monospace !important;
+      font-family: 'IBM Plex Mono', Consolas, monospace !important;
       font-size: 11px !important;
     }
     .template-compact .invoice-table th,
@@ -796,10 +852,10 @@ export class PdfService {
         ${logoHtml}
         <h2>${tenantName}</h2>
         <div>
-          ${df.showTenantAddress !== false ? `<p>${this.escapeHtml(this.cleanText(data.tenant.address || (data.tenant.city ? data.tenant.city + ', Kenya' : 'Nairobi, Kenya')))}</p>` : ''}
+          ${df.showTenantAddress !== false ? `<p>${this.escapeHtml(this.cleanText([data.tenant.address, data.tenant.city, data.tenant.country].filter(Boolean).join(', ') || 'Nairobi, Kenya'))}</p>` : ''}
           ${df.showTenantEmail !== false && data.tenant.email ? `<p>Email: ${this.escapeHtml(data.tenant.email)}</p>` : ''}
           ${df.showTenantPhone !== false && data.tenant.phone ? `<p>Phone: ${this.escapeHtml(data.tenant.phone)}</p>` : ''}
-          ${df.showTenantKraPin !== false ? `<p><strong>KRA PIN:</strong> ${this.escapeHtml(data.tenant.kraPin || 'P000000000X')}</p>` : ''}
+          ${df.showTenantKraPin !== false && data.tenant.kraPin ? `<p><strong>Tax ID:</strong> ${this.escapeHtml(data.tenant.kraPin)}</p>` : ''}
         </div>
       </div>
       <div class="invoice-meta-block ${data.type}-meta-block">
@@ -817,10 +873,10 @@ export class PdfService {
         <h3 class="invoice-party-name">${clientName}</h3>
         <div class="invoice-party-details">
           ${df.showClientAddress !== false && data.client.address ? `<p>${this.escapeHtml(this.cleanText(data.client.address))}</p>` : ''}
-          ${df.showClientAddress !== false && data.client.city ? `<p>${this.escapeHtml(this.cleanText(data.client.city))}, Kenya</p>` : ''}
+          ${df.showClientAddress !== false && data.client.city ? `<p>${this.escapeHtml(this.cleanText(data.client.city))}</p>` : ''}
           ${df.showClientEmail !== false && data.client.email ? `<p>Email: ${this.escapeHtml(data.client.email)}</p>` : ''}
           ${df.showClientPhone !== false && data.client.phone ? `<p>Phone: ${this.escapeHtml(data.client.phone)}</p>` : ''}
-          ${df.showClientKraPin !== false && data.client.kraPin ? `<p><strong>${isInvoice ? 'Client KRA PIN:' : 'PIN:'}</strong> ${this.escapeHtml(data.client.kraPin)}</p>` : ''}
+          ${df.showClientKraPin !== false && data.client.kraPin ? `<p><strong>${isInvoice ? 'Client tax ID:' : 'PIN:'}</strong> ${this.escapeHtml(data.client.kraPin)}</p>` : ''}
         </div>
       </div>
       ${projectBlockHtml}
@@ -834,7 +890,7 @@ export class PdfService {
             <tr>
               <th>Item Description</th>
               <th class="text-center" style="width: 60px;">Qty</th>
-              <th class="text-right" style="width: 120px;">Unit Price</th>
+              <th class="text-right" style="width: 135px;">${unitPriceColHeader}</th>
               ${(hasVat && df.showTaxBreakdown !== false) ? `<th class="text-right" style="width: 100px;">VAT (16%)</th>` : ''}
               <th class="text-right" style="width: 130px;">Amount</th>
             </tr>
@@ -843,9 +899,9 @@ export class PdfService {
               <th style="width: 35px;">#</th>
               <th>Item &amp; Service Description</th>
               <th class="text-right" style="width: 60px;">Qty</th>
-              <th class="text-right" style="width: 120px;">Unit Price</th>
-              ${df.showTaxBreakdown !== false ? `<th class="text-right" style="width: 90px;">Tax Rate</th>` : ''}
-              <th class="text-right" style="width: 130px;">Total (KES)</th>
+              <th class="text-right" style="width: 135px;">${unitPriceColHeader}</th>
+              ${df.showTaxBreakdown !== false ? `<th class="text-right" style="width: 105px;">Tax</th>` : ''}
+              <th class="text-right" style="width: 130px;">Total (${this.escapeHtml(currencyCode)})</th>
             </tr>
           `}
         </thead>
@@ -859,38 +915,39 @@ export class PdfService {
     <div class="invoice-totals-wrapper ${data.type}-totals-wrapper">
       <div class="invoice-totals-box ${data.type}-totals-box">
         <div class="invoice-total-line">
-          <span>Subtotal (Net):</span>
-          <span>${formatKES(parseFloat(String(data.subtotal)) || 0)}</span>
+          <span>${hasVat && taxMeta.isInclusive ? 'Subtotal (Base / Excl. Tax):' : 'Subtotal (Net):'}</span>
+          <span>${fmt(parseFloat(String(data.subtotal)) || 0)}</span>
         </div>
-        ${(hasVat && df.showTaxBreakdown !== false) ? `
-          <div class="invoice-total-line">
-            <span>VAT (16% Standard):</span>
-            <span>${formatKES(parseFloat(String(data.taxAmount)) || 0)}</span>
+        ${df.showTaxBreakdown !== false ? `
+          <div class="invoice-total-line${hasVat ? '' : ' text-muted'}">
+            <span>${this.escapeHtml(taxMeta.summaryLineLabel)}</span>
+            <span>${fmt(hasVat ? (parseFloat(String(data.taxAmount)) || 0) : 0)}</span>
           </div>
-        ` : (isInvoice && df.showTaxBreakdown !== false ? `
-          <div class="invoice-total-line text-muted">
-            <span>VAT (0% Exempt):</span>
-            <span>KES 0.00</span>
+        ` : ''}
+        ${(df.showTaxBreakdown !== false && hasVat) ? `
+          <div class="invoice-total-line" style="font-size: 11px !important; color: #64748b !important;">
+            <span>Pricing Mode:</span>
+            <span>${this.escapeHtml(taxMeta.pricingModeLabel)}</span>
           </div>
-        ` : '')}
+        ` : ''}
         ${(df.showDiscount !== false && parseFloat(String(data.discountAmount || 0)) > 0) ? `
           <div class="invoice-total-line">
             <span>${isInvoice ? 'Discount:' : 'Special Discount:'}</span>
-            <span>- ${formatKES(parseFloat(String(data.discountAmount)) || 0)}</span>
+            <span>- ${fmt(parseFloat(String(data.discountAmount)) || 0)}</span>
           </div>
         ` : ''}
         <div class="invoice-total-line invoice-total-line-grand ${data.type}-total-line-grand">
           <span>${totalHeading}</span>
-          <span>${formatKES(parseFloat(String(data.totalAmount)) || 0)}</span>
+          <span>${fmt(parseFloat(String(data.totalAmount)) || 0)}</span>
         </div>
         ${isInvoice ? `
           <div class="invoice-total-line text-success font-medium">
             <span>Amount Paid:</span>
-            <span>${formatKES(parseFloat(String(data.amountPaid || 0)) || 0)}</span>
+            <span>${fmt(parseFloat(String(data.amountPaid || 0)) || 0)}</span>
           </div>
           <div class="invoice-total-line invoice-total-line-balance">
             <span>Balance Due:</span>
-            <span>${formatKES(parseFloat(String(data.balanceDue ?? data.totalAmount)) || 0)}</span>
+            <span>${fmt(parseFloat(String(data.balanceDue ?? data.totalAmount)) || 0)}</span>
           </div>
         ` : ''}
       </div>
@@ -899,7 +956,7 @@ export class PdfService {
     <!-- Settlement Details -->
     ${settlementHtml}
 
-    <!-- eTIMS Verification Banner -->
+    <!-- Tax Verification Banner -->
     ${etimsHtml}
 
     <!-- Notes & Terms -->
@@ -916,7 +973,8 @@ export class PdfService {
    * with automatic high-fidelity fallback to native PDFKit generator.
    */
   async generateDocumentPdf(data: DocumentPdfData, res: Response): Promise<void> {
-    const filename = `${data.type === 'invoice' ? 'Invoice' : 'Quotation'}-${data.documentNumber}.pdf`;
+    const safeDocNum = sanitizePdfFilenamePart(data.documentNumber, 'document');
+    const filename = `${data.type === 'invoice' ? 'Invoice' : 'Quotation'}-${safeDocNum}.pdf`;
 
     // 1. Try Headless Chrome/Edge rendering (100% exact copy of web templates)
     const browser = await this.getBrowser();
@@ -1005,52 +1063,130 @@ export class PdfService {
   }
 
   /**
-   * Generates HTML for official payment receipt
+   * Generates HTML for official payment receipt (individual payment or full invoice settlement)
+   * Matches the selected invoice theme and brand color while honoring every tenant receiptFields toggle.
    */
   async generateReceiptHtml(data: ReceiptPdfData): Promise<string> {
-    const primaryColor = data.tenant.primaryColor || '#059669';
-    const rf = {
+    const rf: TenantReceiptFields = {
+      showTenantLogo: true,
+      showTenantAddress: true,
+      showTenantEmail: true,
+      showTenantPhone: true,
       showTenantKraPin: true,
-      showBankDetails: true,
-      showMpesaRef: true,
-      showProject: true,
+      showClientEmail: true,
       showClientPhone: true,
       showClientAddress: true,
+      showClientKraPin: true,
+      showPaymentMethod: true,
+      showMpesaRef: true,
+      showBankDetails: true,
+      showProject: true,
+      showItemsBreakdown: true,
+      showPaymentHistory: true,
+      showBalanceSummary: true,
       showNotes: true,
-      receiptFooterNote: 'Thank you for your business. For any queries, contact accounts.',
+      showWatermark: true,
+      matchInvoiceTheme: true,
+      receiptTemplate: 'match_invoice',
+      receiptPrefix: 'REC',
+      receiptFooterNote: 'Thank you for your payment. For any billing queries, contact our accounts department.',
       ...(data.receiptFields || {}),
     };
 
-    const logoDataUri = await this.getLogoDataUri(data.tenant.logoUrl);
-    let logoHtml = '';
-    if (logoDataUri) {
-      logoHtml = `<div style="margin-bottom: 12px;">
-        <img src="${logoDataUri}" alt="${this.escapeHtml(this.cleanText(data.tenant.name))} Logo" style="max-height: 55px; max-width: 200px; object-fit: contain;">
-      </div>`;
-    }
+    const resolvedTemplate =
+      rf.matchInvoiceTheme === false && rf.receiptTemplate && rf.receiptTemplate !== 'match_invoice'
+        ? sanitizeTemplateName(rf.receiptTemplate)
+        : sanitizeTemplateName(data.template || 'modern');
+    const primaryColor = sanitizeHexColor(data.customColor || data.tenant.primaryColor, '#4F46E5');
+    const currencyCode = normalizeCurrencyCode(data.currency);
+    const fmt = (val: any) => formatCurrency(val, currencyCode);
 
-    const itemsRows = (data.items || []).map((it, idx) => `
-      <tr>
-        <td style="width: 35px; text-align: center;">${idx + 1}</td>
-        <td><strong>${this.escapeHtml(this.cleanText(it.description))}</strong></td>
-        <td style="text-align: right; width: 60px;">${it.quantity}</td>
-        <td style="text-align: right; width: 120px;">${formatKES(parseFloat(String(it.unitPrice)) || 0)}</td>
-        <td style="text-align: right; width: 130px; font-weight: 700;">${formatKES(parseFloat(String(it.lineTotal)) || 0)}</td>
-      </tr>
-    `).join('');
+    const isFullSettlement =
+      data.receiptType === 'FULL_SETTLEMENT' ||
+      (parseFloat(String(data.balanceDue ?? 0)) <= 0.01 && data.receiptType !== 'PAYMENT');
+    const balanceNum = Math.max(0, parseFloat(String(data.balanceDue ?? 0)) || 0);
+    const amountPaidNum = parseFloat(String(data.amountPaid ?? 0)) || 0;
+    const totalInvoiceNum = parseFloat(String(data.totalInvoiceAmount ?? 0)) || 0;
+    const totalPaidToDateNum =
+      data.totalPaidToDate !== undefined && data.totalPaidToDate !== null
+        ? parseFloat(String(data.totalPaidToDate)) || 0
+        : (isFullSettlement ? Math.max(amountPaidNum, totalInvoiceNum) : amountPaidNum);
+
+    const receiptBadgeLabel = isFullSettlement
+      ? 'Official Full Payment Receipt'
+      : 'Official Payment Receipt';
+    const watermarkText = balanceNum <= 0.01 ? 'PAID IN FULL' : 'PAYMENT RECEIVED';
+    const statusPillText = balanceNum <= 0.01 ? 'SETTLED IN FULL' : 'PARTIAL PAYMENT';
+    const statusDotColor = balanceNum <= 0.01 ? '#10b981' : '#f59e0b';
+
+    const tenantNameEsc = this.escapeHtml(this.cleanText(data.tenant.name || 'Organization'));
+    const tenantAddressLine = [data.tenant.address, data.tenant.city, data.tenant.country]
+      .filter((v) => v && String(v).trim())
+      .join(', ');
+    const clientAddressLine = [data.client.address, data.client.city]
+      .filter((v) => v && String(v).trim())
+      .join(', ');
+
+    const logoDataUri = rf.showTenantLogo !== false ? await this.getLogoDataUri(data.tenant.logoUrl) : null;
+    const logoHtml = logoDataUri
+      ? `<div style="margin-bottom: 10px;">
+           <img src="${logoDataUri}" alt="${tenantNameEsc} Logo" style="max-height: 56px; max-width: 210px; object-fit: contain;">
+         </div>`
+      : '';
+
+    const itemsRows =
+      rf.showItemsBreakdown !== false && Array.isArray(data.items) && data.items.length > 0
+        ? data.items
+            .map(
+              (it, idx) => `
+          <tr>
+            <td style="width: 34px; text-align: center;">${idx + 1}</td>
+            <td><strong>${this.escapeHtml(this.cleanText(it.description))}</strong></td>
+            <td style="text-align: right; width: 60px;">${this.escapeHtml(String(it.quantity))}</td>
+            <td style="text-align: right; width: 125px;">${fmt(parseFloat(String(it.unitPrice)) || 0)}</td>
+            <td style="text-align: right; width: 135px; font-weight: 700;">${fmt(parseFloat(String(it.lineTotal)) || 0)}</td>
+          </tr>`
+            )
+            .join('')
+        : '';
+
+    const historyRows =
+      rf.showPaymentHistory !== false &&
+      Array.isArray(data.paymentsHistory) &&
+      data.paymentsHistory.length > 0
+        ? data.paymentsHistory
+            .map(
+              (p, idx) => `
+          <tr>
+            <td style="width: 34px; text-align: center;">${idx + 1}</td>
+            <td>${this.escapeHtml(this.formatDate(p.paymentDate))}</td>
+            <td><strong>${this.escapeHtml(this.cleanText(p.receiptNumber))}</strong></td>
+            ${rf.showPaymentMethod !== false ? `<td>${this.escapeHtml(this.cleanText(p.paymentMethod))}</td>` : ''}
+            ${rf.showMpesaRef !== false ? `<td>${this.escapeHtml(this.cleanText(p.paymentReference || '—'))}</td>` : ''}
+            <td style="text-align: right; font-weight: 700;">${fmt(parseFloat(String(p.amount)) || 0)}</td>
+          </tr>`
+            )
+            .join('')
+        : '';
+
+    const hasSettlementInfo =
+      (rf.showBankDetails !== false && Boolean(data.tenant.bankDetails)) ||
+      (rf.showMpesaRef !== false && Boolean(data.tenant.darajaShortcode));
+
+    const cleanNotes = this.cleanText(data.paymentNotes);
 
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Payment Receipt - ${this.escapeHtml(data.receiptNumber)}</title>
+  <title>${this.escapeHtml(receiptBadgeLabel)} - ${this.escapeHtml(data.receiptNumber)}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     @page {
       size: A4 portrait;
-      margin: 12mm 14mm;
+      margin: 10mm 12mm;
     }
     *, *::before, *::after {
       box-sizing: border-box !important;
@@ -1060,47 +1196,56 @@ export class PdfService {
     body {
       background: #ffffff !important;
       color: #0f172a !important;
-      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-variant-numeric: tabular-nums;
       font-size: 13px;
       margin: 0;
       padding: 0;
     }
     .receipt-sheet {
-      border: 2px solid ${primaryColor};
-      border-radius: 12px;
-      padding: 28px 32px;
+      --doc-accent: ${primaryColor};
       background: #ffffff;
       position: relative;
+      padding: 26px 30px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+    }
+    .receipt-body {
+      padding: 0;
     }
     .receipt-watermark {
       position: absolute;
-      right: 32px;
-      top: 130px;
-      border: 2px dashed #059669;
+      right: 30px;
+      top: 132px;
+      border: 2px dashed ${balanceNum <= 0.01 ? '#059669' : '#d97706'};
       border-radius: 8px;
-      padding: 8px 18px;
-      color: #059669;
+      padding: 6px 16px;
+      color: ${balanceNum <= 0.01 ? '#059669' : '#b45309'};
       font-weight: 800;
-      font-size: 14px;
+      font-size: 12px;
       text-transform: uppercase;
       letter-spacing: 0.1em;
-      transform: rotate(-7deg);
+      transform: rotate(-6deg);
       opacity: 0.85;
-      background: rgba(209, 250, 229, 0.4);
+      background: ${balanceNum <= 0.01 ? 'rgba(209, 250, 229, 0.45)' : 'rgba(254, 243, 199, 0.55)'};
+      z-index: 2;
     }
     .receipt-header {
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      border-bottom: 2px solid ${primaryColor};
-      padding-bottom: 20px;
-      margin-bottom: 24px;
+      border-bottom: 2px solid var(--doc-accent);
+      padding-bottom: 18px;
+      margin-bottom: 22px;
       gap: 20px;
     }
+    .receipt-brand {
+      flex: 1 1 auto;
+    }
     .receipt-brand h2 {
-      font-size: 22px;
+      font-size: 21px;
       font-weight: 800;
-      color: ${primaryColor};
+      color: var(--doc-accent);
       margin: 0 0 6px 0;
     }
     .receipt-brand p {
@@ -1109,20 +1254,30 @@ export class PdfService {
       color: #475569;
     }
     .receipt-meta {
+      flex: 0 0 auto;
       text-align: right;
-      min-width: 200px;
+      min-width: 220px;
     }
     .receipt-badge {
-      display: inline-block;
-      background: #d1fae5;
-      color: #065f46;
-      font-weight: 700;
-      font-size: 11px;
-      padding: 4px 10px;
-      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: ${balanceNum <= 0.01 ? '#d1fae5' : '#fef3c7'};
+      color: ${balanceNum <= 0.01 ? '#065f46' : '#92400e'};
+      font-weight: 800;
+      font-size: 10.5px;
+      padding: 4px 11px;
+      border-radius: 6px;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.07em;
       margin-bottom: 8px;
+    }
+    .receipt-badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: ${statusDotColor};
+      display: inline-block;
     }
     .receipt-meta h3 {
       font-size: 18px;
@@ -1136,52 +1291,58 @@ export class PdfService {
       color: #475569;
     }
     .payment-summary-box {
-      background: #f0fdf4;
-      border: 1.5px solid #a7f3d0;
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-left: 5px solid var(--doc-accent);
       border-radius: 8px;
-      padding: 16px 20px;
-      margin-bottom: 24px;
+      padding: 15px 18px;
+      margin-bottom: 22px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 16px;
+      flex-wrap: wrap;
     }
     .summary-item {
-      flex: 1;
+      flex: 1 1 150px;
     }
     .summary-item-label {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
-      color: #047857;
+      color: #64748b;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.06em;
     }
     .summary-item-val {
       font-size: 14px;
       font-weight: 700;
-      color: #064e3b;
+      color: #0f172a;
       margin-top: 4px;
-      word-break: break-all;
+      word-break: break-word;
+    }
+    .summary-item-val.amount-highlight {
+      font-size: 18px;
+      color: var(--doc-accent);
     }
     .receipt-parties-grid {
       display: flex;
-      gap: 24px;
-      margin-bottom: 24px;
+      gap: 20px;
+      margin-bottom: 22px;
     }
     .receipt-card {
       flex: 1;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
       border-radius: 8px;
-      padding: 16px;
+      padding: 14px 16px;
     }
     .receipt-card-title {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.06em;
       color: #64748b;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
     .receipt-card-name {
       font-size: 15px;
@@ -1193,6 +1354,15 @@ export class PdfService {
       margin: 2px 0;
       font-size: 12px;
       color: #334155;
+      white-space: pre-line;
+    }
+    .receipt-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #475569;
+      margin: 0 0 8px 0;
     }
     .receipt-table {
       width: 100%;
@@ -1201,157 +1371,366 @@ export class PdfService {
     }
     .receipt-table th {
       background: #f1f5f9;
-      border: 1px solid #e2e8f0;
-      padding: 10px 12px;
+      border-bottom: 2px solid var(--doc-accent);
+      padding: 9px 10px;
       font-size: 11px;
       font-weight: 700;
       text-transform: uppercase;
       color: #475569;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.04em;
+      text-align: left;
     }
     .receipt-table td {
-      border: 1px solid #e2e8f0;
-      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 9px 10px;
       font-size: 12px;
       color: #1e293b;
     }
     .receipt-totals-area {
       display: flex;
       justify-content: flex-end;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
     .receipt-totals-box {
-      width: 360px;
+      min-width: 340px;
+      max-width: 420px;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
+      border-top: 3px solid var(--doc-accent);
       border-radius: 8px;
-      padding: 16px;
+      padding: 15px 18px;
     }
     .receipt-totals-row {
       display: flex;
       justify-content: space-between;
-      font-size: 13px;
+      font-size: 12.5px;
       color: #475569;
-      margin-bottom: 8px;
+      margin-bottom: 7px;
     }
     .receipt-totals-row.grand {
-      border-top: 2px solid ${primaryColor};
+      border-top: 1.5px solid #cbd5e1;
       padding-top: 8px;
       margin-top: 8px;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 800;
-      color: ${primaryColor};
+      color: var(--doc-accent);
+    }
+    .receipt-notes-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px 15px;
+      margin-bottom: 18px;
+      font-size: 12px;
+      color: #334155;
+      white-space: pre-line;
     }
     .receipt-footer {
       border-top: 1px solid #e2e8f0;
-      padding-top: 16px;
-      margin-top: 20px;
+      padding-top: 14px;
+      margin-top: 18px;
       font-size: 11px;
       color: #64748b;
       text-align: center;
     }
+
+    /* ── Matching All 8 Invoice Themes ── */
+    .template-corporate {
+      border: 1px solid #cbd5e1 !important;
+      border-radius: 8px !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+    }
+    .template-corporate .receipt-header {
+      background: var(--doc-accent) !important;
+      color: #ffffff !important;
+      padding: 24px 28px !important;
+      margin-bottom: 22px !important;
+      border-bottom: none !important;
+    }
+    .template-corporate .receipt-brand h2,
+    .template-corporate .receipt-meta h3 {
+      color: #ffffff !important;
+    }
+    .template-corporate .receipt-brand p,
+    .template-corporate .receipt-meta p {
+      color: rgba(255, 255, 255, 0.9) !important;
+    }
+    .template-corporate .receipt-body {
+      padding: 0 28px 26px 28px !important;
+    }
+    .template-corporate .receipt-table th {
+      background: var(--doc-accent) !important;
+      color: #ffffff !important;
+      border-bottom: none !important;
+    }
+    .template-corporate .receipt-totals-box {
+      border-top: 1px solid #e2e8f0 !important;
+      border-left: 4px solid var(--doc-accent) !important;
+    }
+
+    .template-bold {
+      border: 1px solid #e2e8f0 !important;
+      border-radius: 12px !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+    }
+    .template-bold .receipt-header {
+      background: var(--doc-accent) !important;
+      color: #ffffff !important;
+      padding: 26px 28px !important;
+      margin-bottom: 22px !important;
+      border-bottom: none !important;
+    }
+    .template-bold .receipt-brand h2,
+    .template-bold .receipt-brand p,
+    .template-bold .receipt-meta h3,
+    .template-bold .receipt-meta p {
+      color: #ffffff !important;
+    }
+    .template-bold .receipt-body {
+      padding: 0 28px 26px 28px !important;
+    }
+    .template-bold .receipt-table th {
+      background: rgba(15, 23, 42, 0.06) !important;
+      color: var(--doc-accent) !important;
+      border-bottom: 2px solid var(--doc-accent) !important;
+    }
+
+    .template-classic {
+      border: 4px double var(--doc-accent) !important;
+      border-radius: 0 !important;
+      padding: 24px 28px !important;
+    }
+    .template-classic .receipt-brand h2,
+    .template-classic .receipt-meta h3,
+    .template-classic .receipt-card-name,
+    .template-classic .receipt-table th,
+    .template-classic .receipt-totals-row.grand {
+      font-family: Georgia, 'Times New Roman', serif !important;
+    }
+    .template-classic .receipt-table th,
+    .template-classic .receipt-table td {
+      border: 1px solid #cbd5e1 !important;
+    }
+    .template-classic .receipt-totals-row.grand {
+      border-bottom: 3px double var(--doc-accent) !important;
+      padding-bottom: 6px !important;
+    }
+
+    .template-creative {
+      border: 1px solid #e2e8f0 !important;
+      border-left: 10px solid var(--doc-accent) !important;
+      border-radius: 12px !important;
+      padding: 24px 28px !important;
+    }
+    .template-creative .receipt-table th {
+      background: #f8fafc !important;
+      color: var(--doc-accent) !important;
+      border-bottom: 2px solid var(--doc-accent) !important;
+    }
+    .template-creative .receipt-totals-box {
+      border: 2px solid var(--doc-accent) !important;
+    }
+
+    .template-executive {
+      border: 2px solid var(--doc-accent) !important;
+      border-radius: 10px !important;
+      outline: 1px solid #cbd5e1 !important;
+      outline-offset: -6px !important;
+      padding: 26px 30px !important;
+    }
+    .template-executive .receipt-brand h2 {
+      font-family: Georgia, 'Times New Roman', serif !important;
+      letter-spacing: 0.05em !important;
+      text-transform: uppercase !important;
+    }
+    .template-executive .receipt-table th {
+      background: #1e293b !important;
+      color: #f8fafc !important;
+      font-family: Georgia, 'Times New Roman', serif !important;
+      border-bottom: none !important;
+    }
+    .template-executive .receipt-totals-box {
+      border: 2px solid var(--doc-accent) !important;
+    }
+
+    .template-compact {
+      border: 1px solid #e2e8f0 !important;
+      padding: 16px 20px !important;
+      font-family: 'IBM Plex Mono', Consolas, monospace !important;
+      font-size: 11px !important;
+    }
+    .template-compact .receipt-table th,
+    .template-compact .receipt-table td {
+      border: 1px solid #e2e8f0 !important;
+      padding: 6px 8px !important;
+      font-size: 11px !important;
+    }
+
+    .template-minimal {
+      border: none !important;
+      padding: 16px 20px !important;
+    }
+    .template-minimal .receipt-header {
+      border-bottom: 1.5px solid #0f172a !important;
+    }
+    .template-minimal .receipt-table th {
+      background: transparent !important;
+      border-bottom: 2px solid #0f172a !important;
+      color: #0f172a !important;
+    }
+    .template-minimal .receipt-totals-box {
+      background: transparent !important;
+      border: 1px solid #e2e8f0 !important;
+      border-top: 2px solid #0f172a !important;
+    }
   </style>
 </head>
 <body>
-  <div class="receipt-sheet">
-    <div class="receipt-watermark">PAID &bull; VERIFIED</div>
+  <div class="receipt-sheet template-${resolvedTemplate}">
+    ${rf.showWatermark !== false ? `<div class="receipt-watermark">${this.escapeHtml(watermarkText)}</div>` : ''}
 
-    <!-- Header Row -->
+    <!-- Header Row carrying Tenant Information -->
     <div class="receipt-header">
       <div class="receipt-brand">
         ${logoHtml}
-        <h2>${this.escapeHtml(this.cleanText(data.tenant.name))}</h2>
-        <p>${this.escapeHtml(this.cleanText(data.tenant.address || 'Nairobi, Kenya'))}</p>
-        ${data.tenant.email ? `<p>Email: ${this.escapeHtml(data.tenant.email)}</p>` : ''}
-        ${data.tenant.phone ? `<p>Phone: ${this.escapeHtml(data.tenant.phone)}</p>` : ''}
-        ${rf.showTenantKraPin && data.tenant.kraPin ? `<p><strong>KRA PIN:</strong> ${this.escapeHtml(data.tenant.kraPin)}</p>` : ''}
+        <h2>${tenantNameEsc}</h2>
+        ${rf.showTenantAddress !== false && tenantAddressLine ? `<p>${this.escapeHtml(this.cleanText(tenantAddressLine))}</p>` : ''}
+        ${rf.showTenantEmail !== false && data.tenant.email ? `<p>Email: ${this.escapeHtml(data.tenant.email)}</p>` : ''}
+        ${rf.showTenantPhone !== false && data.tenant.phone ? `<p>Phone: ${this.escapeHtml(data.tenant.phone)}</p>` : ''}
+        ${rf.showTenantKraPin !== false && data.tenant.kraPin ? `<p><strong>Tax ID:</strong> ${this.escapeHtml(data.tenant.kraPin)}</p>` : ''}
       </div>
       <div class="receipt-meta">
-        <span class="receipt-badge">Official Payment Receipt</span>
+        <span class="receipt-badge">
+          <span class="receipt-badge-dot"></span>
+          <span>${this.escapeHtml(receiptBadgeLabel)}</span>
+        </span>
         <h3>${this.escapeHtml(data.receiptNumber)}</h3>
         <p>Invoice Ref: <strong>${this.escapeHtml(data.invoiceNumber)}</strong></p>
-        <p>Payment Date: ${this.formatDate(data.paymentDate)}</p>
-        ${rf.showProject && data.project?.code ? `<p>Project: <strong>${this.escapeHtml(data.project.code)}</strong></p>` : ''}
+        <p>${isFullSettlement ? 'Settlement Date:' : 'Payment Date:'} ${this.formatDate(data.paymentDate)}</p>
+        <p>Status: <strong>${this.escapeHtml(statusPillText)}</strong></p>
+        ${rf.showProject !== false && data.project?.code ? `<p>Project: <strong>${this.escapeHtml(data.project.name ? `${data.project.name} (${data.project.code})` : data.project.code)}</strong></p>` : ''}
       </div>
     </div>
 
-    <!-- Payment Transaction Banner -->
-    <div class="payment-summary-box">
-      <div class="summary-item">
-        <div class="summary-item-label">Amount Paid</div>
-        <div class="summary-item-val" style="font-size: 18px; color: #047857;">${formatKES(parseFloat(String(data.amountPaid)) || 0)}</div>
+    <div class="receipt-body">
+      <!-- Payment Transaction Banner -->
+      <div class="payment-summary-box">
+        <div class="summary-item">
+          <div class="summary-item-label">${isFullSettlement ? 'Total Amount Settled' : 'Amount Received'}</div>
+          <div class="summary-item-val amount-highlight">${fmt(amountPaidNum)}</div>
+        </div>
+        ${rf.showPaymentMethod !== false ? `
+          <div class="summary-item">
+            <div class="summary-item-label">Payment Method</div>
+            <div class="summary-item-val">${this.escapeHtml(this.cleanText(data.paymentMethod))}</div>
+          </div>
+        ` : ''}
+        ${rf.showMpesaRef !== false ? `
+          <div class="summary-item">
+            <div class="summary-item-label">Transaction Reference</div>
+            <div class="summary-item-val">${this.escapeHtml(this.cleanText(data.paymentReference || 'SETTLED'))}</div>
+          </div>
+        ` : ''}
       </div>
-      <div class="summary-item">
-        <div class="summary-item-label">Payment Method</div>
-        <div class="summary-item-val">${this.escapeHtml(data.paymentMethod)}</div>
-      </div>
-      <div class="summary-item">
-        <div class="summary-item-label">Transaction Ref</div>
-        <div class="summary-item-val">${this.escapeHtml(data.paymentReference)}</div>
-      </div>
-    </div>
 
-    <!-- Client / Payer Details -->
-    <div class="receipt-parties-grid">
-      <div class="receipt-card">
-        <div class="receipt-card-title">Received From (Client)</div>
-        <div class="receipt-card-name">${this.escapeHtml(this.cleanText(data.client.name))}</div>
-        ${rf.showClientAddress && data.client.address ? `<p>${this.escapeHtml(this.cleanText(data.client.address))}</p>` : ''}
-        ${data.client.email ? `<p>Email: ${this.escapeHtml(data.client.email)}</p>` : ''}
-        ${rf.showClientPhone && data.client.phone ? `<p>Phone: ${this.escapeHtml(data.client.phone)}</p>` : ''}
-        ${data.client.kraPin ? `<p>PIN: ${this.escapeHtml(data.client.kraPin)}</p>` : ''}
-      </div>
-      ${rf.showBankDetails && data.tenant.bankDetails ? `
+      <!-- Client / Payer & Settlement Details -->
+      <div class="receipt-parties-grid">
         <div class="receipt-card">
-          <div class="receipt-card-title">Settlement Account Verified</div>
-          <p><strong>Bank Details:</strong> ${this.escapeHtml(this.cleanText(data.tenant.bankDetails))}</p>
-          ${rf.showMpesaRef && data.tenant.darajaShortcode ? `
-            <p><strong>M-Pesa Shortcode:</strong> ${this.escapeHtml(data.tenant.darajaShortcode)} (${this.escapeHtml(data.tenant.darajaShortcodeType || 'PAYBILL')})</p>
-          ` : ''}
+          <div class="receipt-card-title">Received From (Client)</div>
+          <div class="receipt-card-name">${this.escapeHtml(this.cleanText(data.client.name || 'Valued Client'))}</div>
+          ${rf.showClientAddress !== false && clientAddressLine ? `<p>${this.escapeHtml(this.cleanText(clientAddressLine))}</p>` : ''}
+          ${rf.showClientEmail !== false && data.client.email ? `<p>Email: ${this.escapeHtml(data.client.email)}</p>` : ''}
+          ${rf.showClientPhone !== false && data.client.phone ? `<p>Phone: ${this.escapeHtml(data.client.phone)}</p>` : ''}
+          ${rf.showClientKraPin !== false && data.client.kraPin ? `<p><strong>Tax ID:</strong> ${this.escapeHtml(data.client.kraPin)}</p>` : ''}
+        </div>
+        ${hasSettlementInfo ? `
+          <div class="receipt-card">
+            <div class="receipt-card-title">Payment Account Details</div>
+            ${rf.showBankDetails !== false && data.tenant.bankDetails ? `<p><strong>Bank Account:</strong> ${this.escapeHtml(this.cleanText(data.tenant.bankDetails))}</p>` : ''}
+            ${rf.showMpesaRef !== false && data.tenant.darajaShortcode ? `<p><strong>M-Pesa ${this.escapeHtml(data.tenant.darajaShortcodeType || 'PAYBILL')}:</strong> ${this.escapeHtml(data.tenant.darajaShortcode)}</p>` : ''}
+          </div>
+        ` : ''}
+      </div>
+
+      <!-- Payment Installments History (shown on Full Receipts or when multiple payments exist) -->
+      ${historyRows ? `
+        <h4 class="receipt-section-title">Completed Payments Breakdown</h4>
+        <table class="receipt-table">
+          <thead>
+            <tr>
+              <th style="width: 34px; text-align: center;">#</th>
+              <th>Date</th>
+              <th>Receipt #</th>
+              ${rf.showPaymentMethod !== false ? '<th>Method</th>' : ''}
+              ${rf.showMpesaRef !== false ? '<th>Reference</th>' : ''}
+              <th style="text-align: right; width: 135px;">Amount (${this.escapeHtml(currencyCode)})</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${historyRows}
+          </tbody>
+        </table>
+      ` : ''}
+
+      <!-- Invoice Line Items Breakdown -->
+      ${itemsRows ? `
+        <h4 class="receipt-section-title">Invoice Items Covered${data.invoiceTitle ? ` — ${this.escapeHtml(this.cleanText(data.invoiceTitle))}` : ''}</h4>
+        <table class="receipt-table">
+          <thead>
+            <tr>
+              <th style="width: 34px; text-align: center;">#</th>
+              <th>Item / Service Description</th>
+              <th style="text-align: right; width: 60px;">Qty</th>
+              <th style="text-align: right; width: 125px;">Unit Price</th>
+              <th style="text-align: right; width: 135px;">Total (${this.escapeHtml(currencyCode)})</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${itemsRows}
+          </tbody>
+        </table>
+      ` : ''}
+
+      <!-- Balance & Settlement Totals Summary -->
+      ${rf.showBalanceSummary !== false ? `
+        <div class="receipt-totals-area">
+          <div class="receipt-totals-box">
+            <div class="receipt-totals-row">
+              <span>Invoice Total:</span>
+              <span>${fmt(totalInvoiceNum)}</span>
+            </div>
+            ${!isFullSettlement && totalPaidToDateNum > amountPaidNum + 0.01 ? `
+              <div class="receipt-totals-row">
+                <span>Total Paid to Date:</span>
+                <span>${fmt(totalPaidToDateNum)}</span>
+              </div>
+            ` : ''}
+            <div class="receipt-totals-row grand">
+              <span>${isFullSettlement ? 'Total Settled:' : 'This Payment:'}</span>
+              <span>${fmt(amountPaidNum)}</span>
+            </div>
+            <div class="receipt-totals-row" style="color: ${balanceNum <= 0.01 ? '#059669' : '#b45309'}; font-weight: 700; margin-bottom: 0;">
+              <span>Outstanding Balance:</span>
+              <span>${fmt(balanceNum)}</span>
+            </div>
+          </div>
         </div>
       ` : ''}
-    </div>
 
-    <!-- Items Table (if any) -->
-    ${itemsRows ? `
-      <table class="receipt-table">
-        <thead>
-          <tr>
-            <th style="width: 35px;">#</th>
-            <th>Service / Retainer Description</th>
-            <th style="text-align: right; width: 60px;">Qty</th>
-            <th style="text-align: right; width: 120px;">Unit Price</th>
-            <th style="text-align: right; width: 130px;">Total (KES)</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${itemsRows}
-        </tbody>
-      </table>
-    ` : ''}
+      <!-- Payment / Settlement Notes -->
+      ${rf.showNotes !== false && cleanNotes ? `
+        <div class="receipt-notes-box">
+          <strong>Payment Notes:</strong> ${this.escapeHtml(cleanNotes)}
+        </div>
+      ` : ''}
 
-    <!-- Totals Area -->
-    <div class="receipt-totals-area">
-      <div class="receipt-totals-box">
-        <div class="receipt-totals-row">
-          <span>Invoice Total:</span>
-          <span>${formatKES(parseFloat(String(data.totalInvoiceAmount)) || 0)}</span>
-        </div>
-        <div class="receipt-totals-row grand">
-          <span>Amount Settled:</span>
-          <span>${formatKES(parseFloat(String(data.amountPaid)) || 0)}</span>
-        </div>
-        <div class="receipt-totals-row" style="color: #059669; font-weight: 700;">
-          <span>Outstanding Balance:</span>
-          <span>${formatKES(parseFloat(String(data.balanceDue)) || 0)}</span>
-        </div>
+      <!-- Footer Note -->
+      <div class="receipt-footer">
+        <p style="margin: 0 0 4px 0; font-weight: 600;">${this.escapeHtml(rf.receiptFooterNote || 'Thank you for your payment.')}</p>
+        <p style="margin: 0;">Issued by ${tenantNameEsc} &bull; Official Electronic Receipt &bull; ${this.formatDate(data.paymentDate)}</p>
       </div>
-    </div>
-
-    <!-- Footer Note -->
-    <div class="receipt-footer">
-      <p style="margin: 0 0 4px 0; font-weight: 600;">${this.escapeHtml(rf.receiptFooterNote || 'Thank you for your business!')}</p>
-      <p style="margin: 0;">This document serves as an official electronic receipt. Verified &amp; generated on ${this.formatDate(data.paymentDate)}.</p>
     </div>
   </div>
 </body>
@@ -1362,9 +1741,10 @@ export class PdfService {
    * Generates Payment Receipt PDF and optionally streams to response or returns buffer
    */
   async generateReceiptPdf(data: ReceiptPdfData, res?: Response): Promise<Buffer> {
-    const filename = `Receipt-${data.receiptNumber}.pdf`;
+    const safeRecNum = sanitizePdfFilenamePart(data.receiptNumber, 'receipt');
+    const filename = `Receipt-${safeRecNum}.pdf`;
     const browser = await this.getBrowser();
-    let pdfBuffer: Buffer;
+    let pdfBuffer: Buffer | null = null;
 
     if (browser) {
       const page = await browser.newPage();
@@ -1382,32 +1762,24 @@ export class PdfService {
           margin: { top: '0', right: '0', bottom: '0', left: '0' },
         });
         pdfBuffer = Buffer.from(pdfBytes);
+      } catch (chromeErr: any) {
+        pdfLogger.warn('Headless browser receipt PDF rendering failed. Falling back to PDFKit.', {
+          error: chromeErr?.message,
+        });
+        pdfBuffer = null;
       } finally {
         await page.close().catch(() => {});
       }
-    } else {
-      // PDFKit fallback for receipt
-      pdfBuffer = await new Promise<Buffer>((resolve) => {
-        const doc = new PDFDocument({ size: 'A4', margin: 40 });
-        const chunks: Buffer[] = [];
-        doc.on('data', (c) => chunks.push(c));
-        doc.on('end', () => resolve(Buffer.concat(chunks)));
+    }
 
-        doc.fontSize(20).fillColor('#059669').text(this.cleanText(data.tenant.name));
-        doc.fontSize(10).fillColor('#64748B').text(`OFFICIAL RECEIPT: ${data.receiptNumber}`);
-        doc.text(`Invoice: ${data.invoiceNumber}`);
-        doc.text(`Payment Date: ${this.formatDate(data.paymentDate)}`);
-        doc.text(`Payment Method: ${data.paymentMethod}`);
-        doc.text(`Reference: ${data.paymentReference}`);
-        doc.moveDown();
-        doc.fontSize(14).fillColor('#059669').text(`Amount Paid: ${formatKES(parseFloat(String(data.amountPaid)) || 0)}`);
-        doc.end();
-      });
+    if (!pdfBuffer) {
+      pdfBuffer = await this.generateReceiptPdfWithPdfKit(data);
     }
 
     if (res && typeof res.setHeader === 'function') {
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Content-Length', pdfBuffer.length);
       (res as any).end(pdfBuffer);
     }
@@ -1416,11 +1788,337 @@ export class PdfService {
   }
 
   /**
+   * High-fidelity PDFKit fallback for receipts matching all 8 invoice themes,
+   * complete tenant details, receiptFields toggles, currency, and installment history.
+   */
+  private async generateReceiptPdfWithPdfKit(data: ReceiptPdfData): Promise<Buffer> {
+    const rf: TenantReceiptFields = {
+      showTenantLogo: true,
+      showTenantAddress: true,
+      showTenantEmail: true,
+      showTenantPhone: true,
+      showTenantKraPin: true,
+      showClientEmail: true,
+      showClientPhone: true,
+      showClientAddress: true,
+      showClientKraPin: true,
+      showPaymentMethod: true,
+      showMpesaRef: true,
+      showBankDetails: true,
+      showProject: true,
+      showItemsBreakdown: true,
+      showPaymentHistory: true,
+      showBalanceSummary: true,
+      showNotes: true,
+      showWatermark: true,
+      matchInvoiceTheme: true,
+      receiptTemplate: 'match_invoice',
+      receiptFooterNote: 'Thank you for your payment. For any billing queries, contact our accounts department.',
+      ...(data.receiptFields || {}),
+    };
+
+    const template =
+      rf.matchInvoiceTheme === false && rf.receiptTemplate && rf.receiptTemplate !== 'match_invoice'
+        ? sanitizeTemplateName(rf.receiptTemplate)
+        : sanitizeTemplateName(data.template || 'modern');
+    const primaryColor = sanitizeHexColor(data.customColor || data.tenant.primaryColor, '#4F46E5');
+    const currencyCode = normalizeCurrencyCode(data.currency);
+    const fmt = (val: any) => formatCurrency(val, currencyCode);
+
+    const isFullSettlement =
+      data.receiptType === 'FULL_SETTLEMENT' ||
+      (parseFloat(String(data.balanceDue ?? 0)) <= 0.01 && data.receiptType !== 'PAYMENT');
+    const balanceNum = Math.max(0, parseFloat(String(data.balanceDue ?? 0)) || 0);
+    const amountPaidNum = parseFloat(String(data.amountPaid ?? 0)) || 0;
+    const totalInvoiceNum = parseFloat(String(data.totalInvoiceAmount ?? 0)) || 0;
+    const totalPaidToDateNum =
+      data.totalPaidToDate !== undefined && data.totalPaidToDate !== null
+        ? parseFloat(String(data.totalPaidToDate)) || 0
+        : (isFullSettlement ? Math.max(amountPaidNum, totalInvoiceNum) : amountPaidNum);
+
+    const darkSlate = '#0F172A';
+    const mutedGray = '#64748B';
+    const borderGray = '#E2E8F0';
+    const lightBg = '#F8FAFC';
+
+    let fontRegular = 'Helvetica';
+    let fontBold = 'Helvetica-Bold';
+    if (template === 'classic' || template === 'executive') {
+      fontRegular = 'Times-Roman';
+      fontBold = 'Times-Bold';
+    } else if (template === 'compact') {
+      fontRegular = 'Courier';
+      fontBold = 'Courier-Bold';
+    }
+
+    const logoBuffer = rf.showTenantLogo !== false ? await this.getLogoBuffer(data.tenant.logoUrl) : null;
+
+    return new Promise<Buffer>((resolve) => {
+      const doc = new PDFDocument({
+        size: 'A4',
+        margin: template === 'compact' ? 30 : 36,
+        info: {
+          Title: `Receipt ${data.receiptNumber}`,
+          Author: this.cleanText(data.tenant.name),
+          Subject: isFullSettlement ? 'Official Full Payment Receipt' : 'Official Payment Receipt',
+        },
+      });
+      const chunks: Buffer[] = [];
+      doc.on('data', (c) => chunks.push(c));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+
+      const pageWidth = 595.28;
+      const pageHeight = 841.89;
+      let leftX = 36;
+      let contentWidth = 523;
+      let rightColX = 355;
+      let topY = 36;
+
+      if (template === 'corporate' || template === 'bold') {
+        doc.rect(0, 0, pageWidth, 96).fill(primaryColor);
+        topY = 20;
+      } else if (template === 'creative') {
+        doc.rect(0, 0, 12, pageHeight).fill(primaryColor);
+        leftX = 46;
+        contentWidth = 513;
+        rightColX = 365;
+      } else if (template === 'classic') {
+        doc.rect(18, 18, pageWidth - 36, pageHeight - 36).strokeColor(primaryColor).lineWidth(2).stroke();
+        doc.rect(21, 21, pageWidth - 42, pageHeight - 42).strokeColor(primaryColor).lineWidth(0.75).stroke();
+        leftX = 38;
+        contentWidth = 519;
+      } else if (template === 'executive') {
+        doc.roundedRect(18, 18, pageWidth - 36, pageHeight - 36, 8).strokeColor(primaryColor).lineWidth(2).stroke();
+        doc.roundedRect(22, 22, pageWidth - 44, pageHeight - 44, 6).strokeColor(borderGray).lineWidth(0.75).stroke();
+        leftX = 40;
+        contentWidth = 515;
+      }
+
+      const isHeaderWhite = template === 'corporate' || template === 'bold';
+      const headerTextColor = isHeaderWhite ? '#FFFFFF' : darkSlate;
+      const headerMutedColor = isHeaderWhite ? '#F1F5F9' : mutedGray;
+      const brandAccent = isHeaderWhite ? '#FFFFFF' : primaryColor;
+
+      let brandX = leftX;
+      if (logoBuffer) {
+        try {
+          doc.image(logoBuffer, leftX, topY, { fit: [95, 44] });
+          brandX = leftX + 106;
+        } catch {}
+      }
+
+      const brandWidth = rightColX - brandX - 12;
+      doc.fillColor(brandAccent).fontSize(15).font(fontBold).text(this.cleanText(data.tenant.name || 'Organization'), brandX, topY, { width: brandWidth });
+      let vendorY = doc.y + 3;
+      doc.fontSize(8.5).font(fontRegular).fillColor(headerMutedColor);
+
+      const tenantAddressLine = [data.tenant.address, data.tenant.city, data.tenant.country]
+        .filter((v) => v && String(v).trim())
+        .join(', ');
+      if (rf.showTenantAddress !== false && tenantAddressLine) {
+        doc.text(this.cleanText(tenantAddressLine), brandX, vendorY, { width: brandWidth });
+        vendorY = doc.y + 2;
+      }
+      if (rf.showTenantEmail !== false && data.tenant.email) {
+        doc.text(`Email: ${data.tenant.email}`, brandX, vendorY, { width: brandWidth });
+        vendorY = doc.y + 2;
+      }
+      if (rf.showTenantPhone !== false && data.tenant.phone) {
+        doc.text(`Phone: ${data.tenant.phone}`, brandX, vendorY, { width: brandWidth });
+        vendorY = doc.y + 2;
+      }
+      if (rf.showTenantKraPin !== false && data.tenant.kraPin) {
+        doc.text(`Tax ID: ${data.tenant.kraPin}`, brandX, vendorY, { width: brandWidth });
+        vendorY = doc.y + 2;
+      }
+
+      const metaWidth = leftX + contentWidth - rightColX;
+      let metaY = topY;
+      const badgeLabel = isFullSettlement ? 'FULL PAYMENT RECEIPT' : 'OFFICIAL RECEIPT';
+      doc.fontSize(8).font(fontBold).fillColor(isHeaderWhite ? '#FFFFFF' : '#065F46').text(badgeLabel, rightColX, metaY, { width: metaWidth, align: 'right' });
+      metaY = doc.y + 3;
+      doc.fontSize(13).font(fontBold).fillColor(headerTextColor).text(data.receiptNumber, rightColX, metaY, { width: metaWidth, align: 'right' });
+      metaY = doc.y + 3;
+      doc.fontSize(8.5).font(fontRegular).fillColor(headerMutedColor);
+      doc.text(`Invoice Ref: ${data.invoiceNumber}`, rightColX, metaY, { width: metaWidth, align: 'right' });
+      metaY = doc.y + 2;
+      doc.text(`${isFullSettlement ? 'Settlement Date' : 'Payment Date'}: ${this.formatDate(data.paymentDate)}`, rightColX, metaY, { width: metaWidth, align: 'right' });
+      metaY = doc.y + 2;
+      if (rf.showProject !== false && data.project?.code) {
+        doc.text(`Project: ${data.project.code}`, rightColX, metaY, { width: metaWidth, align: 'right' });
+        metaY = doc.y + 2;
+      }
+
+      let curY = Math.max(vendorY, metaY, isHeaderWhite ? 110 : topY + 66) + 14;
+      if (!isHeaderWhite) {
+        doc.moveTo(leftX, curY - 8).lineTo(leftX + contentWidth, curY - 8).strokeColor(primaryColor).lineWidth(1.5).stroke();
+      }
+
+      // Payment Summary Strip
+      doc.rect(leftX, curY, contentWidth, 44).fill(lightBg).stroke(borderGray);
+      doc.rect(leftX, curY, 4, 44).fill(primaryColor);
+
+      const colW = (contentWidth - 24) / 3;
+      doc.fontSize(7.5).font(fontBold).fillColor(mutedGray).text(isFullSettlement ? 'TOTAL SETTLED' : 'AMOUNT RECEIVED', leftX + 12, curY + 7, { width: colW });
+      doc.fontSize(12).font(fontBold).fillColor(primaryColor).text(fmt(amountPaidNum), leftX + 12, curY + 20, { width: colW });
+
+      if (rf.showPaymentMethod !== false) {
+        doc.fontSize(7.5).font(fontBold).fillColor(mutedGray).text('PAYMENT METHOD', leftX + 12 + colW, curY + 7, { width: colW });
+        doc.fontSize(9.5).font(fontBold).fillColor(darkSlate).text(this.cleanText(data.paymentMethod), leftX + 12 + colW, curY + 21, { width: colW });
+      }
+      if (rf.showMpesaRef !== false) {
+        doc.fontSize(7.5).font(fontBold).fillColor(mutedGray).text('REFERENCE', leftX + 12 + colW * 2, curY + 7, { width: colW });
+        doc.fontSize(9.5).font(fontBold).fillColor(darkSlate).text(this.cleanText(data.paymentReference || 'SETTLED'), leftX + 12 + colW * 2, curY + 21, { width: colW });
+      }
+      curY += 56;
+
+      // Client & Settlement Account
+      const halfW = (contentWidth - 14) / 2;
+      const clientStartY = curY;
+      doc.fontSize(8).font(fontBold).fillColor(mutedGray).text('RECEIVED FROM (CLIENT)', leftX, curY);
+      curY = doc.y + 3;
+      doc.fontSize(10.5).font(fontBold).fillColor(darkSlate).text(this.cleanText(data.client.name || 'Valued Client'), leftX, curY, { width: halfW });
+      curY = doc.y + 2;
+      doc.fontSize(8.5).font(fontRegular).fillColor(mutedGray);
+      const clientAddr = [data.client.address, data.client.city].filter(Boolean).join(', ');
+      if (rf.showClientAddress !== false && clientAddr) {
+        doc.text(this.cleanText(clientAddr), leftX, curY, { width: halfW });
+        curY = doc.y + 2;
+      }
+      if (rf.showClientEmail !== false && data.client.email) {
+        doc.text(`Email: ${data.client.email}`, leftX, curY, { width: halfW });
+        curY = doc.y + 2;
+      }
+      if (rf.showClientPhone !== false && data.client.phone) {
+        doc.text(`Phone: ${data.client.phone}`, leftX, curY, { width: halfW });
+        curY = doc.y + 2;
+      }
+      if (rf.showClientKraPin !== false && data.client.kraPin) {
+        doc.text(`Tax ID: ${data.client.kraPin}`, leftX, curY, { width: halfW });
+        curY = doc.y + 2;
+      }
+
+      let rightBoxY = clientStartY;
+      const hasBank = rf.showBankDetails !== false && Boolean(data.tenant.bankDetails);
+      const hasMpesa = rf.showMpesaRef !== false && Boolean(data.tenant.darajaShortcode);
+      if (hasBank || hasMpesa) {
+        const rx = leftX + halfW + 14;
+        doc.fontSize(8).font(fontBold).fillColor(mutedGray).text('PAYMENT ACCOUNT DETAILS', rx, rightBoxY, { width: halfW });
+        rightBoxY = doc.y + 3;
+        doc.fontSize(8.5).font(fontRegular).fillColor(darkSlate);
+        if (hasBank) {
+          doc.text(`Bank: ${this.cleanText(data.tenant.bankDetails)}`, rx, rightBoxY, { width: halfW });
+          rightBoxY = doc.y + 3;
+        }
+        if (hasMpesa) {
+          doc.text(`M-Pesa ${data.tenant.darajaShortcodeType || 'PAYBILL'}: ${data.tenant.darajaShortcode}`, rx, rightBoxY, { width: halfW });
+          rightBoxY = doc.y + 3;
+        }
+      }
+
+      curY = Math.max(curY, rightBoxY) + 14;
+
+      // Payment History Table (for Full Receipts with installments)
+      if (rf.showPaymentHistory !== false && Array.isArray(data.paymentsHistory) && data.paymentsHistory.length > 0) {
+        doc.fontSize(8.5).font(fontBold).fillColor(darkSlate).text('COMPLETED PAYMENTS BREAKDOWN', leftX, curY);
+        curY = doc.y + 5;
+        doc.rect(leftX, curY, contentWidth, 20).fill(template === 'corporate' ? primaryColor : '#F1F5F9');
+        doc.fillColor(template === 'corporate' ? '#FFFFFF' : '#475569').fontSize(8).font(fontBold);
+        doc.text('Date', leftX + 6, curY + 6, { width: 85 });
+        doc.text('Receipt #', leftX + 95, curY + 6, { width: 110 });
+        doc.text('Method / Ref', leftX + 210, curY + 6, { width: 195 });
+        doc.text(`Amount (${currencyCode})`, leftX + 410, curY + 6, { width: contentWidth - 418, align: 'right' });
+        curY += 20;
+
+        for (const p of data.paymentsHistory) {
+          doc.moveTo(leftX, curY + 19).lineTo(leftX + contentWidth, curY + 19).strokeColor(borderGray).lineWidth(0.5).stroke();
+          doc.fillColor(darkSlate).fontSize(8).font(fontRegular);
+          doc.text(this.formatDate(p.paymentDate), leftX + 6, curY + 5, { width: 85 });
+          doc.font(fontBold).text(this.cleanText(p.receiptNumber), leftX + 95, curY + 5, { width: 110 });
+          doc.font(fontRegular).text(`${this.cleanText(p.paymentMethod)}${p.paymentReference ? ' · ' + this.cleanText(p.paymentReference) : ''}`, leftX + 210, curY + 5, { width: 195, ellipsis: true });
+          doc.font(fontBold).text(fmt(p.amount), leftX + 410, curY + 5, { width: contentWidth - 418, align: 'right' });
+          curY += 19;
+        }
+        curY += 12;
+      }
+
+      // Invoice Items Table
+      if (rf.showItemsBreakdown !== false && Array.isArray(data.items) && data.items.length > 0) {
+        doc.fontSize(8.5).font(fontBold).fillColor(darkSlate).text('INVOICE ITEMS COVERED', leftX, curY);
+        curY = doc.y + 5;
+        doc.rect(leftX, curY, contentWidth, 20).fill(template === 'corporate' ? primaryColor : (template === 'executive' ? '#1E293B' : '#F1F5F9'));
+        doc.fillColor(template === 'corporate' || template === 'executive' ? '#FFFFFF' : '#475569').fontSize(8).font(fontBold);
+        doc.text('Description', leftX + 6, curY + 6, { width: 250 });
+        doc.text('Qty', leftX + 260, curY + 6, { width: 45, align: 'right' });
+        doc.text('Unit Price', leftX + 310, curY + 6, { width: 95, align: 'right' });
+        doc.text(`Total (${currencyCode})`, leftX + 410, curY + 6, { width: contentWidth - 418, align: 'right' });
+        curY += 20;
+
+        for (const item of data.items) {
+          doc.moveTo(leftX, curY + 19).lineTo(leftX + contentWidth, curY + 19).strokeColor(borderGray).lineWidth(0.5).stroke();
+          doc.fillColor(darkSlate).fontSize(8).font(fontRegular);
+          doc.text(this.cleanText(item.description), leftX + 6, curY + 5, { width: 250, ellipsis: true });
+          doc.text(String(item.quantity), leftX + 260, curY + 5, { width: 45, align: 'right' });
+          doc.text(fmt(item.unitPrice), leftX + 310, curY + 5, { width: 95, align: 'right' });
+          doc.font(fontBold).text(fmt(item.lineTotal), leftX + 410, curY + 5, { width: contentWidth - 418, align: 'right' });
+          curY += 19;
+        }
+        curY += 12;
+      }
+
+      // Totals Summary Box
+      if (rf.showBalanceSummary !== false) {
+        const boxW = 225;
+        const boxX = leftX + contentWidth - boxW;
+        const showToDate = !isFullSettlement && totalPaidToDateNum > amountPaidNum + 0.01;
+        const boxH = showToDate ? 78 : 62;
+        doc.rect(boxX, curY, boxW, boxH).fill(lightBg).stroke(borderGray);
+        doc.moveTo(boxX, curY).lineTo(boxX + boxW, curY).strokeColor(primaryColor).lineWidth(2.5).stroke();
+
+        let ty = curY + 8;
+        doc.fontSize(8.5).font(fontRegular).fillColor(mutedGray).text('Invoice Total:', boxX + 10, ty);
+        doc.font(fontBold).fillColor(darkSlate).text(fmt(totalInvoiceNum), boxX + 100, ty, { width: boxW - 110, align: 'right' });
+        ty += 16;
+
+        if (showToDate) {
+          doc.font(fontRegular).fillColor(mutedGray).text('Paid to Date:', boxX + 10, ty);
+          doc.font(fontBold).fillColor(darkSlate).text(fmt(totalPaidToDateNum), boxX + 100, ty, { width: boxW - 110, align: 'right' });
+          ty += 16;
+        }
+
+        doc.font(fontBold).fillColor(primaryColor).text(isFullSettlement ? 'Total Settled:' : 'This Payment:', boxX + 10, ty);
+        doc.text(fmt(amountPaidNum), boxX + 100, ty, { width: boxW - 110, align: 'right' });
+        ty += 16;
+
+        doc.font(fontBold).fillColor(balanceNum <= 0.01 ? '#059669' : '#B45309').text('Balance Due:', boxX + 10, ty);
+        doc.text(fmt(balanceNum), boxX + 100, ty, { width: boxW - 110, align: 'right' });
+        curY += boxH + 14;
+      }
+
+      if (rf.showNotes !== false && data.paymentNotes) {
+        doc.fontSize(8.5).font(fontBold).fillColor(darkSlate).text('Payment Notes:', leftX, curY);
+        curY = doc.y + 2;
+        doc.fontSize(8).font(fontRegular).fillColor(mutedGray).text(this.cleanText(data.paymentNotes), leftX, curY, { width: contentWidth });
+        curY = doc.y + 10;
+      }
+
+      // Footer
+      doc.moveTo(leftX, curY + 4).lineTo(leftX + contentWidth, curY + 4).strokeColor(borderGray).lineWidth(0.75).stroke();
+      doc.fontSize(8.5).font(fontBold).fillColor(darkSlate).text(this.cleanText(rf.receiptFooterNote || 'Thank you for your payment.'), leftX, curY + 10, { width: contentWidth, align: 'center' });
+      doc.fontSize(7.5).font(fontRegular).fillColor(mutedGray).text(`Issued by ${this.cleanText(data.tenant.name)} • Official Electronic Receipt • ${this.formatDate(data.paymentDate)}`, leftX, doc.y + 3, { width: contentWidth, align: 'center' });
+
+      doc.end();
+    });
+  }
+
+  /**
    * PDFKit fallback generator - High-fidelity implementation matching all 8 templates
    */
   private async generateDocumentPdfWithPdfKit(data: DocumentPdfData, res: Response): Promise<void> {
-    const template = (data.template || 'modern').toLowerCase();
-    const primaryColor = data.customColor || data.tenant.primaryColor || '#4F46E5';
+    const template = sanitizeTemplateName(data.template);
+    const primaryColor = sanitizeHexColor(data.customColor || data.tenant.primaryColor, '#4F46E5');
+    const currencyCode = normalizeCurrencyCode(data.currency);
+    const fmt = (val: any) => formatCurrency(val, currencyCode);
     const darkSlate = '#0F172A';
     const mutedGray = '#64748B';
     const borderGray = '#E2E8F0';
@@ -1472,10 +2170,12 @@ export class PdfService {
       },
     });
 
-    const filename = `${data.type === 'invoice' ? 'Invoice' : 'Quotation'}-${data.documentNumber}.pdf`;
+    const safeDocNum = sanitizePdfFilenamePart(data.documentNumber, 'document');
+    const filename = `${data.type === 'invoice' ? 'Invoice' : 'Quotation'}-${safeDocNum}.pdf`;
     if (typeof res.setHeader === 'function') {
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
     }
 
     doc.pipe(res);
@@ -1538,7 +2238,7 @@ export class PdfService {
 
     doc.fontSize(8.5).font(fontRegular).fillColor(headerMutedColor);
     if (df.showTenantAddress !== false) {
-      const tenantAddr = this.cleanText(data.tenant.address || (data.tenant.city ? data.tenant.city + ', Kenya' : 'Nairobi, Kenya'));
+      const tenantAddr = this.cleanText([data.tenant.address, data.tenant.city, data.tenant.country].filter(Boolean).join(', ') || 'Nairobi, Kenya');
       doc.text(tenantAddr, brandTextX, vendorY, { width: brandWidth });
       vendorY = doc.y + 2;
     }
@@ -1550,9 +2250,8 @@ export class PdfService {
       doc.text(`Phone: ${data.tenant.phone}`, brandTextX, vendorY, { width: brandWidth });
       vendorY = doc.y + 2;
     }
-    if (df.showTenantKraPin !== false) {
-      const tenantPin = data.tenant.kraPin || 'P000000000X';
-      doc.text(`KRA PIN: ${tenantPin}`, brandTextX, vendorY, { width: brandWidth });
+    if (df.showTenantKraPin !== false && data.tenant.kraPin) {
+      doc.text(`Tax ID: ${data.tenant.kraPin}`, brandTextX, vendorY, { width: brandWidth });
       vendorY = doc.y + 2;
     }
 
@@ -1640,7 +2339,7 @@ export class PdfService {
       clientY = doc.y + 2;
     }
     if (df.showClientKraPin !== false && data.client.kraPin) {
-      doc.text(`Client KRA PIN: ${data.client.kraPin}`, leftX, clientY);
+      doc.text(`Client tax ID: ${data.client.kraPin}`, leftX, clientY);
       clientY = doc.y + 2;
     }
 
@@ -1654,10 +2353,18 @@ export class PdfService {
     const tableTopY = Math.max(clientY, partiesTopY + 48) + 14;
 
     // Items Table Setup (matching preview columns)
-    const hasVatCol = df.showTaxBreakdown !== false && (isInvoice ? (data.includeVat !== false && parseFloat(String(data.taxAmount || 0)) > 0) : true);
-    let descW = 230;
+    const pdfTaxMeta = resolveDocumentTaxMeta({
+      taxType: data.taxType,
+      pricingMode: data.pricingMode,
+      includeVat: data.includeVat,
+      taxAmount: data.taxAmount,
+    });
+    const hasTaxableVat = pdfTaxMeta.isTaxableVat;
+    const hasVatCol = df.showTaxBreakdown !== false && (isInvoice ? hasTaxableVat : true);
+    const pdfUnitPriceHeader = hasTaxableVat && pdfTaxMeta.isInclusive ? 'Unit Price (Incl.)' : 'Unit Price';
+    let descW = 225;
     let qtyW = 35;
-    let priceW = 80;
+    let priceW = 85;
     let vatW = hasVatCol ? 75 : 0;
     let totalW = contentWidth - (descW + qtyW + priceW + vatW);
 
@@ -1694,7 +2401,7 @@ export class PdfService {
     if (isInvoice) {
       doc.text('Item Description', descX + 8, tableTopY + 6, { width: descW - 12 });
       doc.text('Qty', qtyX, tableTopY + 6, { width: qtyW, align: 'center' });
-      doc.text('Unit Price', priceX, tableTopY + 6, { width: priceW - 4, align: 'right' });
+      doc.text(pdfUnitPriceHeader, priceX, tableTopY + 6, { width: priceW - 4, align: 'right' });
       if (hasVatCol) {
         doc.text('VAT (16%)', vatX, tableTopY + 6, { width: vatW - 4, align: 'right' });
       }
@@ -1702,11 +2409,11 @@ export class PdfService {
     } else {
       doc.text('Item & Service Description', descX + 8, tableTopY + 6, { width: descW - 12 });
       doc.text('Qty', qtyX, tableTopY + 6, { width: qtyW, align: 'center' });
-      doc.text('Unit Price', priceX, tableTopY + 6, { width: priceW - 4, align: 'right' });
+      doc.text(pdfUnitPriceHeader, priceX, tableTopY + 6, { width: priceW - 4, align: 'right' });
       if (hasVatCol) {
-        doc.text('Tax Rate', vatX, tableTopY + 6, { width: vatW - 4, align: 'right' });
+        doc.text('Tax', vatX, tableTopY + 6, { width: vatW - 4, align: 'right' });
       }
-      doc.text('Total (KES)', totalX, tableTopY + 6, { width: totalW - 8, align: 'right' });
+      doc.text(`Total (${currencyCode})`, totalX, tableTopY + 6, { width: totalW - 8, align: 'right' });
     }
 
     // Render Table Rows
@@ -1726,23 +2433,23 @@ export class PdfService {
       const price = parseFloat(String(item.unitPrice)) || 0;
       const tax = (item.lineTax !== undefined && item.lineTax !== null)
         ? parseFloat(String(item.lineTax))
-        : (hasVatCol ? qty * price * 0.16 : 0);
+        : (hasTaxableVat ? (pdfTaxMeta.isInclusive ? (qty * price) - (qty * price / 1.16) : qty * price * 0.16) : 0);
       const total = (item.lineTotal !== undefined && item.lineTotal !== null)
         ? parseFloat(String(item.lineTotal))
-        : qty * price * (hasVatCol ? 1.16 : 1);
+        : (hasTaxableVat ? (pdfTaxMeta.isInclusive ? qty * price : qty * price * 1.16) : qty * price);
 
       doc.fillColor(darkSlate).fontSize(8.5).font(fontRegular);
       doc.text(this.cleanText(item.description), descX + 8, currentY + 6, { width: descW - 12, ellipsis: true });
       doc.text(String(qty), qtyX, currentY + 6, { width: qtyW, align: 'center' });
-      doc.text(formatKES(price), priceX, currentY + 6, { width: priceW - 4, align: 'right' });
+      doc.text(fmt(price), priceX, currentY + 6, { width: priceW - 4, align: 'right' });
       if (hasVatCol) {
         if (isInvoice) {
-          doc.text(formatKES(tax), vatX, currentY + 6, { width: vatW - 4, align: 'right' });
+          doc.text(fmt(tax), vatX, currentY + 6, { width: vatW - 4, align: 'right' });
         } else {
-          doc.text('16% VAT', vatX, currentY + 6, { width: vatW - 4, align: 'right' });
+          doc.text(pdfTaxMeta.shortLabel, vatX, currentY + 6, { width: vatW - 4, align: 'right' });
         }
       }
-      doc.font(fontBold).text(formatKES(total), totalX, currentY + 6, { width: totalW - 8, align: 'right' });
+      doc.font(fontBold).text(fmt(total), totalX, currentY + 6, { width: totalW - 8, align: 'right' });
       currentY += 22;
     });
 
@@ -1753,7 +2460,9 @@ export class PdfService {
 
     const discountNum = parseFloat(String(data.discountAmount || 0));
     const hasDiscount = df.showDiscount !== false && discountNum > 0;
-    const totalsBoxHeight = (isInvoice ? 105 : 75) + (hasVatCol ? 16 : 0) + (hasDiscount ? 16 : 0);
+    const showTaxRow = df.showTaxBreakdown !== false;
+    const showModeRow = showTaxRow && hasTaxableVat;
+    const totalsBoxHeight = (isInvoice ? 105 : 75) + (showTaxRow ? 16 : 0) + (showModeRow ? 14 : 0) + (hasDiscount ? 16 : 0);
 
     doc.rect(totalsBoxX, totalsBoxY, totalsBoxW, totalsBoxHeight).fill(lightBg).stroke(borderGray);
 
@@ -1767,23 +2476,31 @@ export class PdfService {
 
     let tRowY = totalsBoxY + 8;
     doc.fontSize(8.5).font(fontRegular).fillColor(mutedGray);
-    doc.text('Subtotal (Net):', totalsBoxX + 12, tRowY);
-    doc.font(fontBold).fillColor(darkSlate).text(formatKES(parseFloat(String(data.subtotal)) || 0), totalsBoxX + 90, tRowY, { width: totalsBoxW - 102, align: 'right' });
+    doc.text(hasTaxableVat && pdfTaxMeta.isInclusive ? 'Subtotal (Base):' : 'Subtotal (Net):', totalsBoxX + 12, tRowY);
+    doc.font(fontBold).fillColor(darkSlate).text(fmt(parseFloat(String(data.subtotal)) || 0), totalsBoxX + 90, tRowY, { width: totalsBoxW - 102, align: 'right' });
     tRowY += 16;
 
-    if (hasVatCol) {
-      doc.font(fontRegular).fillColor(mutedGray).text(isInvoice ? 'VAT (16% Standard):' : 'VAT (16% Standard Rate):', totalsBoxX + 12, tRowY);
-      doc.font(fontBold).fillColor(darkSlate).text(formatKES(parseFloat(String(data.taxAmount)) || 0), totalsBoxX + 90, tRowY, { width: totalsBoxW - 102, align: 'right' });
+    if (showTaxRow) {
+      doc.font(fontRegular).fillColor(mutedGray).text(pdfTaxMeta.summaryLineLabel, totalsBoxX + 12, tRowY);
+      doc.font(fontBold).fillColor(hasTaxableVat ? darkSlate : mutedGray).text(
+        fmt(hasTaxableVat ? (parseFloat(String(data.taxAmount)) || 0) : 0),
+        totalsBoxX + 90,
+        tRowY,
+        { width: totalsBoxW - 102, align: 'right' }
+      );
       tRowY += 16;
-    } else if (isInvoice && df.showTaxBreakdown !== false) {
-      doc.font(fontRegular).fillColor(mutedGray).text('VAT (0% Exempt):', totalsBoxX + 12, tRowY);
-      doc.font(fontBold).fillColor(darkSlate).text('KES 0.00', totalsBoxX + 90, tRowY, { width: totalsBoxW - 102, align: 'right' });
-      tRowY += 16;
+    }
+
+    if (showModeRow) {
+      doc.fontSize(7.5).font(fontRegular).fillColor(mutedGray).text('Pricing Mode:', totalsBoxX + 12, tRowY);
+      doc.text(pdfTaxMeta.pricingModeLabel, totalsBoxX + 90, tRowY, { width: totalsBoxW - 102, align: 'right' });
+      doc.fontSize(8.5);
+      tRowY += 14;
     }
 
     if (hasDiscount) {
       doc.font(fontRegular).fillColor(mutedGray).text(isInvoice ? 'Discount:' : 'Special Discount:', totalsBoxX + 12, tRowY);
-      doc.font(fontBold).fillColor(darkSlate).text(`- ${formatKES(discountNum)}`, totalsBoxX + 90, tRowY, { width: totalsBoxW - 102, align: 'right' });
+      doc.font(fontBold).fillColor(darkSlate).text(`- ${fmt(discountNum)}`, totalsBoxX + 90, tRowY, { width: totalsBoxW - 102, align: 'right' });
       tRowY += 16;
     }
 
@@ -1792,7 +2509,7 @@ export class PdfService {
 
     doc.fontSize(9.5).font(fontBold).fillColor(primaryColor);
     doc.text(isInvoice ? 'Grand Total:' : 'Estimated Total:', totalsBoxX + 12, tRowY);
-    doc.text(formatKES(parseFloat(String(data.totalAmount)) || 0), totalsBoxX + 90, tRowY, { width: totalsBoxW - 102, align: 'right' });
+    doc.text(fmt(parseFloat(String(data.totalAmount)) || 0), totalsBoxX + 90, tRowY, { width: totalsBoxW - 102, align: 'right' });
     tRowY += 18;
 
     if (isInvoice) {
@@ -1801,14 +2518,14 @@ export class PdfService {
 
       doc.fontSize(8.5).font(fontBold).fillColor('#059669');
       doc.text('Amount Paid:', totalsBoxX + 12, tRowY);
-      doc.text(formatKES(paidNum), totalsBoxX + 90, tRowY, { width: totalsBoxW - 102, align: 'right' });
+      doc.text(fmt(paidNum), totalsBoxX + 90, tRowY, { width: totalsBoxW - 102, align: 'right' });
       tRowY += 16;
 
       doc.moveTo(totalsBoxX + 12, tRowY - 2).lineTo(totalsBoxX + totalsBoxW - 12, tRowY - 2).strokeColor(borderGray).lineWidth(1).stroke();
 
       doc.fontSize(9).font(fontBold).fillColor('#EF4444');
       doc.text('Balance Due:', totalsBoxX + 12, tRowY);
-      doc.text(formatKES(balNum), totalsBoxX + 90, tRowY, { width: totalsBoxW - 102, align: 'right' });
+      doc.text(fmt(balNum), totalsBoxX + 90, tRowY, { width: totalsBoxW - 102, align: 'right' });
     }
 
     let afterTotalsY = Math.max(totalsBoxY + totalsBoxHeight + 14, currentY + 14);
@@ -1837,13 +2554,28 @@ export class PdfService {
       afterTotalsY += settlementBoxH + 12;
     }
 
-    // eTIMS Banner (for invoices)
-    if (isInvoice && df.showEtimsQr !== false) {
-      doc.rect(leftX, afterTotalsY, contentWidth, 26).fill('#F1F5F9').stroke(borderGray);
-      doc.fontSize(7.5).font(fontBold).fillColor(primaryColor).text('KRA eTIMS VERIFICATION', leftX + 10, afterTotalsY + 5);
-      doc.fontSize(7).font(fontRegular).fillColor(mutedGray).text(`Hash: ${data.etimsHash || 'ETIMS-SIGNATURE-NOT-AVAILABLE'}`, leftX + 10, afterTotalsY + 15, { width: contentWidth - 110 });
-      doc.fontSize(8).font(fontBold).fillColor('#059669').text('eTIMS Validated', leftX + contentWidth - 95, afterTotalsY + 9);
-      afterTotalsY += 36;
+    // Tax verification banner (for invoices)
+    if (isInvoice && df.showEtimsQr !== false && data.etims) {
+      const etims = data.etims;
+      const boxH = 78;
+      const qrSize = 62;
+      doc.rect(leftX, afterTotalsY, contentWidth, boxH).fill('#F7F7F6').stroke(borderGray);
+      doc.fontSize(7.5).font(fontBold).fillColor('#1C1B18').text('Tax verification', leftX + 10, afterTotalsY + 8);
+      const lines = [
+        etims.controlUnit || etims.receiptNo ? `CU invoice no.: ${[etims.controlUnit, etims.receiptNo].filter(Boolean).join('/')}` : null,
+        etims.internalData ? `Internal data: ${etims.internalData}` : null,
+        `Signature: ${etims.signature}`,
+        etims.signedAt ? `Signed: ${etims.signedAt}` : null,
+      ].filter(Boolean) as string[];
+      doc.fontSize(6.8).font(fontRegular).fillColor(mutedGray);
+      lines.forEach((line, idx) => {
+        doc.text(line, leftX + 10, afterTotalsY + 20 + idx * 11, { width: contentWidth - qrSize - 30, lineBreak: false, ellipsis: true });
+      });
+      if (etims.qrDataUrl) {
+        const qrBuffer = Buffer.from(etims.qrDataUrl.split(',')[1] || '', 'base64');
+        doc.image(qrBuffer, leftX + contentWidth - qrSize - 8, afterTotalsY + (boxH - qrSize) / 2, { width: qrSize, height: qrSize });
+      }
+      afterTotalsY += boxH + 10;
     }
 
     // Notes and Terms (Cleaned of any CR or Eth corruption)

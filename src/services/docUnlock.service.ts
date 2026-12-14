@@ -7,15 +7,15 @@
 
 import axios from 'axios';
 import { Request, Response } from 'express';
-import { query, withTransaction } from '../config/database';
 import appConfig from '../config/app';
 import PlatformPaymentSettingsModel, { isPlaceholderCredential } from '../models/platformSettings.model';
+import { DocUnlockModel, DocUnlockType } from '../models/docUnlock.model';
 import { formatMpesaAccountReference, formatMpesaTransactionDesc } from '../utils/mpesa';
 import logger from '../utils/logger';
 
 const unlockLogger = logger.child('DocUnlockService');
 
-export type DocUnlockType = 'INVOICE' | 'QUOTATION';
+export type { DocUnlockType };
 
 export interface ResolvedRecipientResult {
   valid: boolean;
@@ -39,7 +39,13 @@ export function isDocumentLocked(doc: any, req: Request): boolean {
 export function shouldRequireDocPayment(req: Request): boolean {
   if (req.user?.role === 'SUPER_ADMIN') return false;
   if ((req as any).subscriptionExempt) return false;
-  return Boolean((req as any).isPayPerDocMode);
+  if ((req as any).isPayPerDocMode) return true;
+  const isRestricted = Boolean(
+    (req as any).isSubscriptionExpired ||
+      (req as any).isSubscriptionCancelled ||
+      (req as any).isSubscriptionRestricted
+  );
+  return isRestricted && (req as any).payPerDocEnabled !== false;
 }
 
 /**
@@ -56,18 +62,13 @@ export async function generateNextDocNumber(
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '') || (docType === 'INVOICE' ? 'INV' : 'QUO');
 
-  const table = docType === 'INVOICE' ? 'invoices' : 'quotations';
-  const col = docType === 'INVOICE' ? 'invoice_number' : 'quotation_number';
   const basePattern = `${rawPrefix}-${year}-`;
 
-  const existingRes = await query(
-    `SELECT ${col} AS num FROM ${table} WHERE tenant_id = $1 AND ${col} LIKE $2`,
-    [tenantId, `${basePattern}%`]
-  );
+  const existingNumbers = await DocUnlockModel.findDocNumbersWithPrefix(tenantId, docType, basePattern);
 
   let maxSeq = 0;
-  for (const row of existingRes.rows) {
-    const suffix = String(row.num || '').slice(basePattern.length);
+  for (const numStr of existingNumbers) {
+    const suffix = numStr.slice(basePattern.length);
     const parsed = parseInt(suffix, 10);
     if (Number.isFinite(parsed) && parsed > maxSeq) {
       maxSeq = parsed;
@@ -76,8 +77,7 @@ export async function generateNextDocNumber(
 
   // Fallback to total count if previous numbers used a different format
   if (maxSeq === 0) {
-    const countRes = await query(`SELECT COUNT(*)::int AS cnt FROM ${table} WHERE tenant_id = $1`, [tenantId]);
-    maxSeq = countRes.rows[0]?.cnt || 0;
+    maxSeq = await DocUnlockModel.countDocsByTenant(tenantId, docType);
   }
 
   return `${basePattern}${String(maxSeq + 1).padStart(4, '0')}`;
@@ -103,12 +103,8 @@ export async function resolveDocumentRecipient(
 
   // Mode 1: Existing client selected
   if (mode !== 'new' && rawClientId) {
-    const cRes = await query(
-      `SELECT id, name, email, phone, address, city, kra_pin FROM clients WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
-      [rawClientId, tenantId]
-    );
-    if (cRes.rows.length > 0) {
-      const c = cRes.rows[0];
+    const c = await DocUnlockModel.findClientRecipient(rawClientId, tenantId);
+    if (c) {
       return {
         valid: true,
         clientId: c.id,
@@ -139,15 +135,14 @@ export async function resolveDocumentRecipient(
 
   let createdClientId: string | null = null;
   if (saveClient) {
-    const inserted = await query(
-      `INSERT INTO clients (
-         id, tenant_id, name, email, phone, address, city, country, kra_pin, is_active, created_at, updated_at
-       ) VALUES (
-         gen_random_uuid()::text, $1, $2, $3, $4, $5, $6, 'Kenya', $7, TRUE, NOW(), NOW()
-       ) RETURNING id`,
-      [tenantId, inlineName.slice(0, 255), inlineEmail, inlinePhone, inlineAddress, inlineCity, inlineKraPin]
-    );
-    createdClientId = inserted.rows[0]?.id || null;
+    createdClientId = await DocUnlockModel.createInlineClient(tenantId, {
+      name: inlineName.slice(0, 255),
+      email: inlineEmail,
+      phone: inlinePhone,
+      address: inlineAddress,
+      city: inlineCity,
+      kraPin: inlineKraPin,
+    });
   }
 
   return {
@@ -172,28 +167,17 @@ export async function resolveOptionalProject(
 ): Promise<string | null> {
   const rawProjectId = String(body.projectId || '').trim();
   if (rawProjectId && rawProjectId !== '__new__') {
-    const pRes = await query(
-      `SELECT id FROM projects WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
-      [rawProjectId, tenantId]
-    );
-    if (pRes.rows.length > 0) return pRes.rows[0].id;
+    const foundId = await DocUnlockModel.findProjectIdForTenant(rawProjectId, tenantId);
+    if (foundId) return foundId;
   }
 
   const quickProjectName = String(body.quickProjectName || '').trim();
   if (!quickProjectName) return null;
 
-  const countRes = await query(`SELECT COUNT(*)::int AS cnt FROM projects WHERE tenant_id = $1`, [tenantId]);
-  const seq = (countRes.rows[0]?.cnt || 0) + 1;
+  const existingCount = await DocUnlockModel.countProjectsByTenant(tenantId);
+  const seq = existingCount + 1;
   const code = `PRJ-${String(seq).padStart(3, '0')}`;
-  const inserted = await query(
-    `INSERT INTO projects (
-       id, tenant_id, client_id, name, code, status, created_at, updated_at
-     ) VALUES (
-       gen_random_uuid()::text, $1, $2, $3, $4, 'IN_PROGRESS', NOW(), NOW()
-     ) RETURNING id`,
-    [tenantId, clientId, quickProjectName.slice(0, 255), code]
-  );
-  return inserted.rows[0]?.id || null;
+  return DocUnlockModel.createQuickProject(tenantId, clientId, quickProjectName.slice(0, 255), code);
 }
 
 function normalizeKenyanPhone(raw: string): string | null {
@@ -261,15 +245,11 @@ export async function initiateDocumentUnlockStk(params: {
     return { success: false, message: 'Please enter a valid Safaricom M-Pesa number (e.g. 0712345678).' };
   }
 
-  const table = params.docType === 'INVOICE' ? 'invoices' : 'quotations';
-  const docRes = await query(
-    `SELECT id, doc_payment_status, requires_doc_payment FROM ${table} WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
-    [params.docId, params.tenantId]
-  );
-  if (docRes.rows.length === 0) {
+  const docMeta = await DocUnlockModel.findDocPaymentMeta(params.docType, params.docId, params.tenantId);
+  if (!docMeta) {
     return { success: false, message: 'Document not found.' };
   }
-  if (docRes.rows[0].doc_payment_status === 'PAID') {
+  if (docMeta.doc_payment_status === 'PAID') {
     return { success: true, alreadyPaid: true, message: 'This document is already paid and unlocked.' };
   }
 
@@ -286,7 +266,7 @@ export async function initiateDocumentUnlockStk(params: {
     if (auth) {
       const timestamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
       const password = Buffer.from(`${auth.shortcode}${auth.passkey}${timestamp}`).toString('base64');
-      const callbackUrl = `${appConfig.appUrl.replace(/\/$/, '')}/api/payments/doc-unlock/mpesa-callback`;
+      const callbackUrl = `${appConfig.appUrl.replace(/\/$/, '')}/api/payments/doc-unlock/stk-callback`;
       const accountReference = formatMpesaAccountReference(params.docNumber);
       const transactionDesc = formatMpesaTransactionDesc(params.docNumber);
 
@@ -325,34 +305,20 @@ export async function initiateDocumentUnlockStk(params: {
     if (settings.mpesaEnvironment === 'production') {
       return {
         success: false,
-        message: 'Could not reach Safaricom M-Pesa right now. Please try again in a moment or pay manually via Paybill/Till.',
+        message: 'Could not reach Safaricom M-Pesa right now. Please try again in a moment.',
       };
     }
   }
 
-  await withTransaction(async (client) => {
-    await client.query(
-      `INSERT INTO document_unlock_payments (
-         id, tenant_id, user_id, doc_type, doc_id, doc_number,
-         amount, phone_number, checkout_request_id, payment_method, status, created_at, updated_at
-       ) VALUES (
-         gen_random_uuid()::text, $1, $2, $3, $4, $5,
-         $6, $7, $8, 'MPESA_STK', 'PENDING', NOW(), NOW()
-       )`,
-      [params.tenantId, params.userId || null, params.docType, params.docId, params.docNumber, amount, cleanPhone, checkoutRequestId]
-    );
-
-    await client.query(
-      `UPDATE ${table}
-       SET requires_doc_payment = TRUE,
-           doc_payment_status = CASE WHEN doc_payment_status = 'PAID' THEN 'PAID' ELSE 'PENDING' END,
-           doc_payment_amount = $1,
-           doc_payment_checkout_id = $2,
-           doc_payment_phone = $3,
-           updated_at = NOW()
-       WHERE id = $4 AND tenant_id = $5`,
-      [amount, checkoutRequestId, cleanPhone, params.docId, params.tenantId]
-    );
+  await DocUnlockModel.recordPendingUnlockPaymentTx({
+    tenantId: params.tenantId,
+    userId: params.userId || null,
+    docType: params.docType,
+    docId: params.docId,
+    docNumber: params.docNumber,
+    amount,
+    phoneNumber: cleanPhone,
+    checkoutRequestId,
   });
 
   return {
@@ -376,53 +342,16 @@ export async function markDocumentUnlocked(params: {
   checkoutRequestId?: string | null;
   amount?: number | null;
 }): Promise<boolean> {
-  const table = params.docType === 'INVOICE' ? 'invoices' : 'quotations';
   const cleanRef = String(params.mpesaReceipt || `UNLOCK_${Date.now()}`).trim().toUpperCase().slice(0, 120);
 
-  return withTransaction(async (client) => {
-    const updateSql = params.tenantId
-      ? `UPDATE ${table}
-         SET doc_payment_status = 'PAID',
-             doc_payment_ref = $1,
-             doc_payment_phone = COALESCE($2, doc_payment_phone),
-             doc_payment_amount = COALESCE($3, doc_payment_amount),
-             doc_paid_at = NOW(),
-             updated_at = NOW()
-         WHERE id = $4 AND tenant_id = $5
-         RETURNING id`
-      : `UPDATE ${table}
-         SET doc_payment_status = 'PAID',
-             doc_payment_ref = $1,
-             doc_payment_phone = COALESCE($2, doc_payment_phone),
-             doc_payment_amount = COALESCE($3, doc_payment_amount),
-             doc_paid_at = NOW(),
-             updated_at = NOW()
-         WHERE id = $4
-         RETURNING id`;
-
-    const updateVals = params.tenantId
-      ? [cleanRef, params.phoneNumber || null, params.amount ?? null, params.docId, params.tenantId]
-      : [cleanRef, params.phoneNumber || null, params.amount ?? null, params.docId];
-
-    const res = await client.query(updateSql, updateVals);
-    if (res.rows.length === 0) return false;
-
-    if (params.checkoutRequestId) {
-      await client.query(
-        `UPDATE document_unlock_payments
-         SET status = 'COMPLETED', mpesa_receipt_number = $1, paid_at = NOW(), updated_at = NOW()
-         WHERE checkout_request_id = $2`,
-        [cleanRef, params.checkoutRequestId]
-      );
-    } else {
-      await client.query(
-        `UPDATE document_unlock_payments
-         SET status = 'COMPLETED', mpesa_receipt_number = $1, paid_at = NOW(), updated_at = NOW()
-         WHERE doc_type = $2 AND doc_id = $3 AND status = 'PENDING'`,
-        [cleanRef, params.docType, params.docId]
-      );
-    }
-    return true;
+  return DocUnlockModel.markDocumentUnlockedTx({
+    docType: params.docType,
+    docId: params.docId,
+    tenantId: params.tenantId,
+    cleanRef,
+    phoneNumber: params.phoneNumber || null,
+    checkoutRequestId: params.checkoutRequestId || null,
+    amount: params.amount ?? null,
   });
 }
 
@@ -434,18 +363,11 @@ export async function checkDocumentUnlockStatus(params: {
   docType: DocUnlockType;
   docId: string;
 }): Promise<{ isPaid: boolean; status: string; receiptRef?: string | null; resultDesc?: string }> {
-  const table = params.docType === 'INVOICE' ? 'invoices' : 'quotations';
-  const res = await query(
-    `SELECT doc_payment_status, doc_payment_ref, doc_payment_checkout_id, doc_payment_amount, doc_payment_phone
-     FROM ${table} WHERE id = $1 AND tenant_id = $2 LIMIT 1`,
-    [params.docId, params.tenantId]
-  );
+  const row = await DocUnlockModel.findDocUnlockStatusRow(params.docType, params.docId, params.tenantId);
 
-  if (res.rows.length === 0) {
+  if (!row) {
     return { isPaid: false, status: 'NOT_FOUND' };
   }
-
-  const row = res.rows[0];
   if (row.doc_payment_status === 'PAID') {
     return { isPaid: true, status: 'PAID', receiptRef: row.doc_payment_ref };
   }
@@ -517,17 +439,13 @@ export async function handleDarajaDocUnlockCallback(req: Request, res: Response)
     const checkoutId = String(stkCallback.CheckoutRequestID);
     const resultCode = Number(stkCallback.ResultCode);
 
-    const pendingRes = await query(
-      `SELECT * FROM document_unlock_payments WHERE checkout_request_id = $1 LIMIT 1`,
-      [checkoutId]
-    );
+    const record = await DocUnlockModel.findPendingByCheckoutRequestId(checkoutId);
 
-    if (pendingRes.rows.length === 0) {
+    if (!record) {
       res.status(200).json({ ResultCode: 0, ResultDesc: 'Accepted' });
       return;
     }
 
-    const record = pendingRes.rows[0];
     if (resultCode === 0) {
       const items: any[] = stkCallback.CallbackMetadata?.Item || [];
       const receiptItem = items.find((i: any) => i.Name === 'MpesaReceiptNumber');
@@ -551,10 +469,7 @@ export async function handleDarajaDocUnlockCallback(req: Request, res: Response)
         receiptNo,
       });
     } else {
-      await query(
-        `UPDATE document_unlock_payments SET status = 'FAILED', updated_at = NOW() WHERE checkout_request_id = $1`,
-        [checkoutId]
-      );
+      await DocUnlockModel.markUnlockPaymentFailed(checkoutId);
     }
 
     res.status(200).json({ ResultCode: 0, ResultDesc: 'Accepted' });

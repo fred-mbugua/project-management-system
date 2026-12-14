@@ -13,7 +13,7 @@
   <meta name="title"
     content="<%= typeof title !== 'undefined' ? title : 'Free Invoices, Quotation Generator & Project Management System | PM & ERP SaaS' %>">
   <meta name="description"
-    content="<%= typeof metaDescription !== 'undefined' ? metaDescription : 'Create free professional PDF invoices and business quotations online. Manage projects, track tasks, and accept instant M-Pesa & Card payments with PM & ERP SaaS.' %>">
+    content="<%= typeof metaDescription !== 'undefined' ? metaDescription : 'Invoices and quotations in any currency, payment links by WhatsApp, SMS or email, Gantt charts and calendar sync in one workspace.' %>">
   <meta name="keywords"
     content="<%= typeof metaKeywords !== 'undefined' ? metaKeywords : 'free invoices, free quotations generator, free invoice generator, free project management system, online invoicing software, quotation maker, mpesa billing, erp saas, project tracker' %>">
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
@@ -27,7 +27,7 @@
   <meta property="og:title"
     content="<%= typeof title !== 'undefined' ? title : 'Free Invoices, Quotation Generator & Project Management System' %>">
   <meta property="og:description"
-    content="<%= typeof metaDescription !== 'undefined' ? metaDescription : 'Create free professional PDF invoices and business quotations online. Manage projects, track tasks, and accept instant M-Pesa & Card payments.' %>">
+    content="<%= typeof metaDescription !== 'undefined' ? metaDescription : 'Invoices and quotations in any currency, payment links by WhatsApp, SMS or email, Gantt charts and calendar sync.' %>">
   <meta property="og:image" content="https://projects.freestylecodetechnologies.com/icons/icon-512x512.png">
   <meta property="og:site_name" content="FreeStyle Code PM & ERP SaaS">
   <meta property="og:locale" content="en_US">
@@ -39,11 +39,11 @@
   <meta name="twitter:title"
     content="<%= typeof title !== 'undefined' ? title : 'Free Invoices, Quotation Generator & Project Management System' %>">
   <meta name="twitter:description"
-    content="<%= typeof metaDescription !== 'undefined' ? metaDescription : 'Create free professional PDF invoices and business quotations online. Manage projects, track tasks, and accept instant M-Pesa & Card payments.' %>">
+    content="<%= typeof metaDescription !== 'undefined' ? metaDescription : 'Invoices and quotations in any currency, payment links by WhatsApp, SMS or email, Gantt charts and calendar sync.' %>">
   <meta name="twitter:image" content="https://projects.freestylecodetechnologies.com/icons/icon-512x512.png">
 
   <!-- PWA & Mobile Meta Tags -->
-  <meta name="theme-color" content="#e8650a">
+  <meta name="theme-color" content="#c85206">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="PM &amp; ERP">
@@ -51,21 +51,21 @@
   <link rel="manifest" href="/manifest.json">
 
   <!-- Favicons -->
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192x192.png">
-  <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512x512.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=3">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192x192.png?v=3">
+  <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512x512.png?v=3">
 
-  <!-- Web Fonts & Icons -->
+  <!-- Web Fonts & Icons: IBM Plex Sans & IBM Plex Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.0.8/css/line.css">
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="/css/landing.css?v=3.0">
+  <link rel="stylesheet" href="/css/landing.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '5.0' %>">
 
   <!-- Schema.org JSON-LD Structured Data for Google Rich Snippets -->
   <script type="application/ld+json">
@@ -77,26 +77,14 @@
         "@id": "https://projects.freestylecodetechnologies.com/#website",
         "url": "https://projects.freestylecodetechnologies.com/",
         "name": "PM & ERP SaaS",
-        "description": "Free Invoices, Quotation Generator & Project Management System",
-        "potentialAction": {
-          "@type": "SearchAction",
-          "target": "https://projects.freestylecodetechnologies.com/search?q={search_term_string}",
-          "query-input": "required name=search_term_string"
-        }
+        "description": "Free Invoices, Quotation Generator & Project Management System"
       },
       {
         "@type": "Organization",
         "@id": "https://projects.freestylecodetechnologies.com/#organization",
         "name": "FreeStyle Code Technologies",
         "url": "https://projects.freestylecodetechnologies.com/",
-        "logo": "https://projects.freestylecodetechnologies.com/icons/icon-512x512.png",
-        "contactPoint": {
-          "@type": "ContactPoint",
-          "telephone": "+254700000000",
-          "contactType": "Customer Support",
-          "areaServed": ["KE", "Global"],
-          "availableLanguage": ["English", "Swahili"]
-        }
+        "logo": "https://projects.freestylecodetechnologies.com/icons/icon-512x512.png"
       },
       {
         "@type": "SoftwareApplication",
@@ -106,13 +94,8 @@
         "offers": {
           "@type": "Offer",
           "price": "0",
-          "priceCurrency": "KES",
-          "description": "Free Starter Plan with Unlimited Quotations and Invoicing"
-        },
-        "aggregateRating": {
-          "@type": "AggregateRating",
-          "ratingValue": "4.9",
-          "reviewCount": "128"
+          "priceCurrency": "<%= typeof pricingCurrency !== 'undefined' && pricingCurrency === 'USD' ? 'USD' : 'KES' %>",
+          "description": "30-day trial on every plan, or pay per invoice or quotation"
         }
       }
     ]
@@ -127,15 +110,14 @@
     <% } %>
 </head>
 
-<body>
+<body data-pricing-currency="<%= typeof pricingCurrency !== 'undefined' && pricingCurrency === 'USD' ? 'USD' : 'KES' %>" data-needs-tz-hint="<%= typeof needsTimezoneCurrencyHint !== 'undefined' && needsTimezoneCurrencyHint ? 'true' : 'false' %>">
 
   <!-- Top Navigation Header -->
   <header class="landing-header">
     <div class="header-container">
       <a href="/" class="landing-brand">
-        <div class="landing-brand-logo" style="background: transparent; border: none; padding: 0;">
-          <img src="/icons/icon-96x96.png" alt="PM &amp; ERP SaaS"
-            style="width: 38px; height: 38px; border-radius: 8px; object-fit: contain; display: block;">
+        <div class="landing-brand-logo landing-brand-logo-clean">
+          <img src="/icons/icon-96x96.png?v=3" alt="PM &amp; ERP SaaS" class="landing-brand-icon">
         </div>
         <div class="landing-brand-text">
           <span class="landing-brand-name">PM &amp; ERP SaaS</span>
@@ -167,7 +149,7 @@
           </a>
           <% } else { %>
             <a href="/auth/login" class="btn-nav-login">Sign In</a>
-            <a href="/auth/register" class="btn-nav-cta">Create Account</a>
+            <a href="/auth/register" class="btn-nav-cta">Start free trial</a>
             <% } %>
       </div>
 
@@ -214,9 +196,8 @@
     <div class="footer-container">
       <div class="footer-col-brand">
         <a href="/" class="landing-brand">
-          <div class="landing-brand-logo" style="background: transparent; border: none; padding: 0;">
-            <img src="/icons/icon-96x96.png" alt="PM &amp; ERP SaaS"
-              style="width: 38px; height: 38px; border-radius: 8px; object-fit: contain; display: block;">
+          <div class="landing-brand-logo landing-brand-logo-clean">
+            <img src="/icons/icon-96x96.png?v=3" alt="PM &amp; ERP SaaS" class="landing-brand-icon">
           </div>
           <div class="landing-brand-text">
             <span class="landing-brand-name">PM &amp; ERP SaaS</span>
@@ -224,7 +205,7 @@
           </div>
         </a>
         <p>
-          Invoicing, quotations, project tracking, and M-Pesa collections for teams and contractors.
+          Invoices, quotations and projects for freelancers, agencies and contractors.
         </p>
       </div>
 
@@ -233,7 +214,8 @@
         <ul class="footer-links">
           <li><a href="/free-invoice-generator" class="footer-link">Invoicing</a></li>
           <li><a href="/free-quotation-generator" class="footer-link">Quotations</a></li>
-          <li><a href="/free-project-management" class="footer-link">Project Tracking</a></li>
+          <li><a href="/free-project-management" class="footer-link">Projects &amp; Gantt</a></li>
+          <li><a href="/free-project-management" class="footer-link">Calendar sync</a></li>
           <li><a href="/pricing" class="footer-link">Pricing</a></li>
         </ul>
       </div>
@@ -249,12 +231,12 @@
       </div>
 
       <div>
-        <h3 class="footer-col-title">Platform &amp; Legal</h3>
+        <h3 class="footer-col-title">Platform</h3>
         <ul class="footer-links">
-          <li><a href="/auth/login" class="footer-link">Client Portal Sign In</a></li>
-          <li><a href="/auth/register" class="footer-link">Create Free Workspace</a></li>
-          <li><a href="/sitemap.xml" class="footer-link" target="_blank">Sitemap (XML)</a></li>
-          <li><a href="/robots.txt" class="footer-link" target="_blank">Robots.txt</a></li>
+          <li><a href="/auth/login" class="footer-link">Sign in</a></li>
+          <li><a href="/auth/register" class="footer-link">Create a workspace</a></li>
+          <li><a href="/privacy-policy" class="footer-link">Privacy Policy</a></li>
+          <li><a href="/terms-of-service" class="footer-link">Terms of Service</a></li>
         </ul>
       </div>
     </div>
@@ -262,47 +244,21 @@
     <div class="footer-bottom">
       <div>
         &copy; <%= new Date().getFullYear() %> Free Style Code Technologies. All rights reserved.
+        <span class="footer-legal-sep">&middot;</span>
+        <a href="/privacy-policy" class="footer-credit-link">Privacy Policy</a>
+        <span class="footer-legal-sep">&middot;</span>
+        <a href="/terms-of-service" class="footer-credit-link">Terms of Service</a>
       </div>
       <div>
         Platform developed and maintained by <a href="https://freestylecodetechnologies.com" target="_blank"
-          rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">Free Style Code Technologies
+          rel="noopener noreferrer" class="footer-credit-link">Free Style Code Technologies
         </a>
       </div>
     </div>
   </footer>
 
   <!-- Mobile Navigation & FAQ Accordion Script -->
-  <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      const mobileToggle = document.getElementById('mobileNavToggle');
-      const mobileDrawer = document.getElementById('mobileNavDrawer');
-      if (mobileToggle && mobileDrawer) {
-        mobileToggle.addEventListener('click', () => {
-          const isOpen = mobileDrawer.classList.toggle('is-open');
-          mobileToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-          const icon = mobileToggle.querySelector('i');
-          if (icon) icon.className = isOpen ? 'uil uil-times' : 'uil uil-bars';
-        });
-      }
-
-      document.querySelectorAll('.faq-question').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const item = btn.closest('.faq-item');
-          const answer = item.querySelector('.faq-answer');
-          const icon = btn.querySelector('i');
-          const isOpen = answer.style.display !== 'none';
-
-          if (isOpen) {
-            answer.style.display = 'none';
-            if (icon) icon.className = 'uil uil-angle-down';
-          } else {
-            answer.style.display = 'block';
-            if (icon) icon.className = 'uil uil-angle-up';
-          }
-        });
-      });
-    });
-  </script>
+  <script src="/js/landing.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
 </body>
 
 </html>

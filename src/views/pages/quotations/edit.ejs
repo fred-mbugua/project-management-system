@@ -8,11 +8,10 @@
     <div class="page-title-group">
       <a href="/quotations/<%= quotation.id %>" class="btn btn-sm btn-secondary mb-2">
         <i class="uil uil-arrow-left"></i>
-        <span>Back to Quotation</span>
+        <span>Back to quotation</span>
       </a>
 
-      <h1 class="page-title">Edit Quotation <%= quotation.quotation_number %></h1>
-      <p class="page-subtitle">Update line items, validity date, and client terms.</p>
+      <h1 class="page-title">Edit quotation <%= quotation.quotation_number %></h1>
     </div>
   </div>
 
@@ -34,7 +33,7 @@
         <%- include('../../partials/doc-recipient-project-fields', {
           docNumberInputId: 'quotationNumber',
           docNumberFieldName: 'quotationNumber',
-          docNumberLabel: 'Quotation Number',
+          docNumberLabel: 'Quotation number',
           docNumberValue: quotation.quotation_number,
           lockDocNumber: true,
           selectedClientId: quotation.client_id || '',
@@ -48,23 +47,41 @@
           projects,
         }) %>
 
+        <%
+          const editQuoteCur = (quotation.currency || (typeof tenantDefaultCurrency !== 'undefined' && tenantDefaultCurrency) || 'KES').toUpperCase();
+          const fmtQuoteEdit = (amt) => typeof formatCurrency === 'function' ? formatCurrency(amt, editQuoteCur) : formatKES(amt);
+        %>
+
         <div class="form-row-2-1">
           <div class="form-group">
-            <label class="form-label" for="title">Quotation Title/Subject *</label>
+            <label class="form-label" for="title">Quotation title/subject *</label>
             <input type="text" class="form-input" id="title" name="title" value="<%= quotation.title || '' %>" required>
           </div>
           <div class="form-group">
-            <label class="form-label" for="validUntil">Valid Until Date *</label>
+            <label class="form-label" for="validUntil">Valid until date *</label>
             <% const validUntilFormatted = quotation.valid_until ? new Date(quotation.valid_until).toISOString().split('T')[0] : ''; %>
             <input type="date" class="form-input" id="validUntil" name="validUntil" value="<%= validUntilFormatted %>" required>
           </div>
         </div>
 
+        <div class="surface-inset surface-inset-padded">
+          <%- include('../../partials/currency-select', {
+            selectId: 'documentCurrency',
+            fieldName: 'currency',
+            label: 'Quotation currency',
+            selectedCurrency: editQuoteCur,
+            allowEmpty: false,
+            required: true,
+            hintText: 'Currency displayed on this quotation, its PDF, and any converted invoice.',
+            showSaveDefaultOption: false,
+          }) %>
+        </div>
+
         <div class="mt-4 mb-2 flex items-center justify-between">
-          <h3 class="font-semibold text-primary">Quotation Line Items</h3>
+          <h3 class="font-semibold text-primary">Quotation line items</h3>
           <button type="button" class="btn btn-sm btn-secondary" id="btn-add-line-item">
             <i class="uil uil-plus"></i>
-            <span>Add Item</span>
+            <span>Add item</span>
           </button>
         </div>
 
@@ -74,7 +91,7 @@
               <div class="line-item-row">
                 <div class="line-item-grid">
                   <div class="form-group">
-                    <label class="form-label">Item / Description *</label>
+                    <label class="form-label">Item / description *</label>
                     <input type="text" class="form-input" name="itemDescriptions" required placeholder="Service or equipment description" value="<%= item.description %>">
                   </div>
                   <div class="form-group">
@@ -82,7 +99,7 @@
                     <input type="number" step="any" min="1" class="form-input" name="itemQuantities" value="<%= item.quantity %>" required>
                   </div>
                   <div class="form-group">
-                    <label class="form-label">Unit Price (KES) *</label>
+                    <label class="form-label">Unit price (<span class="js-currency-code"><%= editQuoteCur %></span>) *</label>
                     <input type="number" step="any" min="0" class="form-input" name="itemUnitPrices" required placeholder="0.00" value="<%= item.unit_price %>">
                   </div>
                   <div class="line-item-remove-wrapper">
@@ -97,7 +114,7 @@
             <div class="line-item-row">
               <div class="line-item-grid">
                 <div class="form-group">
-                  <label class="form-label">Item / Description *</label>
+                  <label class="form-label">Item / description *</label>
                   <input type="text" class="form-input" name="itemDescriptions" required placeholder="Service or equipment description">
                 </div>
                 <div class="form-group">
@@ -105,7 +122,7 @@
                   <input type="number" step="1" min="1" class="form-input" name="itemQuantities" value="1" required>
                 </div>
                 <div class="form-group">
-                  <label class="form-label">Unit Price (KES) *</label>
+                  <label class="form-label">Unit price (<span class="js-currency-code"><%= editQuoteCur %></span>) *</label>
                   <input type="number" step="any" min="0" class="form-input" name="itemUnitPrices" required placeholder="0.00">
                 </div>
                 <div class="line-item-remove-wrapper">
@@ -118,46 +135,48 @@
           <% } %>
         </div>
 
-        <!-- VAT Option Box -->
-        <% const hasVat = parseFloat(quotation.tax_amount || 0) > 0; %>
-        <div class="vat-option-box">
-          <div class="vat-option-main">
-            <input type="checkbox" id="includeVat" name="includeVat" value="true" class="form-check-input" <%= hasVat ? 'checked' : '' %>>
-            <div>
-              <label for="includeVat" class="vat-option-title">Apply Kenya VAT (16%)</label>
-              <p class="vat-option-desc">Uncheck for 0% tax-exempt quotations.</p>
-            </div>
-          </div>
-          <div id="vat-mode-badge">
-            <span class="badge <%= hasVat ? 'badge-success' : 'badge-subtle' %>">
-              <%= hasVat ? 'VAT Included (16%)' : 'No VAT (0% Exempt)' %>
-            </span>
-          </div>
-        </div>
+        <!-- Tax Classification & Pricing Mode -->
+        <%
+          const editQuoteTaxType = (typeof taxMeta !== 'undefined' && taxMeta && taxMeta.taxType)
+            ? taxMeta.taxType
+            : (quotation.tax_type || ((quotation.include_vat !== false && parseFloat(quotation.tax_amount || 0) > 0) ? 'VAT_16' : 'EXEMPT'));
+          const editQuotePricingMode = (typeof taxMeta !== 'undefined' && taxMeta && taxMeta.pricingMode)
+            ? taxMeta.pricingMode
+            : (quotation.pricing_mode === 'INCLUSIVE' ? 'INCLUSIVE' : 'EXCLUSIVE');
+          const editQuoteIsVat16 = editQuoteTaxType === 'VAT_16';
+          const editQuoteVatLabel = editQuoteIsVat16
+            ? (editQuotePricingMode === 'INCLUSIVE' ? 'VAT (16% Included):' : 'VAT (16% Standard):')
+            : (editQuoteTaxType === 'NON_VAT' ? 'Non-VAT (0%):' : 'VAT (0% Exempt):');
+        %>
+        <%- include('../../partials/tax-config-fields', {
+          selectedTaxType: editQuoteTaxType,
+          selectedPricingMode: editQuotePricingMode,
+          title: 'Quotation Tax & Pricing',
+        }) %>
 
         <!-- Real-Time Calculation Preview -->
         <div class="invoice-live-summary">
           <div class="live-summary-row">
-            <span>Subtotal (Net):</span>
-            <strong id="live-subtotal"><%= formatKES(parseFloat(quotation.subtotal || 0)) %></strong>
+            <span id="live-subtotal-label"><%= (editQuoteIsVat16 && editQuotePricingMode === 'INCLUSIVE') ? 'Subtotal (Base / Excl. Tax):' : 'Subtotal (Net):' %></span>
+            <strong id="live-subtotal"><%= fmtQuoteEdit(parseFloat(quotation.subtotal || 0)) %></strong>
           </div>
           <div class="live-summary-row" id="live-vat-row">
-            <span id="live-vat-label"><%= hasVat ? 'VAT (16% Standard):' : 'VAT (0% Exempt / Zero-Rated):' %></span>
-            <strong id="live-vat"><%= hasVat ? formatKES(parseFloat(quotation.tax_amount || 0)) : 'KES 0.00 (Exempt / 0%)' %></strong>
+            <span id="live-vat-label"><%= editQuoteVatLabel %></span>
+            <strong id="live-vat"><%= editQuoteIsVat16 ? fmtQuoteEdit(parseFloat(quotation.tax_amount || 0)) : (editQuoteTaxType === 'NON_VAT' ? (editQuoteCur + ' 0.00 (Non-VAT)') : (editQuoteCur + ' 0.00 (Exempt)')) %></strong>
           </div>
           <div class="live-summary-row live-summary-grand">
-            <span>Grand Total:</span>
-            <strong class="text-primary-color" id="live-grand-total"><%= formatKES(parseFloat(quotation.total_amount || 0)) %></strong>
+            <span>Grand total:</span>
+            <strong class="text-primary-color" id="live-grand-total"><%= fmtQuoteEdit(parseFloat(quotation.total_amount || 0)) %></strong>
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="notes">Notes to Client</label>
+            <label class="form-label" for="notes">Notes to client</label>
             <textarea class="form-input" id="notes" name="notes" rows="2" placeholder="Any special remarks or delivery schedule..."><%= quotation.notes || '' %></textarea>
           </div>
           <div class="form-group">
-            <label class="form-label" for="terms">Terms & Conditions</label>
+            <label class="form-label" for="terms">Terms & conditions</label>
             <textarea class="form-input" id="terms" name="terms" rows="2"><%= quotation.terms || 'Valid for 30 days. 50% deposit required upon commencement.' %></textarea>
           </div>
         </div>
@@ -166,7 +185,7 @@
           <a href="/quotations/<%= quotation.id %>" class="btn btn-secondary">Cancel</a>
           <button type="submit" class="btn btn-primary" id="btn-save-quotation">
             <i class="uil uil-check"></i>
-            <span><%= (typeof linkedInvoice !== 'undefined' && linkedInvoice) ? 'Save & Sync to Invoice' : 'Save Changes' %></span>
+            <span><%= (typeof linkedInvoice !== 'undefined' && linkedInvoice) ? 'Save & Sync to Invoice' : 'Save changes' %></span>
           </button>
         </div>
       </form>

@@ -8,10 +8,9 @@
     <div class="page-title-group">
       <a href="/maintenance" class="btn btn-sm btn-secondary mb-2" id="btn-back-to-maintenance">
         <i class="uil uil-arrow-left"></i>
-        <span>Back to Contracts</span>
+        <span>Back to contracts</span>
       </a>
       <h1 class="page-title">Edit <%= schedule.title %></h1>
-      <p class="page-subtitle">Update billing cadence, retainer amount, and dates.</p>
     </div>
   </div>
 
@@ -19,7 +18,7 @@
   <div class="card max-w-wide mb-6">
     <div class="card-header">
       <div>
-        <h2 class="card-title">Contract Details</h2>
+        <h2 class="card-title">Contract details</h2>
         <p class="text-xs text-muted">
           Client: <strong><%= schedule.clientName || 'N/A' %></strong>
           &bull; Invoices: <strong><%= schedule.invoiceCount || 0 %></strong>
@@ -48,13 +47,13 @@
         <!-- Basic Information -->
         <div class="form-row-2-1-1">
           <div class="form-group">
-            <label for="title" class="form-label">Contract / Retainer Title *</label>
+            <label for="title" class="form-label">Contract / retainer title *</label>
             <input type="text" id="title" name="title" class="form-input" required maxlength="255" value="<%= schedule.title %>" placeholder="e.g. Website Maintenance & Cloud Hosting SLA">
           </div>
           <div class="form-group">
             <label for="clientId" class="form-label">Client *</label>
             <select id="clientId" name="clientId" class="form-select" required>
-              <option value="">-- Select Client --</option>
+              <option value="">Select client</option>
               <% if (clients && clients.length > 0) { %>
                 <% clients.forEach(function(c) { %>
                   <option value="<%= c.id %>" <%= schedule.clientId === c.id ? 'selected' : '' %>><%= c.name %><%= c.is_active === false ? ' (Inactive)' : '' %></option>
@@ -63,9 +62,9 @@
             </select>
           </div>
           <div class="form-group">
-            <label for="projectId" class="form-label">Linked Project (Optional)</label>
+            <label for="projectId" class="form-label">Linked project (optional)</label>
             <select id="projectId" name="projectId" class="form-select">
-              <option value="">None / General Retainer</option>
+              <option value="">None / general retainer</option>
               <% if (projects && projects.length > 0) { %>
                 <% projects.forEach(function(p) { %>
                   <option value="<%= p.id %>" <%= schedule.projectId === p.id ? 'selected' : '' %>><%= p.name %> (<%= p.code %>)</option>
@@ -79,15 +78,15 @@
         <div class="surface-inset">
           <div class="flex-between flex-wrap gap-2 mb-4">
             <strong class="text-sm">Recurring Cadence &amp; Billing Schedule</strong>
-            <button type="button" id="btnRecalculateDueDate" class="btn btn-xs btn-outline-primary" title="Recalculate Next Invoice Due Date from Start Date and Cadence">
+            <button type="button" id="btnRecalculateDueDate" class="btn btn-xs btn-outline-primary" title="Recalculate next invoice due date from start date and cadence">
               <i class="uil uil-sync"></i>
-              <span>Recalculate Next Due Date</span>
+              <span>Recalculate next due date</span>
             </button>
           </div>
 
           <div class="form-row-3 mb-4">
             <div class="form-group">
-              <label for="status" class="form-label">Contract Status *</label>
+              <label for="status" class="form-label">Contract status *</label>
               <select id="status" name="status" class="form-select" required>
                 <option value="ACTIVE" <%= schedule.status === 'ACTIVE' ? 'selected' : '' %>>Active (Automated Billing On)</option>
                 <option value="PAUSED" <%= schedule.status === 'PAUSED' ? 'selected' : '' %>>Paused</option>
@@ -97,7 +96,7 @@
             </div>
 
             <div class="form-group">
-              <label for="frequency" class="form-label">Billing Cadence *</label>
+              <label for="frequency" class="form-label">Billing cadence *</label>
               <select id="frequency" name="frequency" class="form-select" required>
                 <option value="MONTHLY" <%= schedule.frequency === 'MONTHLY' ? 'selected' : '' %>>Monthly (Every 1 Month)</option>
                 <option value="QUARTERLY" <%= schedule.frequency === 'QUARTERLY' ? 'selected' : '' %>>Quarterly (Every 3 Months)</option>
@@ -109,28 +108,56 @@
               </select>
             </div>
 
-            <div class="form-group" id="customIntervalGroup" style="<%= schedule.frequency === 'CUSTOM' ? '' : 'display: none;' %>">
-              <label for="intervalMonths" class="form-label">Custom Interval (Months) *</label>
+            <div class="form-group<%= schedule.frequency === 'CUSTOM' ? '' : ' hidden' %>" id="customIntervalGroup">
+              <label for="intervalMonths" class="form-label">Custom interval (months) *</label>
               <input type="number" id="intervalMonths" name="intervalMonths" class="form-input" min="1" max="120" value="<%= schedule.intervalMonths || 1 %>">
             </div>
           </div>
 
-          <div class="form-row-3 mb-4">
+          <%
+            const editSchedTaxType = (typeof taxMeta !== 'undefined' && taxMeta && taxMeta.taxType)
+              ? taxMeta.taxType
+              : (schedule.taxType
+                  ? (schedule.taxType === 'ZERO_RATED' ? 'EXEMPT' : schedule.taxType)
+                  : (parseFloat(schedule.taxRate || 0) > 0 ? 'VAT_16' : 'EXEMPT'));
+            const editSchedPricingMode = (typeof taxMeta !== 'undefined' && taxMeta && taxMeta.pricingMode)
+              ? taxMeta.pricingMode
+              : (schedule.pricingMode === 'INCLUSIVE' ? 'INCLUSIVE' : 'EXCLUSIVE');
+            const editSchedIsVat16 = editSchedTaxType === 'VAT_16';
+            const editSchedIsInclusive = editSchedIsVat16 && editSchedPricingMode === 'INCLUSIVE';
+            const editCharge = parseFloat(schedule.chargeAmount || 0) || 0;
+            const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+            const initCycleTotal = editSchedIsVat16
+              ? (editSchedIsInclusive ? round2(editCharge) : round2(editCharge + round2(editCharge * 0.16)))
+              : round2(editCharge);
+            const initCycleSubtotal = editSchedIsVat16
+              ? (editSchedIsInclusive ? round2(initCycleTotal / 1.16) : round2(editCharge))
+              : round2(editCharge);
+            const initCycleTax = editSchedIsVat16 ? round2(initCycleTotal - initCycleSubtotal) : 0;
+            const initCycleTaxLabel = editSchedIsVat16
+              ? (editSchedIsInclusive ? 'VAT (16% Included) per Cycle:' : 'VAT (16% Standard) per Cycle:')
+              : (editSchedTaxType === 'NON_VAT' ? 'Non-VAT (0%) per Cycle:' : 'VAT (0% Exempt) per Cycle:');
+          %>
+
+          <div class="form-row mb-4">
             <div class="form-group">
-              <label for="chargeAmount" class="form-label">Retainer Amount (KES) *</label>
+              <label for="chargeAmount" class="form-label">Retainer amount (KES) *</label>
               <input type="number" id="chargeAmount" name="chargeAmount" class="form-input" step="any" min="0" required value="<%= schedule.chargeAmount %>">
             </div>
 
             <div class="form-group">
-              <label for="taxRate" class="form-label">Tax / VAT (%)</label>
-              <input type="number" id="taxRate" name="taxRate" class="form-input" step="any" min="0" max="100" value="<%= schedule.taxRate %>">
-            </div>
-
-            <div class="form-group">
-              <label for="notifyDaysBefore" class="form-label">Payment Window (Days)</label>
+              <label for="notifyDaysBefore" class="form-label">Payment window (days)</label>
               <input type="number" id="notifyDaysBefore" name="notifyDaysBefore" class="form-input" min="0" max="365" value="<%= schedule.notifyDaysBefore %>">
               <small class="text-xs text-muted">Days before due date</small>
             </div>
+          </div>
+
+          <div class="mb-4">
+            <%- include('../../partials/tax-config-fields', {
+              selectedTaxType: editSchedTaxType,
+              selectedPricingMode: editSchedPricingMode,
+              title: 'Automated Invoice Tax & Pricing',
+            }) %>
           </div>
 
           <div class="form-row-3">
@@ -140,17 +167,17 @@
               const endDateStr = schedule.endDate ? new Date(schedule.endDate).toISOString().split('T')[0] : '';
             %>
             <div class="form-group">
-              <label for="startDate" class="form-label">Billing Start Date *</label>
+              <label for="startDate" class="form-label">Billing start date *</label>
               <input type="date" id="startDate" name="startDate" class="form-input" required value="<%= startDateStr %>">
             </div>
 
             <div class="form-group">
-              <label for="nextDueDate" class="form-label">Next Invoice Due Date *</label>
+              <label for="nextDueDate" class="form-label">Next invoice due date *</label>
               <input type="date" id="nextDueDate" name="nextDueDate" class="form-input" required value="<%= nextDueStr %>">
             </div>
 
             <div class="form-group">
-              <label for="endDate" class="form-label">Contract End Date (Optional)</label>
+              <label for="endDate" class="form-label">Contract end date (optional)</label>
               <input type="date" id="endDate" name="endDate" class="form-input" value="<%= endDateStr %>">
               <small class="text-xs text-muted">Leave blank for ongoing</small>
             </div>
@@ -159,23 +186,23 @@
           <!-- Per-Invoice Live Summary -->
           <div class="invoice-live-summary mt-4">
             <div class="live-summary-row">
-              <span>Retainer Subtotal per Cycle:</span>
-              <strong id="editContractSubtotal"><%= formatKES(schedule.chargeAmount) %></strong>
+              <span id="editContractSubtotalLabel"><%= editSchedIsInclusive ? 'Base retainer (excl. tax) per cycle:' : 'Retainer subtotal per cycle:' %></span>
+              <strong id="editContractSubtotal"><%= formatKES(initCycleSubtotal) %></strong>
             </div>
             <div class="live-summary-row">
-              <span>Tax / VAT per Cycle:</span>
-              <strong id="editContractTax"><%= formatKES(schedule.chargeAmount * ((schedule.taxRate || 0) / 100)) %></strong>
+              <span id="editContractTaxLabel"><%= initCycleTaxLabel %></span>
+              <strong id="editContractTax"><%= editSchedIsVat16 ? formatKES(initCycleTax) : (editSchedTaxType === 'NON_VAT' ? 'KES 0.00 (Non-VAT)' : 'KES 0.00 (Exempt)') %></strong>
             </div>
             <div class="live-summary-row live-summary-grand">
-              <span>Total Billed per Invoice:</span>
-              <strong class="text-primary-color" id="editContractTotal"><%= formatKES(schedule.chargeAmount * (1 + (schedule.taxRate || 0) / 100)) %></strong>
+              <span>Total billed per invoice:</span>
+              <strong class="text-primary-color" id="editContractTotal"><%= formatKES(initCycleTotal) %></strong>
             </div>
           </div>
         </div>
 
         <!-- SLA Scope & Notes -->
         <div class="form-group">
-          <label for="notes" class="form-label">SLA Scope / Deliverables</label>
+          <label for="notes" class="form-label">SLA scope / deliverables</label>
           <textarea id="notes" name="notes" class="form-input" rows="3" placeholder="e.g. 24/7 Server uptime monitoring, monthly security patch, 5hrs minor changes"><%= schedule.notes || '' %></textarea>
         </div>
 
@@ -189,13 +216,17 @@
             <input type="checkbox" name="autoSendEmail" class="form-check-input" <%= schedule.autoSendEmail ? 'checked' : '' %>>
             <span class="form-check-label">Email generated invoice PDF and payment link to client</span>
           </label>
+          <label class="form-check">
+            <input type="checkbox" name="autoSendWhatsapp" class="form-check-input" <%= schedule.autoSendWhatsapp !== false ? 'checked' : '' %>>
+            <span class="form-check-label">Send automated WhatsApp payment link reminder when invoice is issued or due</span>
+          </label>
         </div>
 
         <div class="form-actions">
           <a href="/maintenance" class="btn btn-secondary" id="btn-cancel-edit">Cancel</a>
           <button type="submit" class="btn btn-primary" id="btn-save-maintenance">
             <i class="uil uil-check"></i>
-            <span>Save Changes</span>
+            <span>Save changes</span>
           </button>
         </div>
       </form>
@@ -203,4 +234,5 @@
   </div>
 </div>
 
-<script src="/js/maintenance-edit.js?v=2.0"></script>
+<script src="/js/billing-schedule.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
+<script src="/js/maintenance-edit.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '2.1' %>"></script>

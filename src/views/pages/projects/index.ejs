@@ -6,13 +6,12 @@
   <div class="page-header">
     <div class="page-title-group">
       <h1 class="page-title">Projects</h1>
-      <p class="page-subtitle">Track deliverables, progress, budgets, and milestone completion.</p>
     </div>
     <div class="page-actions">
       <% if (hasModuleAccess('projects', 'manage')) { %>
       <a href="/projects/new" class="btn btn-primary" id="btn-create-project">
         <i class="uil uil-plus"></i>
-        <span>New Project</span>
+        <span>New project</span>
       </a>
       <% } %>
     </div>
@@ -39,7 +38,7 @@
 
       <div class="filter-status-wrapper">
         <select name="status" class="form-select form-select-sm">
-          <option value="">All Statuses</option>
+          <option value="">All statuses</option>
           <option value="PLANNING" <%= (typeof filters !== 'undefined' && filters.status === 'PLANNING') ? 'selected' : '' %>>Planning</option>
           <option value="IN_PROGRESS" <%= (typeof filters !== 'undefined' && filters.status === 'IN_PROGRESS') ? 'selected' : '' %>>In Progress</option>
           <option value="ON_HOLD" <%= (typeof filters !== 'undefined' && filters.status === 'ON_HOLD') ? 'selected' : '' %>>On Hold</option>
@@ -71,7 +70,7 @@
             <thead>
               <tr>
                 <th>Code</th>
-                <th>Project Name</th>
+                <th>Project name</th>
                 <th>Client</th>
                 <th>Budget</th>
                 <th>Tasks</th>
@@ -96,32 +95,32 @@
                   </td>
                   <td data-label="Status">
                     <% if (p.status === 'IN_PROGRESS') { %>
-                      <span class="badge badge-info">In Progress</span>
+                      <span class="badge badge-info">In progress</span>
                     <% } else if (p.status === 'COMPLETED') { %>
                       <span class="badge badge-success">Completed</span>
                     <% } else if (p.status === 'PLANNING') { %>
                       <span class="badge badge-secondary">Planning</span>
                     <% } else if (p.status === 'ON_HOLD') { %>
-                      <span class="badge badge-warning">On Hold</span>
+                      <span class="badge badge-warning">On hold</span>
                     <% } else if (p.status === 'CANCELLED') { %>
                       <span class="badge badge-danger">Cancelled</span>
                     <% } else { %>
-                      <span class="badge badge-warning"><%= p.status.replace(/_/g, ' ') %></span>
+                      <span class="badge badge-warning"><%= humanize(p.status) %></span>
                     <% } %>
                   </td>
                   <td data-label="Actions">
                     <div class="table-actions">
-                      <a href="/projects/<%= p.id %>" class="btn btn-sm btn-secondary" title="Open Project">
+                      <a href="/projects/<%= p.id %>" class="btn btn-sm btn-secondary" title="Open project">
                         <i class="uil uil-folder-open"></i>
                         <span>Open</span>
                       </a>
                       <% if (hasModuleAccess('projects', 'manage')) { %>
-                        <a href="/projects/<%= p.id %>/edit" class="btn btn-sm btn-secondary" title="Edit Project">
+                        <a href="/projects/<%= p.id %>/edit" class="btn btn-sm btn-secondary" title="Edit project">
                           <i class="uil uil-edit"></i>
                           <span>Edit</span>
                         </a>
-                        <form action="/projects/<%= p.id %>/delete" method="POST" class="inline-form" onsubmit="return confirm('Delete this project and its tasks and documents? An audit log will be retained.');">
-                          <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Project">
+                        <form action="/projects/<%= p.id %>/delete" method="POST" class="inline-form" data-confirm="Delete this project and its tasks and documents? An audit log will be retained.">
+                          <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete project">
                             <i class="uil uil-trash-alt"></i>
                           </button>
                         </form>
@@ -144,7 +143,7 @@
           <p class="empty-state-message">Create a project to track milestones, budgets, and team tasks.</p>
           <a href="/projects/new" class="btn btn-primary btn-sm mt-3">
             <i class="uil uil-plus"></i>
-            <span>New Project</span>
+            <span>New project</span>
           </a>
         </div>
       <% } %>

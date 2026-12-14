@@ -6,12 +6,11 @@
   <div class="page-header">
     <div class="page-title-group">
       <h1 class="page-title">Quotations</h1>
-      <p class="page-subtitle">Create and track commercial price estimates and tenders.</p>
     </div>
     <div class="page-actions">
       <a href="/quotations/new" class="btn btn-primary" id="btn-create-quotation">
         <i class="uil uil-plus"></i>
-        <span>New Quotation</span>
+        <span>New quotation</span>
       </a>
     </div>
   </div>
@@ -37,7 +36,7 @@
 
       <div class="filter-status-wrapper">
         <select name="status" class="form-select form-select-sm">
-          <option value="">All Statuses</option>
+          <option value="">All statuses</option>
           <option value="DRAFT" <%= (typeof filters !== 'undefined' && filters.status === 'DRAFT') ? 'selected' : '' %>>Draft</option>
           <option value="SENT" <%= (typeof filters !== 'undefined' && filters.status === 'SENT') ? 'selected' : '' %>>Sent</option>
           <option value="APPROVED" <%= (typeof filters !== 'undefined' && filters.status === 'APPROVED') ? 'selected' : '' %>>Approved</option>
@@ -72,9 +71,9 @@
                 <th>Quote #</th>
                 <th>Title</th>
                 <th>Client</th>
-                <th>Project</th>
-                <th>Valid Until</th>
-                <th>Total (KES)</th>
+                <th data-mobile="hide">Project</th>
+                <th>Valid until</th>
+                <th>Total</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -87,7 +86,7 @@
                       <%= q.quotation_number %>
                     </a>
                     <% if (q.requires_doc_payment && q.doc_payment_status !== 'PAID') { %>
-                      <span class="badge badge-warning" style="margin-left: 4px; font-size: 0.68rem;">
+                      <span class="badge badge-warning badge-unlock-chip">
                         <i class="uil uil-lock"></i> Unlock
                       </span>
                     <% } %>
@@ -95,29 +94,33 @@
                   <td data-label="Title"><strong><%= q.title || 'Service Quotation' %></strong></td>
                   <td data-label="Client"><%= q.client_name || '—' %></td>
                   <td data-label="Project"><%= q.project_name || '—' %></td>
-                  <td data-label="Valid Until"><%= new Date(q.valid_until).toLocaleDateString() %></td>
-                  <td data-label="Total"><strong><%= formatKES(parseFloat(q.total_amount)) %></strong></td>
+                  <td data-label="Valid until"><%= new Date(q.valid_until).toLocaleDateString() %></td>
+                  <%
+                    const qCur = (q.currency || 'KES').toUpperCase();
+                    const fmtQ = (amt) => (typeof formatCurrency === 'function' ? formatCurrency(amt, qCur) : formatKES(amt));
+                  %>
+                  <td data-label="Total"><strong><%= fmtQ(parseFloat(q.total_amount)) %></strong></td>
                   <td data-label="Status">
                     <% if (q.status === 'APPROVED' || q.status === 'CONVERTED') { %>
-                      <span class="badge badge-success"><%= q.status.replace(/_/g, ' ') %></span>
+                      <span class="badge badge-success"><%= humanize(q.status) %></span>
                     <% } else if (q.status === 'SENT') { %>
                       <span class="badge badge-info">Sent</span>
                     <% } else if (q.status === 'REJECTED' || q.status === 'EXPIRED') { %>
-                      <span class="badge badge-danger"><%= q.status.replace(/_/g, ' ') %></span>
+                      <span class="badge badge-danger"><%= humanize(q.status) %></span>
                     <% } else { %>
-                      <span class="badge badge-subtle"><%= q.status.replace(/_/g, ' ') %></span>
+                      <span class="badge badge-subtle"><%= humanize(q.status) %></span>
                     <% } %>
                   </td>
                   <td data-label="Actions">
                     <div class="table-actions">
-                      <a href="/quotations/<%= q.id %>" class="btn btn-sm btn-secondary" title="View & Print Quotation">
+                      <a href="/quotations/<%= q.id %>" class="btn btn-sm btn-secondary" title="View & print quotation">
                         <i class="uil uil-eye"></i>
                       </a>
-                      <a href="/quotations/<%= q.id %>/edit" class="btn btn-sm btn-secondary" title="Edit Quotation">
+                      <a href="/quotations/<%= q.id %>/edit" class="btn btn-sm btn-secondary" title="Edit quotation">
                         <i class="uil uil-edit"></i>
                       </a>
                       <% if (q.requires_doc_payment && q.doc_payment_status !== 'PAID') { %>
-                        <a href="/quotations/<%= q.id %>?unlock=1" class="btn btn-sm btn-primary" title="Unlock &amp; Download PDF">
+                        <a href="/quotations/<%= q.id %>?unlock=1" class="btn btn-sm btn-primary" title="Unlock &amp; download PDF">
                           <i class="uil uil-lock-open-alt"></i>
                         </a>
                       <% } else { %>
@@ -128,11 +131,11 @@
                       <button
                         type="button"
                         class="btn btn-sm btn-outline-danger"
-                        title="Delete Quotation"
+                        title="Delete quotation"
                         aria-label="Delete Quotation <%= q.quotation_number %>"
+                        data-open-index-delete="true"
                         data-delete-action="/quotations/<%= q.id %>/delete"
-                        data-delete-label="<%= q.quotation_number %>"
-                        onclick="openQuoteIndexDeleteModal(this)">
+                        data-delete-label="<%= q.quotation_number %>">
                         <i class="uil uil-trash-alt"></i>
                       </button>
                     </div>
@@ -153,7 +156,7 @@
           <p class="empty-state-message">Create a price estimate or proposal for a client.</p>
           <a href="/quotations/new" class="btn btn-primary btn-sm mt-3">
             <i class="uil uil-plus"></i>
-            <span>New Quotation</span>
+            <span>New quotation</span>
           </a>
         </div>
       <% } %>
@@ -161,22 +164,22 @@
   </div>
 </div>
 
-<div id="modalQuoteIndexDelete" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="quoteIndexDeleteTitle">
+<div id="modalQuoteIndexDelete" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="quoteIndexDeleteTitle" data-index-delete-modal="true" data-fallback-label="this quotation">
   <div class="modal modal-sm">
     <div class="modal-header">
-      <h3 class="modal-title text-danger" id="quoteIndexDeleteTitle">Delete Quotation</h3>
-      <button type="button" class="modal-close" onclick="closeQuoteIndexDeleteModal()" aria-label="Close modal">
+      <h3 class="modal-title text-danger" id="quoteIndexDeleteTitle">Delete quotation</h3>
+      <button type="button" class="modal-close" data-close-index-delete="true" aria-label="Close modal">
         <i class="uil uil-times"></i>
       </button>
     </div>
-    <form id="quoteIndexDeleteForm" method="POST" action="">
+    <form id="quoteIndexDeleteForm" method="POST" action="" data-index-delete-form="true">
       <div class="modal-body">
         <p class="text-sm m-0">
-          Delete quotation <strong id="quoteIndexDeleteLabel"></strong>? If converted to an invoice, delete the invoice first.
+          Delete quotation <strong id="quoteIndexDeleteLabel" data-index-delete-label="true"></strong>? If converted to an invoice, delete the invoice first.
         </p>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary btn-sm" onclick="closeQuoteIndexDeleteModal()">Cancel</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-close-index-delete="true">Cancel</button>
         <button type="submit" class="btn btn-danger btn-sm">
           <i class="uil uil-trash-alt"></i>
           <span>Delete</span>
@@ -186,30 +189,4 @@
   </div>
 </div>
 
-<script>
-  function openQuoteIndexDeleteModal(btn) {
-    var modal = document.getElementById('modalQuoteIndexDelete');
-    var form = document.getElementById('quoteIndexDeleteForm');
-    var label = document.getElementById('quoteIndexDeleteLabel');
-    if (form) form.action = btn.getAttribute('data-delete-action') || '';
-    if (label) label.textContent = btn.getAttribute('data-delete-label') || 'this quotation';
-    if (modal) {
-      modal.classList.add('active');
-      document.body.style.overflow = 'hidden';
-    }
-  }
-  function closeQuoteIndexDeleteModal() {
-    var modal = document.getElementById('modalQuoteIndexDelete');
-    if (modal) {
-      modal.classList.remove('active');
-      document.body.style.overflow = '';
-    }
-  }
-  window.addEventListener('click', function (e) {
-    var modal = document.getElementById('modalQuoteIndexDelete');
-    if (modal && e.target === modal) closeQuoteIndexDeleteModal();
-  });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') closeQuoteIndexDeleteModal();
-  });
-</script>
+<script src="/js/doc-index-delete.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

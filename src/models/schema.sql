@@ -100,6 +100,7 @@ DO $$ BEGIN
     'VAT_16',
     'ZERO_RATED',
     'EXEMPT',
+    'NON_VAT',
     'WITHHOLDING_3',
     'WITHHOLDING_5',
     'CUSTOM'
@@ -210,6 +211,7 @@ CREATE TABLE IF NOT EXISTS subscription_plans (
   tier subscription_tier NOT NULL,
   monthly_price NUMERIC(12, 2) NOT NULL,
   annual_price NUMERIC(12, 2) NOT NULL,
+  price_usd NUMERIC(12, 2),
   max_users INT NOT NULL,
   max_projects INT NOT NULL,
   max_storage_mb INT NOT NULL DEFAULT 500,
@@ -762,3 +764,27 @@ CREATE INDEX IF NOT EXISTS idx_users_project_scope ON users(project_scope);
 CREATE INDEX IF NOT EXISTS idx_project_members_user ON project_members(user_id);
 CREATE INDEX IF NOT EXISTS idx_project_members_project ON project_members(project_id);
 
+-- Tax Classification (16% VAT, Exempt, Non-VAT) & Pricing Mode (Tax Exclusive / Tax Inclusive)
+DO $$ BEGIN
+  ALTER TYPE tax_type ADD VALUE IF NOT EXISTS 'NON_VAT';
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS tax_type tax_type NOT NULL DEFAULT 'VAT_16';
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS pricing_mode VARCHAR(20) NOT NULL DEFAULT 'EXCLUSIVE';
+ALTER TABLE quotations ADD COLUMN IF NOT EXISTS tax_type tax_type NOT NULL DEFAULT 'VAT_16';
+ALTER TABLE quotations ADD COLUMN IF NOT EXISTS pricing_mode VARCHAR(20) NOT NULL DEFAULT 'EXCLUSIVE';
+ALTER TABLE maintenance_schedules ADD COLUMN IF NOT EXISTS pricing_mode VARCHAR(20) NOT NULL DEFAULT 'EXCLUSIVE';
+
+-- Multi-Currency & Automated Payment Receipt Settings
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS default_currency VARCHAR(10);
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS auto_send_payment_receipt BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS auto_send_final_receipt BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS auto_receipt_channel VARCHAR(20) NOT NULL DEFAULT 'EMAIL';
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS currency VARCHAR(10) NOT NULL DEFAULT 'KES';
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS full_receipt_number VARCHAR(100);
+ALTER TABLE quotations ADD COLUMN IF NOT EXISTS currency VARCHAR(10) NOT NULL DEFAULT 'KES';
+CREATE INDEX IF NOT EXISTS idx_payments_invoice_status ON payments(invoice_id, status);
+
+-- Tax-authority e-invoicing (KRA eTIMS OSCU). Full column set lives in src/scripts/migrate_tax_einvoicing.ts
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS tax_einvoicing_status VARCHAR(20) NOT NULL DEFAULT 'NOT_CONFIGURED';
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS tax_einvoicing_activated_at TIMESTAMPTZ;

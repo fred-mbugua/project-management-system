@@ -8,16 +8,15 @@
     <div class="page-title-group">
       <a href="/clients" class="btn btn-sm btn-secondary mb-2" id="btn-back-to-clients">
         <i class="uil uil-arrow-left"></i>
-        <span>Back to Clients</span>
+        <span>Back to clients</span>
       </a>
       <h1 class="page-title">Edit <%= client.name %></h1>
-      <p class="page-subtitle">Update contact details, KRA PIN, and account status.</p>
     </div>
   </div>
 
   <div class="card max-w-wide">
     <div class="card-header">
-      <h2 class="card-title">Client Details</h2>
+      <h2 class="card-title">Client details</h2>
       <div>
         <% if (client.isActive) { %>
           <span class="badge badge-success">Active</span>
@@ -31,22 +30,22 @@
         <!-- TODO(security): Add CSRF synchronizer token when CSRF middleware is enabled globally -->
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="name">Company / Client Name *</label>
-            <input type="text" class="form-input" id="name" name="name" required value="<%= client.name %>" placeholder="e.g. Kenya Airways">
+            <label class="form-label" for="name">Company / client name *</label>
+            <input type="text" class="form-input" id="name" name="name" required value="<%= client.name %>" placeholder="e.g. Harbor Logistics Ltd">
           </div>
           <div class="form-group">
-            <label class="form-label" for="contactPerson">Primary Contact Person</label>
+            <label class="form-label" for="contactPerson">Primary contact person</label>
             <input type="text" class="form-input" id="contactPerson" name="contactPerson" value="<%= client.contactPerson || '' %>" placeholder="e.g. Mary Njeri">
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="email">Email Address</label>
+            <label class="form-label" for="email">Email address</label>
             <input type="email" class="form-input" id="email" name="email" value="<%= client.email || '' %>" placeholder="billing@client.com">
           </div>
           <div class="form-group">
-            <label class="form-label" for="phone">Phone Number</label>
+            <label class="form-label" for="phone">Phone number</label>
             <input type="tel" class="form-input" id="phone" name="phone" value="<%= client.phone || '' %>" placeholder="+254 700 123 456">
           </div>
         </div>
@@ -61,8 +60,8 @@
             <input type="text" class="form-input" id="city" name="city" value="<%= client.city || 'Nairobi' %>">
           </div>
           <div class="form-group">
-            <label class="form-label" for="kraPin">KRA PIN</label>
-            <input type="text" class="form-input" id="kraPin" name="kraPin" value="<%= client.kraPin || '' %>" placeholder="P051234567X">
+            <label class="form-label" for="kraPin">Tax ID</label>
+            <input type="text" class="form-input" id="kraPin" name="kraPin" value="<%= client.kraPin || '' %>" placeholder="A123456789">
           </div>
         </div>
 
@@ -72,7 +71,7 @@
             <input type="text" class="form-input" id="country" name="country" value="<%= client.country || 'Kenya' %>">
           </div>
           <div class="form-group">
-            <label class="form-label" for="isActive">Account Status</label>
+            <label class="form-label" for="isActive">Account status</label>
             <select class="form-select" id="isActive" name="isActive">
               <option value="true" <%= client.isActive ? 'selected' : '' %>>Active</option>
               <option value="false" <%= !client.isActive ? 'selected' : '' %>>Inactive</option>
@@ -81,7 +80,7 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="notes">Internal Notes</label>
+          <label class="form-label" for="notes">Internal notes</label>
           <textarea class="form-input" id="notes" name="notes" rows="3" placeholder="Contract details, billing terms, special handling..."><%= client.notes || '' %></textarea>
         </div>
 
@@ -89,7 +88,7 @@
           <a href="/clients" class="btn btn-secondary" id="btn-cancel-edit">Cancel</a>
           <button type="submit" class="btn btn-primary" id="btn-update-client">
             <i class="uil uil-check"></i>
-            <span>Save Changes</span>
+            <span>Save changes</span>
           </button>
         </div>
       </form>

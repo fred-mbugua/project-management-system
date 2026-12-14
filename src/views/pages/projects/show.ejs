@@ -94,6 +94,8 @@
     : ((typeof teamUsers !== 'undefined' && Array.isArray(teamUsers)) ? teamUsers : []);
 %>
 
+<link rel="stylesheet" href="/css/project-gantt.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+
 <div class="project-detail-page" data-project-id="<%= project.id %>">
   <!-- ═══════════════════════════════════════════════════════════
        Unified Project Hero & Key Metrics Strip
@@ -113,17 +115,17 @@
         <div class="proj-title-row">
           <h1 class="proj-title"><%= project.name %></h1>
           <% if (project.status === 'IN_PROGRESS') { %>
-            <span class="badge badge-info">In Progress</span>
+            <span class="badge badge-info">In progress</span>
           <% } else if (project.status === 'COMPLETED') { %>
             <span class="badge badge-success">Completed</span>
           <% } else if (project.status === 'PLANNING') { %>
             <span class="badge badge-secondary">Planning</span>
           <% } else if (project.status === 'ON_HOLD') { %>
-            <span class="badge badge-warning">On Hold</span>
+            <span class="badge badge-warning">On hold</span>
           <% } else if (project.status === 'CANCELLED') { %>
             <span class="badge badge-danger">Cancelled</span>
           <% } else { %>
-            <span class="badge badge-info"><%= project.status.replace(/_/g, ' ') %></span>
+            <span class="badge badge-info"><%= humanize(project.status) %></span>
           <% } %>
         </div>
 
@@ -143,7 +145,7 @@
         <% if (allowTaskEdits) { %>
           <button type="button" class="btn btn-primary btn-sm" data-open-modal="modalAddTask">
             <i class="uil uil-plus"></i>
-            <span>New Task</span>
+            <span>New task</span>
           </button>
         <% } %>
         <% if (canManageProject) { %>
@@ -154,10 +156,10 @@
           <button
             type="button"
             class="btn btn-ghost-danger btn-sm proj-icon-btn"
-            title="Delete Project"
-            aria-label="Delete Project"
+            title="Delete project"
+            aria-label="Delete project"
             data-confirm-form="deleteProjectForm"
-            data-confirm-title="Delete Project"
+            data-confirm-title="Delete project"
             data-confirm-message="Delete &quot;<%= project.name %>&quot; along with its tasks and documents? An audit trail will be preserved."
             data-confirm-label="Delete Project">
             <i class="uil uil-trash-alt"></i>
@@ -186,13 +188,13 @@
       </div>
 
       <div class="proj-metric">
-        <span class="proj-metric-label">Tasks Progress</span>
+        <span class="proj-metric-label">Tasks progress</span>
         <div class="proj-metric-value-row">
           <span class="proj-metric-value"><%= completedTasksCount %> / <%= totalTasksCount %></span>
           <span class="proj-metric-pct"><%= taskCompletionPct %>%</span>
         </div>
         <div class="proj-mini-progress" aria-label="<%= taskCompletionPct %>% tasks completed">
-          <div class="proj-mini-progress-fill" style="width: <%= taskCompletionPct %>%;"></div>
+          <div class="proj-mini-progress-fill" data-width-pct="<%= taskCompletionPct %>"></div>
         </div>
         <span class="proj-metric-sub <%= overdueTasksCount > 0 ? 'is-danger' : '' %>">
           <% if (overdueTasksCount > 0) { %>
@@ -223,7 +225,7 @@
         </div>
       <% } else { %>
         <div class="proj-metric">
-          <span class="proj-metric-label">Assigned Team</span>
+          <span class="proj-metric-label">Assigned team</span>
           <span class="proj-metric-value"><%= memberList.length %> member<%= memberList.length === 1 ? '' : 's' %></span>
           <span class="proj-metric-sub"><%= docList.length %> document<%= docList.length === 1 ? '' : 's' %> attached</span>
         </div>
@@ -242,28 +244,26 @@
        ═══════════════════════════════════════════════════════════ -->
   <nav class="proj-tabs" role="tablist" aria-label="Project sections">
     <button type="button" class="proj-tab is-active" role="tab" aria-selected="true" data-proj-tab="overview">
-      <i class="uil uil-apps"></i>
       <span>Overview</span>
     </button>
     <button type="button" class="proj-tab" role="tab" aria-selected="false" data-proj-tab="tasks">
-      <i class="uil uil-check-square"></i>
       <span>Tasks</span>
       <span class="proj-tab-count"><%= totalTasksCount %></span>
     </button>
+    <button type="button" class="proj-tab" role="tab" aria-selected="false" data-proj-tab="gantt">
+      <span>Gantt chart</span>
+    </button>
     <% if (canSeeBilling) { %>
       <button type="button" class="proj-tab" role="tab" aria-selected="false" data-proj-tab="billing">
-        <i class="uil uil-invoice"></i>
         <span>Billing</span>
         <span class="proj-tab-count"><%= billingCount %></span>
       </button>
     <% } %>
     <button type="button" class="proj-tab" role="tab" aria-selected="false" data-proj-tab="documents">
-      <i class="uil uil-folder-open"></i>
       <span>Documents</span>
       <span class="proj-tab-count"><%= docList.length %></span>
     </button>
     <button type="button" class="proj-tab" role="tab" aria-selected="false" data-proj-tab="team">
-      <i class="uil uil-users-alt"></i>
       <span>Team</span>
       <span class="proj-tab-count"><%= memberList.length %></span>
     </button>
@@ -279,7 +279,7 @@
       <section class="card proj-section" data-section="tasks">
         <div class="proj-card-header">
           <div class="proj-card-heading">
-            <h2 class="card-title">Tasks &amp; Deliverables</h2>
+            <h2 class="card-title">Tasks &amp; deliverables</h2>
             <span class="proj-card-meta">
               <%= completedTasksCount %> of <%= totalTasksCount %> completed
               <% if (overdueTasksCount > 0) { %>
@@ -291,7 +291,7 @@
             <% if (allowTaskEdits && taskList.length > 0) { %>
               <button type="button" class="btn btn-primary btn-xs" data-open-modal="modalAddTask">
                 <i class="uil uil-plus"></i>
-                <span>Add Task</span>
+                <span>Add task</span>
               </button>
             <% } %>
           </div>
@@ -315,128 +315,90 @@
             <% } %>
           </div>
 
-          <div class="card-body-table">
-            <div class="table-responsive">
-              <table class="table proj-tasks-table">
-                <thead>
-                  <tr>
-                    <th style="width: 44px;">Done</th>
-                    <th>Task</th>
-                    <th>Assignee</th>
-                    <th>Priority</th>
-                    <th>Status</th>
-                    <th class="proj-th-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="projectTasksTbody">
-                  <% taskList.forEach(function(t) { %>
-                    <%
-                      const isCompleted = t.status === 'COMPLETED';
-                      const dueDateObj = t.due_date ? new Date(t.due_date) : null;
-                      const dueIso = dueDateObj && !isNaN(dueDateObj.getTime()) ? dueDateObj.toISOString() : '';
-                      const dueDateStr = dueIso ? dueIso.split('T')[0] : '';
-                      const dueTimePart = dueIso ? dueIso.slice(11, 16) : '';
-                      const dueDateTimeValue = dueDateStr ? (dueTimePart && dueTimePart !== '00:00' ? (dueDateStr + 'T' + dueTimePart) : dueDateStr) : '';
-                      const isOverdue = !isCompleted && Boolean(dueDateStr) && dueDateStr < todayIsoDate;
-                      const assigneeLabel = t.first_name ? (t.first_name + ' ' + (t.last_name || '')).trim() : 'Unassigned';
-                      const searchBlob = ((t.title || '') + ' ' + (t.description || '') + ' ' + assigneeLabel).toLowerCase();
-                    %>
-                    <tr
-                      class="<%= isCompleted ? 'task-row-completed' : '' %>"
-                      data-task-row
-                      data-task-state="<%= isCompleted ? 'completed' : 'active' %>"
-                      data-task-overdue="<%= isOverdue ? '1' : '0' %>"
-                      data-task-search="<%= searchBlob %>">
-                      <td data-label="Done">
-                        <% if (allowTaskEdits) { %>
-                          <form action="/projects/<%= project.id %>/tasks/<%= t.id %>/status" method="POST" class="inline-form">
-                            <input type="hidden" name="status" value="<%= isCompleted ? 'TODO' : 'COMPLETED' %>">
-                            <button
-                              type="submit"
-                              class="task-complete-toggle <%= isCompleted ? 'is-completed' : '' %>"
-                              title="<%= isCompleted ? 'Reopen task' : 'Mark task as complete' %>"
-                              aria-label="<%= isCompleted ? 'Reopen task ' + t.title : 'Mark task ' + t.title + ' as complete' %>">
-                              <i class="uil uil-check"></i>
-                            </button>
-                          </form>
+          <div class="proj-task-list" id="projectTasksList" role="list">
+            <% taskList.forEach(function(t) { %>
+              <%
+                const isCompleted = t.status === 'COMPLETED';
+                const startDateObj = t.start_date ? new Date(t.start_date) : null;
+                const startDateStr = startDateObj && !isNaN(startDateObj.getTime()) ? startDateObj.toISOString().split('T')[0] : '';
+                const dueDateObj = t.due_date ? new Date(t.due_date) : null;
+                const dueIso = dueDateObj && !isNaN(dueDateObj.getTime()) ? dueDateObj.toISOString() : '';
+                const dueDateStr = dueIso ? dueIso.split('T')[0] : '';
+                const dueTimePart = dueIso ? dueIso.slice(11, 16) : '';
+                const dueDateTimeValue = dueDateStr ? (dueTimePart && dueTimePart !== '00:00' ? (dueDateStr + 'T' + dueTimePart) : dueDateStr) : '';
+                const taskProgressPct = t.progress_pct != null ? Number(t.progress_pct) : (isCompleted ? 100 : 0);
+                const isOverdue = !isCompleted && Boolean(dueDateStr) && dueDateStr < todayIsoDate;
+                const assigneeLabel = t.first_name ? (t.first_name + ' ' + (t.last_name || '')).trim() : 'Unassigned';
+                const assigneeInitials = t.first_name
+                  ? ((t.first_name[0] || '') + ((t.last_name && t.last_name[0]) || '')).toUpperCase()
+                  : '';
+                const searchBlob = ((t.title || '') + ' ' + (t.description || '') + ' ' + assigneeLabel).toLowerCase();
+              %>
+              <article
+                class="proj-task-item<%= isCompleted ? ' is-completed' : '' %><%= isOverdue ? ' is-overdue' : '' %>"
+                role="listitem"
+                data-task-row
+                data-task-state="<%= isCompleted ? 'completed' : 'active' %>"
+                data-task-overdue="<%= isOverdue ? '1' : '0' %>"
+                data-task-search="<%= searchBlob %>">
+
+                <!-- Left: Completion Toggle -->
+                <div class="proj-task-check">
+                  <% if (allowTaskEdits) { %>
+                    <form action="/projects/<%= project.id %>/tasks/<%= t.id %>/status" method="POST" class="inline-form">
+                      <input type="hidden" name="status" value="<%= isCompleted ? 'TODO' : 'COMPLETED' %>">
+                      <button
+                        type="submit"
+                        class="task-complete-toggle <%= isCompleted ? 'is-completed' : '' %>"
+                        title="<%= isCompleted ? 'Reopen task' : 'Mark task as complete' %>"
+                        aria-label="<%= isCompleted ? 'Reopen task ' + t.title : 'Mark task ' + t.title + ' as complete' %>">
+                        <i class="uil uil-check"></i>
+                      </button>
+                    </form>
+                  <% } else { %>
+                    <span class="badge <%= isCompleted ? 'badge-success' : 'badge-subtle' %>">
+                      <i class="uil <%= isCompleted ? 'uil-check' : 'uil-clock' %>"></i>
+                    </span>
+                  <% } %>
+                </div>
+
+                <!-- Right: Full-Width Task Content + Controls -->
+                <div class="proj-task-body">
+                  <div class="proj-task-top">
+                    <h3 class="proj-task-title<%= isCompleted ? ' task-title-completed' : '' %>"><%= t.title %></h3>
+
+                    <div class="proj-task-controls">
+                      <% if (allowTaskEdits) { %>
+                        <form action="/projects/<%= project.id %>/tasks/<%= t.id %>/status" method="POST" class="task-status-form">
+                          <select name="status" class="form-select task-status-select" aria-label="Status for <%= t.title %>">
+                            <option value="TODO" <%= t.status === 'TODO' ? 'selected' : '' %>>To Do</option>
+                            <option value="IN_PROGRESS" <%= t.status === 'IN_PROGRESS' ? 'selected' : '' %>>In Progress</option>
+                            <option value="IN_REVIEW" <%= t.status === 'IN_REVIEW' ? 'selected' : '' %>>In Review</option>
+                            <option value="COMPLETED" <%= t.status === 'COMPLETED' ? 'selected' : '' %>>Completed</option>
+                            <option value="BLOCKED" <%= t.status === 'BLOCKED' ? 'selected' : '' %>>Blocked</option>
+                          </select>
+                        </form>
+                      <% } else { %>
+                        <% if (t.status === 'COMPLETED') { %>
+                          <span class="badge badge-success">Completed</span>
+                        <% } else if (t.status === 'IN_PROGRESS') { %>
+                          <span class="badge badge-info">In progress</span>
+                        <% } else if (t.status === 'IN_REVIEW') { %>
+                          <span class="badge badge-violet">In review</span>
+                        <% } else if (t.status === 'BLOCKED') { %>
+                          <span class="badge badge-danger">Blocked</span>
                         <% } else { %>
-                          <span class="badge <%= isCompleted ? 'badge-success' : 'badge-subtle' %>">
-                            <i class="uil <%= isCompleted ? 'uil-check' : 'uil-clock' %>"></i>
-                          </span>
+                          <span class="badge badge-secondary">To do</span>
                         <% } %>
-                      </td>
-                      <td data-label="Task" class="cell-primary">
-                        <strong class="<%= isCompleted ? 'task-title-completed' : '' %>"><%= t.title %></strong>
-                        <% if (t.description) { %>
-                          <div class="proj-task-desc"><%= t.description %></div>
-                        <% } %>
-                        <% if (t.due_date || t.estimated_hours != null || t.actual_hours != null) { %>
-                          <div class="task-meta-pills">
-                            <% if (t.due_date) { %>
-                              <span class="task-meta-pill <%= isOverdue ? 'is-overdue' : '' %>">
-                                <i class="uil uil-calendar-alt"></i>
-                                <span><%= fmtShortDate(t.due_date, false) %><%= (dueTimePart && dueTimePart !== '00:00') ? ' ' + dueTimePart : '' %><%= isOverdue ? ' · Overdue' : '' %></span>
-                              </span>
-                            <% } %>
-                            <% if (t.estimated_hours != null) { %>
-                              <span class="task-meta-pill">
-                                <i class="uil uil-clock"></i>
-                                <span>Est <%= parseFloat(t.estimated_hours) %>h</span>
-                              </span>
-                            <% } %>
-                            <% if (t.actual_hours != null) { %>
-                              <span class="task-meta-pill">
-                                <i class="uil uil-history"></i>
-                                <span>Actual <%= parseFloat(t.actual_hours) %>h</span>
-                              </span>
-                            <% } %>
-                          </div>
-                        <% } %>
-                      </td>
-                      <td data-label="Assignee"><%= assigneeLabel %></td>
-                      <td data-label="Priority">
-                        <% if (t.priority === 'URGENT') { %>
-                          <span class="badge badge-danger">Urgent</span>
-                        <% } else if (t.priority === 'HIGH') { %>
-                          <span class="badge badge-warning">High</span>
-                        <% } else if (t.priority === 'MEDIUM') { %>
-                          <span class="badge badge-info">Medium</span>
-                        <% } else { %>
-                          <span class="badge badge-subtle">Low</span>
-                        <% } %>
-                      </td>
-                      <td data-label="Status">
-                        <% if (allowTaskEdits) { %>
-                          <form action="/projects/<%= project.id %>/tasks/<%= t.id %>/status" method="POST" class="task-status-form">
-                            <select name="status" class="form-select task-status-select" aria-label="Status for <%= t.title %>">
-                              <option value="TODO" <%= t.status === 'TODO' ? 'selected' : '' %>>To Do</option>
-                              <option value="IN_PROGRESS" <%= t.status === 'IN_PROGRESS' ? 'selected' : '' %>>In Progress</option>
-                              <option value="IN_REVIEW" <%= t.status === 'IN_REVIEW' ? 'selected' : '' %>>In Review</option>
-                              <option value="COMPLETED" <%= t.status === 'COMPLETED' ? 'selected' : '' %>>Completed</option>
-                              <option value="BLOCKED" <%= t.status === 'BLOCKED' ? 'selected' : '' %>>Blocked</option>
-                            </select>
-                          </form>
-                        <% } else { %>
-                          <% if (t.status === 'COMPLETED') { %>
-                            <span class="badge badge-success">Completed</span>
-                          <% } else if (t.status === 'IN_PROGRESS') { %>
-                            <span class="badge badge-info">In Progress</span>
-                          <% } else if (t.status === 'IN_REVIEW') { %>
-                            <span class="badge badge-violet">In Review</span>
-                          <% } else if (t.status === 'BLOCKED') { %>
-                            <span class="badge badge-danger">Blocked</span>
-                          <% } else { %>
-                            <span class="badge badge-secondary">To Do</span>
-                          <% } %>
-                        <% } %>
-                      </td>
-                      <td data-label="Actions" class="proj-td-right">
-                        <div class="btn-group-sm proj-row-actions">
+                      <% } %>
+
+                      <% if (allowTaskEdits || canManageProject) { %>
+                        <div class="proj-task-action-btns">
                           <% if (allowTaskEdits) { %>
                             <button
                               type="button"
-                              class="btn btn-xs btn-secondary btn-edit-task"
-                              title="Edit Task"
+                              class="btn btn-xs btn-secondary btn-edit-task proj-task-icon-btn"
+                              title="Edit task"
                               aria-label="Edit <%= t.title %>"
                               data-edit-action="/projects/<%= project.id %>/tasks/<%= t.id %>/edit"
                               data-task-id="<%= t.id %>"
@@ -445,7 +407,10 @@
                               data-task-assigned-to-id="<%= t.assigned_to_id || '' %>"
                               data-task-priority="<%= t.priority %>"
                               data-task-status="<%= t.status %>"
+                              data-task-start-date="<%= startDateStr %>"
                               data-task-due-date="<%= dueDateTimeValue %>"
+                              data-task-progress-pct="<%= taskProgressPct %>"
+                              data-task-depends-on="<%= t.depends_on_task_id || '' %>"
                               data-task-estimated-hours="<%= t.estimated_hours != null ? t.estimated_hours : '' %>"
                               data-task-actual-hours="<%= t.actual_hours != null ? t.actual_hours : '' %>">
                               <i class="uil uil-edit"></i>
@@ -455,11 +420,11 @@
                             <form id="deleteTaskForm-<%= t.id %>" action="/projects/<%= project.id %>/tasks/<%= t.id %>/delete" method="POST" class="inline-form">
                               <button
                                 type="button"
-                                class="btn btn-xs btn-ghost-danger"
-                                title="Delete Task"
+                                class="btn btn-xs btn-ghost-danger proj-task-icon-btn"
+                                title="Delete task"
                                 aria-label="Delete <%= t.title %>"
                                 data-confirm-form="deleteTaskForm-<%= t.id %>"
-                                data-confirm-title="Delete Task"
+                                data-confirm-title="Delete task"
                                 data-confirm-message="Delete task &quot;<%= t.title %>&quot;? An audit log will be retained."
                                 data-confirm-label="Delete Task">
                                 <i class="uil uil-trash-alt"></i>
@@ -467,15 +432,62 @@
                             </form>
                           <% } %>
                         </div>
-                      </td>
-                    </tr>
-                  <% }); %>
-                </tbody>
-              </table>
-            </div>
-            <div class="proj-filter-empty hidden" id="taskFilterEmpty">
-              No tasks match the current filter.
-            </div>
+                      <% } %>
+                    </div>
+                  </div>
+
+                  <% if (t.description) { %>
+                    <p class="proj-task-desc"><%= t.description %></p>
+                  <% } %>
+
+                  <!-- Single-Line Scannable Metadata Row -->
+                  <div class="proj-task-footer">
+                    <% if (t.priority === 'URGENT') { %>
+                      <span class="badge badge-danger proj-badge-compact">Urgent</span>
+                    <% } else if (t.priority === 'HIGH') { %>
+                      <span class="badge badge-warning proj-badge-compact">High</span>
+                    <% } else if (t.priority === 'MEDIUM') { %>
+                      <span class="badge badge-info proj-badge-compact">Medium</span>
+                    <% } else { %>
+                      <span class="badge badge-subtle proj-badge-compact">Low</span>
+                    <% } %>
+
+                    <span class="proj-task-assignee">
+                      <% if (assigneeInitials) { %>
+                        <span class="proj-task-avatar-xs" aria-hidden="true"><%= assigneeInitials %></span>
+                      <% } else { %>
+                        <i class="uil uil-user" aria-hidden="true"></i>
+                      <% } %>
+                      <span><%= assigneeLabel %></span>
+                    </span>
+
+                    <% if (t.due_date) { %>
+                      <span class="task-meta-pill <%= isOverdue ? 'is-overdue' : '' %>">
+                        <i class="uil uil-calendar-alt"></i>
+                        <span><%= fmtShortDate(t.due_date, false) %><%= (dueTimePart && dueTimePart !== '00:00') ? ' ' + dueTimePart : '' %><%= isOverdue ? ' · Overdue' : '' %></span>
+                      </span>
+                    <% } %>
+
+                    <% if (t.estimated_hours != null) { %>
+                      <span class="task-meta-pill">
+                        <i class="uil uil-clock"></i>
+                        <span>Est <%= parseFloat(t.estimated_hours) %>h</span>
+                      </span>
+                    <% } %>
+
+                    <% if (t.actual_hours != null) { %>
+                      <span class="task-meta-pill">
+                        <i class="uil uil-history"></i>
+                        <span>Actual <%= parseFloat(t.actual_hours) %>h</span>
+                      </span>
+                    <% } %>
+                  </div>
+                </div>
+              </article>
+            <% }); %>
+          </div>
+          <div class="proj-filter-empty hidden" id="taskFilterEmpty">
+            No tasks match the current filter.
           </div>
         <% } else { %>
           <div class="proj-empty-inline">
@@ -489,11 +501,110 @@
             <% if (allowTaskEdits) { %>
               <button type="button" class="btn btn-secondary btn-sm" data-open-modal="modalAddTask">
                 <i class="uil uil-plus"></i>
-                <span>Add First Task</span>
+                <span>Add first task</span>
               </button>
             <% } %>
           </div>
         <% } %>
+      </section>
+
+      <!-- ── Section 1b: Interactive Gantt Timeline ────────────── -->
+      <section class="card proj-section gantt-card" data-section="gantt" id="projectGanttSection">
+        <div class="proj-card-header">
+          <div class="proj-card-heading">
+            <h2 class="card-title">Timeline</h2>
+          </div>
+          <div class="proj-card-actions">
+            <button type="button" class="btn btn-secondary btn-xs gantt-expand-only" id="btnGanttExpandTab" title="Open full-width Gantt chart">
+              <i class="uil uil-expand-arrows-alt"></i>
+              <span>Full view</span>
+            </button>
+            <% if (allowTaskEdits) { %>
+              <button type="button" class="btn btn-primary btn-xs" data-open-modal="modalAddTask">
+                <i class="uil uil-plus"></i>
+                <span>Add task</span>
+              </button>
+            <% } %>
+          </div>
+        </div>
+
+        <div class="gantt-toolbar">
+          <div class="gantt-toolbar-group">
+            <div class="gantt-zoom-segmented" role="group" aria-label="Gantt zoom level">
+              <button type="button" class="gantt-zoom-btn" data-gantt-zoom="day" aria-pressed="false">Day</button>
+              <button type="button" class="gantt-zoom-btn is-active" data-gantt-zoom="week" aria-pressed="true">Week</button>
+              <button type="button" class="gantt-zoom-btn" data-gantt-zoom="month" aria-pressed="false">Month</button>
+              <button type="button" class="gantt-zoom-btn" data-gantt-zoom="quarter" aria-pressed="false">Quarter</button>
+            </div>
+            <button type="button" class="gantt-toggle-btn" id="btnGanttToday" title="Scroll to today">
+              <i class="uil uil-crosshair"></i>
+              <span>Today</span>
+            </button>
+            <button type="button" class="gantt-toggle-btn" id="btnGanttFit" title="Fit entire project schedule">
+              <i class="uil uil-focus-target"></i>
+              <span>Fit</span>
+            </button>
+            <button type="button" class="gantt-toggle-btn is-active" id="btnGanttToggleDeps" aria-pressed="true" title="Toggle dependency arrows">
+              <i class="uil uil-link"></i>
+              <span>Links</span>
+            </button>
+          </div>
+
+          <div class="gantt-toolbar-group gantt-toolbar-filters">
+            <select id="ganttStatusFilter" class="gantt-filter-select" aria-label="Filter Gantt by status">
+              <option value="ALL">All statuses</option>
+              <option value="ACTIVE">Active only</option>
+              <option value="COMPLETED">Completed</option>
+              <option value="OVERDUE">Overdue</option>
+              <option value="BLOCKED">Blocked</option>
+            </select>
+
+            <select id="ganttAssigneeFilter" class="gantt-filter-select" aria-label="Filter Gantt by assignee">
+              <option value="ALL">All assignees</option>
+              <option value="UNASSIGNED">Unassigned</option>
+              <%
+                const _ganttAssigneeSeen = new Set();
+                taskList.forEach(function(gt) {
+                  if (gt.assigned_to_id && !_ganttAssigneeSeen.has(gt.assigned_to_id)) {
+                    _ganttAssigneeSeen.add(gt.assigned_to_id);
+                    const _aName = gt.first_name ? (gt.first_name + ' ' + (gt.last_name || '')).trim() : 'Member';
+              %>
+                <option value="<%= gt.assigned_to_id %>"><%= _aName %></option>
+              <%
+                  }
+                });
+                memberList.forEach(function(gm) {
+                  if (gm.user_id && !_ganttAssigneeSeen.has(gm.user_id)) {
+                    _ganttAssigneeSeen.add(gm.user_id);
+                    const _mName = gm.first_name ? (gm.first_name + ' ' + (gm.last_name || '')).trim() : 'Member';
+              %>
+                <option value="<%= gm.user_id %>"><%= _mName %></option>
+              <%
+                  }
+                });
+              %>
+            </select>
+
+            <div class="gantt-search-wrap">
+              <i class="uil uil-search" aria-hidden="true"></i>
+              <input type="search" id="ganttSearchInput" class="gantt-search-input" placeholder="Search tasks, status, assignee..." aria-label="Search Gantt tasks">
+            </div>
+          </div>
+        </div>
+
+        <div class="gantt-meta-strip">
+          <div class="gantt-health-stats" id="ganttHealthStats"></div>
+          <div class="gantt-legend" aria-label="Gantt color legend">
+            <span class="gantt-legend-item"><span class="gantt-legend-swatch is-done"></span>Completed</span>
+            <span class="gantt-legend-item"><span class="gantt-legend-swatch is-progress"></span>In progress</span>
+            <span class="gantt-legend-item"><span class="gantt-legend-swatch is-review"></span>Review</span>
+            <span class="gantt-legend-item"><span class="gantt-legend-swatch is-todo"></span>To do</span>
+            <span class="gantt-legend-item"><span class="gantt-legend-swatch is-overdue"></span>Overdue</span>
+            <span class="gantt-legend-item"><span class="gantt-legend-swatch is-today"></span>Today</span>
+          </div>
+        </div>
+
+        <div id="projectGanttMount"></div>
       </section>
 
       <!-- ── Section 2: Unified Billing (Invoices & Quotations) ─ -->
@@ -536,13 +647,13 @@
               <% if (canManageInvoices) { %>
                 <a href="/invoices/new?projectId=<%= project.id %>" class="btn btn-secondary btn-xs">
                   <i class="uil uil-plus"></i>
-                  <span>New Invoice</span>
+                  <span>New invoice</span>
                 </a>
               <% } %>
               <% if (canManageQuotations) { %>
                 <a href="/quotations/new?projectId=<%= project.id %>" class="btn btn-secondary btn-xs">
                   <i class="uil uil-plus"></i>
-                  <span>New Quote</span>
+                  <span>New quote</span>
                 </a>
               <% } %>
             </div>
@@ -588,16 +699,16 @@
                               <% } else if (inv.status === 'SENT' || inv.status === 'UNPAID') { %>
                                 <span class="badge badge-warning"><%= inv.status === 'UNPAID' ? 'Unpaid' : 'Sent' %></span>
                               <% } else { %>
-                                <span class="badge badge-secondary"><%= inv.status.replace(/_/g, ' ') %></span>
+                                <span class="badge badge-secondary"><%= humanize(inv.status) %></span>
                               <% } %>
                             </td>
                             <td data-label="Actions" class="proj-td-right">
                               <div class="btn-group-sm proj-row-actions">
-                                <a href="/invoices/<%= inv.id %>" class="btn btn-xs btn-secondary" title="View Invoice" aria-label="View <%= inv.invoice_number %>">
+                                <a href="/invoices/<%= inv.id %>" class="btn btn-xs btn-secondary" title="View invoice" aria-label="View <%= inv.invoice_number %>">
                                   <i class="uil uil-eye"></i>
                                 </a>
                                 <a href="/invoices/<%= inv.id %>/pdf" class="btn btn-xs btn-secondary" title="Download PDF" aria-label="Download PDF for <%= inv.invoice_number %>">
-                                  <i class="uil uil-download-alt"></i>
+                                  <i class="uil uil-file-download-alt"></i>
                                 </a>
                               </div>
                             </td>
@@ -619,7 +730,7 @@
                   <% if (canManageInvoices) { %>
                     <a href="/invoices/new?projectId=<%= project.id %>" class="btn btn-secondary btn-sm">
                       <i class="uil uil-plus"></i>
-                      <span>New Invoice</span>
+                      <span>New invoice</span>
                     </a>
                   <% } %>
                 </div>
@@ -662,16 +773,16 @@
                               <% } else if (q.status === 'REJECTED' || q.status === 'EXPIRED') { %>
                                 <span class="badge badge-danger"><%= q.status.charAt(0) + q.status.slice(1).toLowerCase() %></span>
                               <% } else { %>
-                                <span class="badge badge-info"><%= q.status.replace(/_/g, ' ') %></span>
+                                <span class="badge badge-info"><%= humanize(q.status) %></span>
                               <% } %>
                             </td>
                             <td data-label="Actions" class="proj-td-right">
                               <div class="btn-group-sm proj-row-actions">
-                                <a href="/quotations/<%= q.id %>" class="btn btn-xs btn-secondary" title="View Quote" aria-label="View <%= q.quotation_number %>">
+                                <a href="/quotations/<%= q.id %>" class="btn btn-xs btn-secondary" title="View quote" aria-label="View <%= q.quotation_number %>">
                                   <i class="uil uil-eye"></i>
                                 </a>
                                 <a href="/quotations/<%= q.id %>/pdf" class="btn btn-xs btn-secondary" title="Download PDF" aria-label="Download PDF for <%= q.quotation_number %>">
-                                  <i class="uil uil-download-alt"></i>
+                                  <i class="uil uil-file-download-alt"></i>
                                 </a>
                               </div>
                             </td>
@@ -693,7 +804,7 @@
                   <% if (canManageQuotations) { %>
                     <a href="/quotations/new?projectId=<%= project.id %>" class="btn btn-secondary btn-sm">
                       <i class="uil uil-plus"></i>
-                      <span>New Quote</span>
+                      <span>New quote</span>
                     </a>
                   <% } %>
                 </div>
@@ -744,7 +855,7 @@
       <section class="card proj-section" data-section="team">
         <div class="proj-card-header">
           <div class="proj-card-heading">
-            <h2 class="card-title">Assigned Team</h2>
+            <h2 class="card-title">Assigned team</h2>
             <span class="proj-card-meta"><%= memberList.length %> assigned</span>
           </div>
           <div class="proj-card-actions">
@@ -772,11 +883,11 @@
                       <strong class="proj-item-title"><%= fullName %></strong>
                       <span class="badge badge-info proj-badge-compact"><%= member.project_role || 'Contributor' %></span>
                       <% if (member.source === 'task') { %>
-                        <span class="badge badge-subtle proj-badge-compact" title="Assigned via active project task">Via Task</span>
+                        <span class="badge badge-subtle proj-badge-compact" title="Assigned via active project task">Via task</span>
                       <% } %>
                     </div>
                     <div class="proj-item-sub">
-                      <span><%= member.email || (member.role ? member.role.replace(/_/g, ' ') : 'Member') %></span>
+                      <span><%= member.email || (member.role ? humanize(member.role) : 'Member') %></span>
                       <% if (member.phone) { %>
                         <span class="proj-detail-only"> &middot; <%= member.phone %></span>
                       <% } %>
@@ -793,7 +904,7 @@
                           title="Remove from project"
                           aria-label="Remove <%= fullName %> from project"
                           data-confirm-form="removeMemberForm-<%= member.user_id %>"
-                          data-confirm-title="Remove Team Member"
+                          data-confirm-title="Remove team member"
                           data-confirm-message="Remove <%= fullName %> from this project?"
                           data-confirm-label="Remove">
                           <i class="uil uil-user-minus"></i>
@@ -879,7 +990,7 @@
                   <button
                     type="button"
                     class="btn btn-xs btn-secondary btn-preview-doc"
-                    title="Preview Document"
+                    title="Preview document"
                     aria-label="Preview <%= doc.name %>"
                     data-doc-id="<%= doc.id %>"
                     data-doc-name="<%= doc.name %>"
@@ -893,8 +1004,8 @@
                     <i class="uil uil-eye"></i>
                     <span class="proj-detail-only">Preview</span>
                   </button>
-                  <a href="/projects/<%= project.id %>/documents/<%= doc.id %>/download" class="btn btn-xs btn-secondary" title="Download Document" aria-label="Download <%= doc.name %>">
-                    <i class="uil uil-download-alt"></i>
+                  <a href="/projects/<%= project.id %>/documents/<%= doc.id %>/download" class="btn btn-xs btn-secondary" title="Download document" aria-label="Download <%= doc.name %>">
+                    <i class="uil uil-file-download-alt"></i>
                     <span class="proj-detail-only">Download</span>
                   </a>
                   <% if (canManageProject) { %>
@@ -902,10 +1013,10 @@
                       <button
                         type="button"
                         class="btn btn-xs btn-ghost-danger"
-                        title="Delete Document"
+                        title="Delete document"
                         aria-label="Delete <%= doc.name %>"
                         data-confirm-form="deleteDocForm-<%= doc.id %>"
-                        data-confirm-title="Delete Document"
+                        data-confirm-title="Delete document"
                         data-confirm-message="Delete &quot;<%= doc.name %>&quot; from this project?"
                         data-confirm-label="Delete File">
                         <i class="uil uil-trash-alt"></i>
@@ -946,26 +1057,26 @@
     <div class="modal">
       <div class="modal-header">
         <div>
-          <h3 class="modal-title" id="addTaskModalTitle">Add New Task</h3>
+          <h3 class="modal-title" id="addTaskModalTitle">Add new task</h3>
           <p class="text-xs text-muted m-0">Create a deliverable or milestone for <%= project.name %></p>
         </div>
         <button type="button" class="modal-close" data-close-modal="modalAddTask" aria-label="Close modal">
-          <i class="uil uil-times" style="font-size: 1.25rem;"></i>
+          <i class="uil uil-times modal-close-icon"></i>
         </button>
       </div>
       <form action="/projects/<%= project.id %>/tasks" method="POST">
         <!-- TODO(security): Add CSRF synchronizer token when CSRF middleware is enabled globally -->
         <div class="modal-body form-stack">
           <div class="form-group">
-            <label class="form-label" for="taskTitle">Task Title *</label>
+            <label class="form-label" for="taskTitle">Task title *</label>
             <input type="text" class="form-input" id="taskTitle" name="title" required maxlength="255" placeholder="e.g. Finalize homepage wireframes">
           </div>
 
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="assignedToId">Assign To</label>
+              <label class="form-label" for="assignedToId">Assign to</label>
               <select class="form-select" id="assignedToId" name="assignedToId">
-                <option value="">-- Unassigned --</option>
+                <option value="">Unassigned</option>
                 <% if (teamUsers && teamUsers.length > 0) { %>
                   <% teamUsers.forEach(function(u) { %>
                     <option value="<%= u.id %>"><%= u.first_name %> <%= u.last_name %> (<%= u.role %>)</option>
@@ -984,23 +1095,39 @@
             </div>
           </div>
 
-          <div class="form-row proj-modal-row-dt">
+          <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="dueDateDate">Due Date &amp; Time</label>
+              <label class="form-label" for="taskStartDate">Start date</label>
+              <input type="date" class="form-input" id="taskStartDate" name="startDate">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="dueDateDate">Due date &amp; time</label>
               <div class="fb-datetime-pair" data-datetime-pair>
                 <input type="hidden" id="dueDate" name="dueDate" data-dt-hidden>
                 <input type="date" class="form-input" id="dueDateDate" data-dt-date placeholder="Select due date">
                 <input type="time" class="form-input" id="dueDateTime" data-dt-time placeholder="Time">
               </div>
             </div>
+          </div>
+
+          <div class="form-row">
             <div class="form-group">
-              <label class="form-label" for="estimatedHours">Est. Hours</label>
+              <label class="form-label" for="taskDependsOn">Depends on (predecessor)</label>
+              <select class="form-select" id="taskDependsOn" name="dependsOnTaskId">
+                <option value="">No dependency</option>
+                <% taskList.forEach(function(depTask) { %>
+                  <option value="<%= depTask.id %>"><%= depTask.title %></option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="estimatedHours">Est. hours</label>
               <input type="number" step="0.25" min="0" class="form-input" id="estimatedHours" name="estimatedHours" placeholder="e.g. 4">
             </div>
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="taskDesc">Details / Notes</label>
+            <label class="form-label" for="taskDesc">Details / notes</label>
             <textarea class="form-input" id="taskDesc" name="description" rows="3" placeholder="Brief technical or delivery notes..."></textarea>
           </div>
         </div>
@@ -1008,7 +1135,7 @@
           <button type="button" class="btn btn-secondary" data-close-modal="modalAddTask">Cancel</button>
           <button type="submit" class="btn btn-primary">
             <i class="uil uil-plus"></i>
-            <span>Add Task</span>
+            <span>Add task</span>
           </button>
         </div>
       </form>
@@ -1022,23 +1149,23 @@
     <div class="modal">
       <div class="modal-header">
         <div>
-          <h3 class="modal-title" id="uploadDocModalTitle">Upload Project Document</h3>
+          <h3 class="modal-title" id="uploadDocModalTitle">Upload project document</h3>
           <p class="text-xs text-muted m-0">Attach contracts, blueprints, specs, or deliverables (max 15 MB)</p>
         </div>
         <button type="button" class="modal-close" data-close-modal="modalUploadDocument" aria-label="Close modal">
-          <i class="uil uil-times" style="font-size: 1.25rem;"></i>
+          <i class="uil uil-times modal-close-icon"></i>
         </button>
       </div>
       <form action="/projects/<%= project.id %>/documents" method="POST" enctype="multipart/form-data">
         <!-- TODO(security): Add CSRF synchronizer token when CSRF middleware is enabled globally -->
         <div class="modal-body form-stack">
           <div class="form-group">
-            <label class="form-label" for="documentName">Document Title (Optional)</label>
+            <label class="form-label" for="documentName">Document title (optional)</label>
             <input type="text" class="form-input" id="documentName" name="documentName" placeholder="Leave blank to use original filename">
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="projectDocFile">Select File *</label>
+            <label class="form-label" for="projectDocFile">Select file *</label>
             <label class="proj-upload-dropzone" for="projectDocFile">
               <i class="uil uil-cloud-upload"></i>
               <span class="proj-upload-title" id="projUploadFileName">Choose a file to upload</span>
@@ -1051,7 +1178,7 @@
           <button type="button" class="btn btn-secondary" data-close-modal="modalUploadDocument">Cancel</button>
           <button type="submit" class="btn btn-primary">
             <i class="uil uil-cloud-upload"></i>
-            <span>Upload Document</span>
+            <span>Upload document</span>
           </button>
         </div>
       </form>
@@ -1067,23 +1194,23 @@
     <div class="modal">
       <div class="modal-header">
         <div>
-          <h3 class="modal-title" id="assignMemberModalTitle">Assign Team Member</h3>
+          <h3 class="modal-title" id="assignMemberModalTitle">Assign team member</h3>
           <p class="text-xs text-muted m-0">Assigned members can access this project's tasks, quotes, and invoices</p>
         </div>
         <button type="button" class="modal-close" data-close-modal="modalAssignMember" aria-label="Close modal">
-          <i class="uil uil-times" style="font-size: 1.25rem;"></i>
+          <i class="uil uil-times modal-close-icon"></i>
         </button>
       </div>
       <form action="/projects/<%= project.id %>/members" method="POST">
         <!-- TODO(security): Add CSRF synchronizer token when CSRF middleware is enabled globally -->
         <div class="modal-body form-stack">
           <div class="form-group">
-            <label class="form-label" for="memberUserId">Select User *</label>
+            <label class="form-label" for="memberUserId">Select user *</label>
             <select class="form-select" id="memberUserId" name="userId" required>
-              <option value="">-- Choose Member --</option>
+              <option value="">Choose member</option>
               <% if (usersToDisplay.length > 0) { %>
                 <% usersToDisplay.forEach(function(u) { %>
-                  <option value="<%= u.id %>"><%= u.first_name %> <%= u.last_name %> (<%= u.role ? u.role.replace(/_/g, ' ') : '' %>)</option>
+                  <option value="<%= u.id %>"><%= u.first_name %> <%= u.last_name %> (<%= u.role ? humanize(u.role) : '' %>)</option>
                 <% }); %>
               <% } else { %>
                 <option value="" disabled>No team members available</option>
@@ -1092,7 +1219,7 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="projectRole">Project Role</label>
+            <label class="form-label" for="projectRole">Project role</label>
             <input type="text" class="form-input" id="projectRole" name="roleInProject" list="project-roles-list" placeholder="e.g. Team Leader, Lead Engineer, Contributor">
             <datalist id="project-roles-list">
               <option value="Team Leader">
@@ -1114,7 +1241,7 @@
           <button type="button" class="btn btn-secondary" data-close-modal="modalAssignMember">Cancel</button>
           <button type="submit" class="btn btn-primary">
             <i class="uil uil-user-plus"></i>
-            <span>Assign to Project</span>
+            <span>Assign to project</span>
           </button>
         </div>
       </form>
@@ -1129,18 +1256,18 @@
   <div class="modal">
     <div class="modal-header">
       <div>
-        <h3 class="modal-title" id="editTaskModalTitle">Edit Task</h3>
+        <h3 class="modal-title" id="editTaskModalTitle">Edit task</h3>
         <p class="text-xs text-muted m-0" id="editTaskModalSubtitle">Update task details, assignee, schedule, and completion status</p>
       </div>
       <button type="button" class="modal-close" data-close-modal="modalEditTask" aria-label="Close modal">
-        <i class="uil uil-times" style="font-size: 1.25rem;"></i>
+        <i class="uil uil-times modal-close-icon"></i>
       </button>
     </div>
     <form id="editTaskForm" method="POST" action="">
       <!-- TODO(security): Add CSRF synchronizer token when CSRF middleware is enabled globally -->
       <div class="modal-body form-stack">
         <div class="form-group">
-          <label class="form-label" for="editTaskTitle">Task Title *</label>
+          <label class="form-label" for="editTaskTitle">Task title *</label>
           <input type="text" class="form-input" id="editTaskTitle" name="title" required maxlength="255">
         </div>
 
@@ -1148,9 +1275,9 @@
           <div class="form-group">
             <label class="form-label" for="editTaskStatus">Status</label>
             <select class="form-select" id="editTaskStatus" name="status">
-              <option value="TODO">To Do</option>
-              <option value="IN_PROGRESS">In Progress</option>
-              <option value="IN_REVIEW">In Review</option>
+              <option value="TODO">To do</option>
+              <option value="IN_PROGRESS">In progress</option>
+              <option value="IN_REVIEW">In review</option>
               <option value="COMPLETED">Completed</option>
               <option value="BLOCKED">Blocked</option>
             </select>
@@ -1168,9 +1295,9 @@
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="editTaskAssignedToId">Assign To</label>
+            <label class="form-label" for="editTaskAssignedToId">Assign to</label>
             <select class="form-select" id="editTaskAssignedToId" name="assignedToId">
-              <option value="">-- Unassigned --</option>
+              <option value="">Unassigned</option>
               <% if (teamUsers && teamUsers.length > 0) { %>
                 <% teamUsers.forEach(function(u) { %>
                   <option value="<%= u.id %>"><%= u.first_name %> <%= u.last_name %> (<%= u.role %>)</option>
@@ -1179,7 +1306,18 @@
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label" for="editTaskDueDateDate">Due Date &amp; Time</label>
+            <label class="form-label" for="editTaskProgressPct">Progress (%)</label>
+            <input type="number" min="0" max="100" step="5" class="form-input" id="editTaskProgressPct" name="progressPct" placeholder="0 – 100">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="editTaskStartDate">Start date</label>
+            <input type="date" class="form-input" id="editTaskStartDate" name="startDate">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="editTaskDueDateDate">Due date &amp; time</label>
             <div class="fb-datetime-pair" data-datetime-pair>
               <input type="hidden" id="editTaskDueDate" name="dueDate" data-dt-hidden>
               <input type="date" class="form-input" id="editTaskDueDateDate" data-dt-date placeholder="Select due date">
@@ -1188,19 +1326,29 @@
           </div>
         </div>
 
+        <div class="form-group">
+          <label class="form-label" for="editTaskDependsOn">Depends on (predecessor task)</label>
+          <select class="form-select" id="editTaskDependsOn" name="dependsOnTaskId">
+            <option value="">No dependency</option>
+            <% taskList.forEach(function(depTask) { %>
+              <option value="<%= depTask.id %>"><%= depTask.title %></option>
+            <% }); %>
+          </select>
+        </div>
+
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="editTaskEstimatedHours">Estimated Hours</label>
+            <label class="form-label" for="editTaskEstimatedHours">Estimated hours</label>
             <input type="number" step="0.25" min="0" class="form-input" id="editTaskEstimatedHours" name="estimatedHours" placeholder="0">
           </div>
           <div class="form-group">
-            <label class="form-label" for="editTaskActualHours">Actual Hours</label>
+            <label class="form-label" for="editTaskActualHours">Actual hours</label>
             <input type="number" step="0.25" min="0" class="form-input" id="editTaskActualHours" name="actualHours" placeholder="0">
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="editTaskDescription">Details / Notes</label>
+          <label class="form-label" for="editTaskDescription">Details / notes</label>
           <textarea class="form-input" id="editTaskDescription" name="description" rows="3" placeholder="Brief technical or delivery notes..."></textarea>
         </div>
       </div>
@@ -1208,7 +1356,7 @@
         <button type="button" class="btn btn-secondary" data-close-modal="modalEditTask">Cancel</button>
         <button type="submit" class="btn btn-primary">
           <i class="uil uil-check"></i>
-          <span>Save Task</span>
+          <span>Save task</span>
         </button>
       </div>
     </form>
@@ -1221,9 +1369,9 @@
 <div class="modal-overlay" id="modalConfirmAction" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
   <div class="modal modal-sm">
     <div class="modal-header">
-      <h3 class="modal-title" id="confirmModalTitle">Confirm Action</h3>
+      <h3 class="modal-title" id="confirmModalTitle">Confirm action</h3>
       <button type="button" class="modal-close" data-close-modal="modalConfirmAction" aria-label="Close modal">
-        <i class="uil uil-times" style="font-size: 1.25rem;"></i>
+        <i class="uil uil-times modal-close-icon"></i>
       </button>
     </div>
     <div class="modal-body">
@@ -1243,7 +1391,7 @@
   <div class="modal doc-preview-modal">
     <div class="doc-preview-header">
       <div class="doc-preview-title-block">
-        <h3 class="doc-preview-title" id="docPreviewTitle">Document Preview</h3>
+        <h3 class="doc-preview-title" id="docPreviewTitle">Document preview</h3>
         <div class="doc-preview-meta" id="docPreviewMeta"></div>
       </div>
       <div class="doc-preview-toolbar">
@@ -1272,14 +1420,14 @@
         </button>
         <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary hidden" id="docPreviewOpenTabBtn" title="Open in new tab">
           <i class="uil uil-external-link-alt"></i>
-          <span>Open in Tab</span>
+          <span>Open in tab</span>
         </a>
         <a href="#" class="btn btn-sm btn-primary" id="docPreviewDownloadBtn" title="Download file">
-          <i class="uil uil-download-alt"></i>
+          <i class="uil uil-file-download-alt"></i>
           <span>Download</span>
         </a>
         <button type="button" class="modal-close" data-close-modal="modalPreviewDocument" aria-label="Close preview">
-          <i class="uil uil-times" style="font-size: 1.35rem;"></i>
+          <i class="uil uil-times modal-close-icon-lg"></i>
         </button>
       </div>
     </div>
@@ -1287,4 +1435,41 @@
   </div>
 </div>
 
-<script src="/js/project-detail.js?v=3.0"></script>
+<%
+  const _ganttPayload = {
+    project: {
+      id: project.id,
+      name: project.name,
+      code: project.code,
+      status: project.status,
+      startDate: project.start_date ? new Date(project.start_date).toISOString() : null,
+      endDate: project.end_date ? new Date(project.end_date).toISOString() : null,
+    },
+    canEdit: Boolean(allowTaskEdits),
+    tasks: taskList.map(function(gt) {
+      const aName = gt.first_name ? (gt.first_name + ' ' + (gt.last_name || '')).trim() : 'Unassigned';
+      const aInit = gt.first_name ? ((gt.first_name[0] || '') + ((gt.last_name && gt.last_name[0]) || '')).toUpperCase() : '';
+      return {
+        id: gt.id,
+        title: gt.title,
+        description: gt.description || '',
+        status: gt.status,
+        priority: gt.priority,
+        assigneeId: gt.assigned_to_id || '',
+        assigneeName: aName,
+        assigneeInitials: aInit,
+        startDate: gt.start_date ? new Date(gt.start_date).toISOString() : null,
+        dueDate: gt.due_date ? new Date(gt.due_date).toISOString() : null,
+        createdAt: gt.created_at ? new Date(gt.created_at).toISOString() : null,
+        progressPct: gt.progress_pct != null ? Number(gt.progress_pct) : (gt.status === 'COMPLETED' ? 100 : 0),
+        dependsOnTaskId: gt.depends_on_task_id || null,
+        estimatedHours: gt.estimated_hours != null ? parseFloat(gt.estimated_hours) : null,
+        actualHours: gt.actual_hours != null ? parseFloat(gt.actual_hours) : null,
+        editAction: '/projects/' + project.id + '/tasks/' + gt.id + '/edit',
+      };
+    }),
+  };
+%>
+<script type="application/json" id="projectGanttData"><%- JSON.stringify(_ganttPayload).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026') %></script>
+<script src="/js/project-detail.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
+<script src="/js/project-gantt.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

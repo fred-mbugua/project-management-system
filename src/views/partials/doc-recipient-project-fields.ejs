@@ -34,13 +34,13 @@
 
     <div class="form-group">
       <div class="flex-between gap-2">
-        <label class="form-label" for="projectId">Project (Optional)</label>
+        <label class="form-label" for="projectId">Project (optional)</label>
         <% if (typeof isPayPerDocMode === 'undefined' || !isPayPerDocMode) { %>
           <button type="button" class="btn-link-xs" id="btnToggleQuickProject">+ Quick Project</button>
         <% } %>
       </div>
       <select class="form-select" id="projectId" name="projectId">
-        <option value="">-- Standalone (No Project Required) --</option>
+        <option value="">Standalone (no project required)</option>
         <% if (Array.isArray(projects) && projects.length > 0) { %>
           <% projects.forEach(function(p) { %>
             <option value="<%= p.id %>" <%= currentProjectId === p.id ? 'selected' : '' %>><%= p.code %> - <%= p.name %></option>
@@ -63,11 +63,11 @@
       <div class="doc-mode-toggle" role="tablist" aria-label="Client selection mode">
         <button type="button" class="doc-mode-btn <%= initialMode === 'existing' ? 'is-active' : '' %>" data-client-mode-btn="existing">
           <i class="uil uil-users-alt"></i>
-          <span>Saved Client</span>
+          <span>Saved client</span>
         </button>
         <button type="button" class="doc-mode-btn <%= initialMode === 'new' ? 'is-active' : '' %>" data-client-mode-btn="new">
           <i class="uil uil-user-plus"></i>
-          <span>Quick / New Client</span>
+          <span>Quick / new client</span>
         </button>
       </div>
     </div>
@@ -77,9 +77,9 @@
     <!-- Mode A: Select Existing Client -->
     <div id="clientModeExisting" class="<%= initialMode === 'existing' ? '' : 'hidden' %>">
       <div class="form-group m-0">
-        <label class="form-label" for="clientId">Select Client *</label>
+        <label class="form-label" for="clientId">Select client *</label>
         <select class="form-select" id="clientId" name="clientId" <%= initialMode === 'existing' ? 'required' : '' %>>
-          <option value="">-- Choose Saved Client --</option>
+          <option value="">Choose saved client</option>
           <% if (hasSavedClients) { %>
             <% clients.forEach(function(c) { %>
               <option value="<%= c.id %>" <%= currentClientId === c.id ? 'selected' : '' %>><%= c.name %><%= c.kra_pin ? (' (' + c.kra_pin + ')') : '' %></option>
@@ -96,7 +96,7 @@
     <div id="clientModeNew" class="form-stack <%= initialMode === 'new' ? '' : 'hidden' %>">
       <div class="form-row">
         <div class="form-group">
-          <label class="form-label" for="recipientName">Client / Business Name *</label>
+          <label class="form-label" for="recipientName">Client / business name *</label>
           <input
             type="text"
             class="form-input"
@@ -108,7 +108,7 @@
           >
         </div>
         <div class="form-group">
-          <label class="form-label" for="recipientPhone">Phone Number (Optional)</label>
+          <label class="form-label" for="recipientPhone">Phone number (optional)</label>
           <input
             type="tel"
             class="form-input"
@@ -122,7 +122,7 @@
 
       <div class="form-row-3">
         <div class="form-group">
-          <label class="form-label" for="recipientEmail">Email (Optional)</label>
+          <label class="form-label" for="recipientEmail">Email (optional)</label>
           <input
             type="email"
             class="form-input"
@@ -133,7 +133,7 @@
           >
         </div>
         <div class="form-group">
-          <label class="form-label" for="recipientAddress">Address / City (Optional)</label>
+          <label class="form-label" for="recipientAddress">Address / city (optional)</label>
           <input
             type="text"
             class="form-input"
@@ -144,14 +144,14 @@
           >
         </div>
         <div class="form-group">
-          <label class="form-label" for="recipientKraPin">KRA PIN (Optional)</label>
+          <label class="form-label" for="recipientKraPin">Tax ID (optional)</label>
           <input
             type="text"
             class="form-input"
             id="recipientKraPin"
             name="recipientKraPin"
             value="<%= (typeof initialRecipientKraPin !== 'undefined' && initialRecipientKraPin) ? initialRecipientKraPin : '' %>"
-            placeholder="e.g. P051234567X"
+            placeholder="e.g. A123456789"
           >
         </div>
       </div>
@@ -164,61 +164,4 @@
   </div>
 </div>
 
-<script>
-  (function () {
-    function initDocMetaBuilder() {
-      var picker = document.getElementById('docClientPicker');
-      if (!picker) return;
-      var modeInput = document.getElementById('clientModeInput');
-      var existingBox = document.getElementById('clientModeExisting');
-      var newBox = document.getElementById('clientModeNew');
-      var clientSelect = document.getElementById('clientId');
-      var recipientInput = document.getElementById('recipientName');
-      var modeBtns = picker.querySelectorAll('[data-client-mode-btn]');
-
-      function setMode(mode) {
-        if (modeInput) modeInput.value = mode;
-        var isNew = mode === 'new';
-        if (existingBox) existingBox.classList.toggle('hidden', isNew);
-        if (newBox) newBox.classList.toggle('hidden', !isNew);
-        if (clientSelect) {
-          clientSelect.required = !isNew;
-          clientSelect.disabled = isNew;
-          if (window.PlatformUI && typeof window.PlatformUI.syncSelect === 'function') {
-            window.PlatformUI.syncSelect(clientSelect);
-          }
-        }
-        if (recipientInput) recipientInput.required = isNew;
-        modeBtns.forEach(function (b) {
-          b.classList.toggle('is-active', b.getAttribute('data-client-mode-btn') === mode);
-        });
-      }
-
-      setMode(picker.getAttribute('data-initial-mode') || 'existing');
-
-      modeBtns.forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          setMode(btn.getAttribute('data-client-mode-btn') || 'existing');
-        });
-      });
-
-      var quickProjBtn = document.getElementById('btnToggleQuickProject');
-      var quickProjBox = document.getElementById('quickProjectBox');
-      var quickProjInput = document.getElementById('quickProjectName');
-      if (quickProjBtn && quickProjBox) {
-        quickProjBtn.addEventListener('click', function () {
-          var isHidden = quickProjBox.classList.toggle('hidden');
-          quickProjBtn.textContent = isHidden ? '+ Quick Project' : 'Cancel Quick Project';
-          if (!isHidden && quickProjInput) quickProjInput.focus();
-          if (isHidden && quickProjInput) quickProjInput.value = '';
-        });
-      }
-    }
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initDocMetaBuilder);
-    } else {
-      initDocMetaBuilder();
-    }
-  })();
-</script>
+<script src="/js/doc-recipient-project-fields.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

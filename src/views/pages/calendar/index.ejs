@@ -1,64 +1,518 @@
 <!-- ═══════════════════════════════════════════════════════════════════
-     Unified Timeline Calendar View
+     Operations Calendar & External Calendar Integrations
      ═══════════════════════════════════════════════════════════════════ -->
 
-<div class="calendar-page">
+<link rel="stylesheet" href="/css/calendar.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+
+<div class="cal-page" id="calendarApp" data-can-manage="<%= canManageCalendar ? 'true' : 'false' %>">
+  <!-- Page Header -->
   <div class="page-header">
     <div class="page-title-group">
-      <h1 class="page-title">Schedule &amp; Deadlines</h1>
-      <p class="page-subtitle">Project milestones, task deadlines, invoices, and maintenance renewals.</p>
+      <h1 class="page-title">Operations calendar</h1>
     </div>
-  </div>
-
-  <div class="card">
-    <div class="card-header">
-      <h2 class="card-title">Upcoming Schedule</h2>
-    </div>
-    <div class="card-body">
-      <% if (events && events.length > 0) { %>
-        <div class="timeline-list">
-          <% events.forEach(function(ev) { %>
-            <div class="timeline-item">
-              <!-- Date Box -->
-              <div class="timeline-date-box">
-                <div class="timeline-month">
-                  <%= ev.date.toLocaleDateString('en-US', { month: 'short' }) %>
-                </div>
-                <div class="timeline-day">
-                  <%= ev.date.getDate() %>
-                </div>
-              </div>
-
-              <!-- Event Info -->
-              <div class="timeline-content">
-                <div class="timeline-header-group">
-                  <span class="badge <%= ev.badgeClass %>"><%= ev.type %></span>
-                  <span class="timeline-title"><%= ev.title %></span>
-                </div>
-                <div class="timeline-detail">
-                  <%= ev.detail %>
-                </div>
-              </div>
-
-              <!-- Action Link -->
-              <div class="timeline-action">
-                <a href="<%= ev.link %>" class="btn btn-sm btn-secondary">
-                  <i class="uil uil-eye"></i>
-                  <span>View</span>
-                </a>
-              </div>
-            </div>
-          <% }); %>
-        </div>
-      <% } else { %>
-        <div class="empty-state">
-          <div class="empty-state-icon">
-            <i class="uil uil-calendar-slash"></i>
-          </div>
-          <h4 class="empty-state-title">No upcoming milestones or deadlines</h4>
-          <p class="empty-state-text">All scheduled projects and invoices are currently up to date.</p>
-        </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-secondary" id="btnOpenIntegrations">
+        <i class="uil uil-sync"></i>
+        <span>Connect calendars</span>
+      </button>
+      <% if (canManageCalendar) { %>
+        <button type="button" class="btn btn-primary" id="btnOpenNewEvent">
+          <i class="uil uil-plus"></i>
+          <span>New event</span>
+        </button>
       <% } %>
     </div>
   </div>
+
+  <!-- Summary Metrics Strip -->
+  <div class="cal-summary-grid">
+    <div class="cal-stat-card">
+      <div class="cal-stat-meta">
+        <span class="cal-stat-label">Overdue</span>
+        <strong class="cal-stat-value<%= metrics.overdueCount > 0 ? ' is-danger' : '' %>" id="calStatOverdue"><%= metrics.overdueCount %></strong>
+      </div>
+    </div>
+
+    <div class="cal-stat-card">
+      <div class="cal-stat-meta">
+        <span class="cal-stat-label">Due today</span>
+        <strong class="cal-stat-value" id="calStatToday"><%= metrics.todayCount %></strong>
+      </div>
+    </div>
+
+    <div class="cal-stat-card">
+      <div class="cal-stat-meta">
+        <span class="cal-stat-label">Next 7 days</span>
+        <strong class="cal-stat-value" id="calStatNext7"><%= metrics.next7DaysCount %></strong>
+      </div>
+    </div>
+
+    <div class="cal-stat-card">
+      <div class="cal-stat-meta">
+        <span class="cal-stat-label">This month</span>
+        <strong class="cal-stat-value" id="calStatMonth"><%= metrics.thisMonthCount %></strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace Grid -->
+  <div class="cal-workspace">
+    <!-- Left: Interactive Calendar Surface -->
+    <section class="card cal-main-card">
+      <!-- Navigation & View Switcher Toolbar -->
+      <div class="cal-toolbar">
+        <div class="cal-nav-group">
+          <div class="cal-nav-steppers">
+            <button type="button" class="btn btn-sm btn-secondary" id="btnCalPrev" aria-label="Previous period" title="Previous period">
+              <i class="uil uil-angle-left"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnCalToday">Today</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnCalNext" aria-label="Next period" title="Next period">
+              <i class="uil uil-angle-right"></i>
+            </button>
+          </div>
+          <h2 class="cal-period-title" id="calPeriodTitle">Loading...</h2>
+          <div class="cal-year-control" role="group" aria-label="Switch calendar year">
+            <button type="button" class="cal-year-step" id="btnCalPrevYear" aria-label="Previous year" title="Previous year">
+              <i class="uil uil-angle-double-left"></i>
+            </button>
+            <select id="calYearSelect" class="cal-year-select" aria-label="Jump to year">
+              <% const _calNowYear = new Date().getFullYear(); %>
+              <% for (let _yr = _calNowYear - 5; _yr <= _calNowYear + 5; _yr++) { %>
+                <option value="<%= _yr %>" <%= _yr === _calNowYear ? 'selected' : '' %>><%= _yr %></option>
+              <% } %>
+            </select>
+            <button type="button" class="cal-year-step" id="btnCalNextYear" aria-label="Next year" title="Next year">
+              <i class="uil uil-angle-double-right"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="cal-toolbar-right">
+          <div class="cal-view-segmented" role="tablist" aria-label="Calendar view">
+            <button type="button" class="cal-view-btn is-active" data-cal-view="month" role="tab" aria-selected="true">Month</button>
+            <button type="button" class="cal-view-btn" data-cal-view="week" role="tab" aria-selected="false">Week</button>
+            <button type="button" class="cal-view-btn" data-cal-view="year" role="tab" aria-selected="false">Year</button>
+            <button type="button" class="cal-view-btn" data-cal-view="agenda" role="tab" aria-selected="false">Agenda</button>
+          </div>
+          <a href="/calendar/export.ics" class="btn btn-sm btn-secondary" title="Download all upcoming events as .ics">
+            <i class="uil uil-import"></i>
+            <span>Export .ics</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Category Filters & Search -->
+      <div class="cal-filter-bar">
+        <div class="cal-filter-pills" id="calCategoryFilters">
+          <button type="button" class="cal-filter-pill is-active" data-cal-cat="ALL">All</button>
+          <button type="button" class="cal-filter-pill" data-cal-cat="PROJECT">
+            <span class="cal-cat-dot cal-dot-project" aria-hidden="true"></span>Projects
+          </button>
+          <button type="button" class="cal-filter-pill" data-cal-cat="TASK">
+            <span class="cal-cat-dot cal-dot-task" aria-hidden="true"></span>Tasks
+          </button>
+          <button type="button" class="cal-filter-pill" data-cal-cat="INVOICE">
+            <span class="cal-cat-dot cal-dot-invoice" aria-hidden="true"></span>Invoices
+          </button>
+          <button type="button" class="cal-filter-pill" data-cal-cat="MAINTENANCE">
+            <span class="cal-cat-dot cal-dot-maintenance" aria-hidden="true"></span>Maintenance
+          </button>
+          <button type="button" class="cal-filter-pill" data-cal-cat="CUSTOM">
+            <span class="cal-cat-dot cal-dot-custom" aria-hidden="true"></span>Events
+          </button>
+        </div>
+
+        <div class="cal-search-wrap">
+          <i class="uil uil-search" aria-hidden="true"></i>
+          <input type="search" id="calSearchInput" class="cal-search-input" placeholder="Filter by title, client, or project...">
+        </div>
+      </div>
+
+      <!-- Loading Indicator -->
+      <div class="cal-loading-strip" id="calLoadingStrip" aria-live="polite">
+        <i class="uil uil-spinner-alt"></i>
+        <span>Updating schedule...</span>
+      </div>
+
+      <!-- Calendar Mount Container -->
+      <div id="calViewContainer"></div>
+    </section>
+
+    <!-- Right Rail: Day Inspector & External Sync Status -->
+    <aside class="cal-rail">
+      <!-- Day Inspector -->
+      <div class="card">
+        <div class="card-header flex-between gap-2">
+          <div>
+            <h2 class="card-title" id="calInspectorTitle">Selected day</h2>
+            <p class="text-xs text-muted m-0" id="calInspectorSubtitle">Click any date to inspect scheduled items.</p>
+          </div>
+          <% if (canManageCalendar) { %>
+            <button type="button" class="btn btn-xs btn-secondary" id="btnAddOnSelectedDay" title="Schedule event on selected date">
+              <i class="uil uil-plus"></i>
+            </button>
+          <% } %>
+        </div>
+        <div class="card-body">
+          <div class="cal-inspector-list" id="calInspectorList"></div>
+        </div>
+      </div>
+
+      <!-- Calendar Integrations Quick Card -->
+      <% if (integrations) { %>
+        <div class="card cal-external-card">
+          <div class="card-header">
+            <h2 class="card-title">External calendars</h2>
+          </div>
+          <div class="card-body">
+            <div class="cal-sync-row">
+              <div class="cal-sync-info">
+                <div class="cal-sync-name">Google Calendar</div>
+                <div class="cal-sync-sub"<% if (integrations.google.connected && integrations.google.externalEmail) { %> title="<%= integrations.google.externalEmail %>"<% } %>>
+                  <% if (integrations.google.connected) { %>
+                    <%= integrations.google.externalEmail || 'Connected' %>
+                  <% } else { %>
+                    Not connected
+                  <% } %>
+                </div>
+              </div>
+              <div class="cal-sync-action">
+                <% if (integrations.google.connected) { %>
+                  <button type="button" class="btn btn-xs btn-primary" id="btnRailGoogleSync">
+                    <i class="uil uil-sync"></i>
+                    <span>Sync</span>
+                  </button>
+                <% } else if (integrations.google.oauthConfigured) { %>
+                  <a href="/calendar/integrations/google/connect" class="btn btn-xs btn-secondary">Connect</a>
+                <% } else { %>
+                  <button type="button" class="btn btn-xs btn-secondary" data-open-integrations="true">Use iCal</button>
+                <% } %>
+              </div>
+            </div>
+
+            <div class="cal-sync-row">
+              <div class="cal-sync-info">
+                <div class="cal-sync-name">Apple &amp; Outlook (iCal)</div>
+                <div class="cal-sync-sub" title="Live .ics subscription feed">Live .ics subscription feed</div>
+              </div>
+              <div class="cal-sync-action">
+                <button type="button" class="btn btn-xs btn-secondary" id="btnRailCopyIcal" data-ical-url="<%= integrations.feed.icalHttpsUrl %>">
+                  <i class="uil uil-copy"></i>
+                  <span>Copy URL</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="cal-sync-footer">
+              <button type="button" class="btn btn-sm btn-secondary btn-block" data-open-integrations="true">
+                <i class="uil uil-setting"></i>
+                <span>Manage integrations</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      <% } %>
+    </aside>
+  </div>
 </div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     Event Detail Modal
+     ═══════════════════════════════════════════════════════════════════ -->
+<div id="modalEventDetail" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="eventDetailTitle">
+  <div class="modal modal-w-600">
+    <div class="modal-header">
+      <h3 class="modal-title" id="eventDetailTitle">Event details</h3>
+      <button type="button" class="modal-close" data-close-cal-modal="modalEventDetail" aria-label="Close modal">
+        <i class="uil uil-times"></i>
+      </button>
+    </div>
+    <div class="modal-body form-stack">
+      <div class="cal-modal-meta">
+        <div>
+          <span class="cal-modal-meta-label">Category</span>
+          <span class="cal-modal-meta-val" id="detailCategory">—</span>
+        </div>
+        <div>
+          <span class="cal-modal-meta-label">Scheduled Date</span>
+          <span class="cal-modal-meta-val" id="detailDate">—</span>
+        </div>
+      </div>
+
+      <div>
+        <span class="cal-modal-meta-label mb-1">Summary</span>
+        <p class="text-sm m-0" id="detailDescription">—</p>
+      </div>
+
+      <div>
+        <span class="cal-modal-meta-label mb-2">Add to External Calendar</span>
+        <div class="cal-external-links">
+          <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-secondary" id="detailGoogleLink">
+            <i class="uil uil-calendar-alt"></i>
+            <span>Google Calendar</span>
+          </a>
+          <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-secondary" id="detailOutlookLink">
+            <i class="uil uil-envelope-alt"></i>
+            <span>Outlook web</span>
+          </a>
+          <a href="#" class="btn btn-xs btn-secondary" id="detailIcsLink">
+            <i class="uil uil-import"></i>
+            <span>Apple / Outlook (.ics)</span>
+          </a>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer flex-between">
+      <div>
+        <button type="button" class="btn btn-sm btn-outline-danger hidden" id="btnDeleteCustomEvent">
+          <i class="uil uil-trash-alt"></i>
+          <span>Delete event</span>
+        </button>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" class="btn btn-sm btn-secondary" data-close-cal-modal="modalEventDetail">Close</button>
+        <a href="#" class="btn btn-sm btn-primary" id="detailOpenRecordLink">
+          <i class="uil uil-external-link-alt"></i>
+          <span>Open record</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     New Workspace Event Modal
+     ═══════════════════════════════════════════════════════════════════ -->
+<% if (canManageCalendar) { %>
+<div id="modalNewEvent" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="newEventTitle">
+  <div class="modal modal-w-600">
+    <div class="modal-header">
+      <h3 class="modal-title" id="newEventTitle">Schedule calendar event</h3>
+      <button type="button" class="modal-close" data-close-cal-modal="modalNewEvent" aria-label="Close modal">
+        <i class="uil uil-times"></i>
+      </button>
+    </div>
+    <form id="newCalendarEventForm">
+      <div class="modal-body form-stack">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="evTitle" class="form-label">Event title *</label>
+            <input type="text" id="evTitle" name="title" class="form-input" placeholder="e.g. Client Site Handover" required maxlength="255">
+          </div>
+          <div class="form-group">
+            <label for="evType" class="form-label">Event type</label>
+            <select id="evType" name="eventType" class="form-select">
+              <option value="MEETING">Meeting</option>
+              <option value="SITE_VISIT">Site visit</option>
+              <option value="DEADLINE">Deadline</option>
+              <option value="BILLING">Billing review</option>
+              <option value="REMINDER">Reminder</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="evStartDate" class="form-label">Date *</label>
+            <input type="date" id="evStartDate" name="startDate" class="form-input" required>
+          </div>
+          <div class="form-group">
+            <label for="evStartTime" class="form-label">Start time</label>
+            <input type="time" id="evStartTime" name="startTime" class="form-input">
+          </div>
+          <div class="form-group">
+            <label for="evEndTime" class="form-label">End time</label>
+            <input type="time" id="evEndTime" name="endTime" class="form-input">
+          </div>
+        </div>
+
+        <label class="form-check">
+          <input type="checkbox" id="evAllDay" name="allDay" class="form-check-input" checked>
+          <span class="form-check-label">All-day event</span>
+        </label>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="evClientId" class="form-label">Client (optional)</label>
+            <select id="evClientId" name="clientId" class="form-select">
+              <option value="">None</option>
+              <% if (clients && clients.length > 0) { %>
+                <% clients.forEach(function(c) { %>
+                  <option value="<%= c.id %>"><%= c.name %></option>
+                <% }); %>
+              <% } %>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="evProjectId" class="form-label">Project (optional)</label>
+            <select id="evProjectId" name="projectId" class="form-select">
+              <option value="">None</option>
+              <% if (projects && projects.length > 0) { %>
+                <% projects.forEach(function(p) { %>
+                  <option value="<%= p.id %>"><%= p.name %> (<%= p.code %>)</option>
+                <% }); %>
+              <% } %>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="evLocation" class="form-label">Location / meeting link</label>
+          <input type="text" id="evLocation" name="location" class="form-input" placeholder="e.g. Nairobi Office or Google Meet URL" maxlength="255">
+        </div>
+
+        <div class="form-group">
+          <label for="evDescription" class="form-label">Notes</label>
+          <textarea id="evDescription" name="description" class="form-input" rows="2" placeholder="Agenda or deliverables..."></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-cal-modal="modalNewEvent">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="btnSubmitNewEvent">
+          <i class="uil uil-check"></i>
+          <span>Save event</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+<% } %>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     Calendar Integrations Modal (Google Calendar OAuth & Universal iCal)
+     ═══════════════════════════════════════════════════════════════════ -->
+<% if (integrations) { %>
+<div id="modalCalendarIntegrations" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="integrationsModalTitle">
+  <div class="modal modal-w-680">
+    <div class="modal-header">
+      <h3 class="modal-title" id="integrationsModalTitle">Calendar integrations</h3>
+      <button type="button" class="modal-close" data-close-cal-modal="modalCalendarIntegrations" aria-label="Close modal">
+        <i class="uil uil-times"></i>
+      </button>
+    </div>
+
+    <div class="modal-body form-stack">
+      <!-- 1. Direct Google Calendar Sync -->
+      <div class="cal-integration-block">
+        <div class="cal-integration-head">
+          <div>
+            <h4 class="cal-integration-title">Google Calendar direct sync</h4>
+            <p class="text-xs text-muted m-0">Push project milestones, tasks, invoice due dates, and maintenance renewals directly to your Google Calendar.</p>
+          </div>
+          <span class="badge <%= integrations.google.connected ? 'badge-success' : 'badge-subtle' %>">
+            <%= integrations.google.connected ? 'Connected' : 'Not connected' %>
+          </span>
+        </div>
+
+        <% if (integrations.google.connected) { %>
+          <div class="text-xs text-secondary cal-integration-account">
+            Account: <strong><%= integrations.google.externalEmail || 'Google Account' %></strong>
+            <% if (integrations.google.lastSyncedAt) { %>
+              &bull; Last synced: <%= new Date(integrations.google.lastSyncedAt).toLocaleString() %>
+            <% } %>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <button type="button" class="btn btn-sm btn-primary" id="btnModalGoogleSync">
+              <i class="uil uil-sync"></i>
+              <span>Sync now</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger" id="btnGoogleDisconnect">
+              <i class="uil uil-link-broken"></i>
+              <span>Disconnect</span>
+            </button>
+          </div>
+        <% } else if (integrations.google.oauthConfigured) { %>
+          <div>
+            <a href="/calendar/integrations/google/connect" class="btn btn-sm btn-primary">
+              <i class="uil uil-google"></i>
+              <span>Connect Google Calendar</span>
+            </a>
+          </div>
+        <% } else { %>
+          <p class="text-xs text-muted m-0 cal-integration-account">
+            Google OAuth is not enabled yet. Super Admin can add Google Client ID and Secret in Platform Payment Gateways, with Redirect URI:
+            <code class="cal-code-wrap"><%= integrations.google.redirectUri %></code>
+          </p>
+        <% } %>
+
+        <div id="googleSyncFeedback" class="hidden"></div>
+      </div>
+
+      <!-- 2. Universal iCalendar (.ics) Feed -->
+      <div class="cal-integration-block">
+        <div class="cal-integration-head">
+          <div>
+            <h4 class="cal-integration-title">Universal iCalendar feed (.ics)</h4>
+            <p class="text-xs text-muted m-0">Subscribe from Apple Calendar, Microsoft Outlook, Google Calendar, or Thunderbird. Updates automatically.</p>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="icalFeedUrlInput" class="form-label">Private subscription URL</label>
+          <div class="cal-ical-input-row">
+            <input type="text" id="icalFeedUrlInput" class="form-input font-mono text-xs flex-1 min-w-0" value="<%= integrations.feed.icalHttpsUrl %>" readonly>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnCopyIcalUrl">
+              <i class="uil uil-copy"></i>
+              <span>Copy</span>
+            </button>
+          </div>
+          <p class="form-hint">Keep this URL private. Anyone with the link can view your calendar feed; regenerate it anytime to revoke old links.</p>
+        </div>
+
+        <div class="cal-external-links">
+          <a href="<%= integrations.feed.icalWebcalUrl %>" class="btn btn-xs btn-secondary" id="linkAppleCalSubscribe">
+            <i class="uil uil-apple-alt"></i>
+            <span>Apple / desktop calendar</span>
+          </a>
+          <a href="<%= integrations.feed.googleSubscribeUrl %>" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-secondary" id="linkGoogleCalSubscribe">
+            <i class="uil uil-calendar-alt"></i>
+            <span>Subscribe in Google</span>
+          </a>
+          <a href="<%= integrations.feed.outlookSubscribeUrl %>" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-secondary" id="linkOutlookCalSubscribe">
+            <i class="uil uil-envelope-alt"></i>
+            <span>Subscribe in Outlook</span>
+          </a>
+          <button type="button" class="btn btn-xs btn-outline-danger" id="btnRotateIcalToken">
+            <i class="uil uil-redo"></i>
+            <span>Regenerate URL</span>
+          </button>
+        </div>
+
+        <div class="form-stack mt-2">
+          <span class="text-xs font-semibold text-secondary">Included in your iCal feed</span>
+          <div class="cal-feed-checks">
+            <label class="form-check">
+              <input type="checkbox" class="form-check-input cal-feed-pref" data-pref="includeProjects" <%= integrations.feed.includeProjects ? 'checked' : '' %>>
+              <span class="form-check-label text-xs">Project milestones</span>
+            </label>
+            <label class="form-check">
+              <input type="checkbox" class="form-check-input cal-feed-pref" data-pref="includeTasks" <%= integrations.feed.includeTasks ? 'checked' : '' %>>
+              <span class="form-check-label text-xs">Task deadlines</span>
+            </label>
+            <label class="form-check">
+              <input type="checkbox" class="form-check-input cal-feed-pref" data-pref="includeInvoices" <%= integrations.feed.includeInvoices ? 'checked' : '' %>>
+              <span class="form-check-label text-xs">Due invoices</span>
+            </label>
+            <label class="form-check">
+              <input type="checkbox" class="form-check-input cal-feed-pref" data-pref="includeMaintenance" <%= integrations.feed.includeMaintenance ? 'checked' : '' %>>
+              <span class="form-check-label text-xs">Maintenance renewals</span>
+            </label>
+            <label class="form-check">
+              <input type="checkbox" class="form-check-input cal-feed-pref" data-pref="includeCustom" <%= integrations.feed.includeCustom ? 'checked' : '' %>>
+              <span class="form-check-label text-xs">Custom events</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" data-close-cal-modal="modalCalendarIntegrations">Done</button>
+    </div>
+  </div>
+</div>
+<% } %>
+
+<script src="/js/calendar.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

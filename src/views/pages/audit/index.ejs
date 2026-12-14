@@ -6,8 +6,7 @@
 <div class="audit-page">
   <div class="page-header">
     <div class="page-title-group">
-      <h1 class="page-title">Audit Logs</h1>
-      <p class="page-subtitle">User actions, record updates, and security events.</p>
+      <h1 class="page-title">Audit logs</h1>
     </div>
   </div>
 
@@ -38,7 +37,7 @@
 
       <div class="filter-status-wrapper">
         <select name="action" class="form-select form-select-sm">
-          <option value="">All Actions</option>
+          <option value="">All actions</option>
           <option value="CREATE" <%= selectedAction === 'CREATE' ? 'selected' : '' %>>CREATE</option>
           <option value="UPDATE" <%= selectedAction === 'UPDATE' ? 'selected' : '' %>>UPDATE</option>
           <option value="DELETE" <%= selectedAction === 'DELETE' ? 'selected' : '' %>>DELETE</option>
@@ -74,9 +73,9 @@
             <th>Timestamp</th>
             <th>User</th>
             <th>Action</th>
-            <th>Target Module</th>
+            <th data-mobile="hide">Target module</th>
             <th>Description</th>
-            <th>Network / Origin</th>
+            <th data-mobile="hide">Network / origin</th>
           </tr>
         </thead>
         <tbody>
@@ -144,7 +143,7 @@
                   <div class="empty-state-icon">
                     <i class="uil uil-history"></i>
                   </div>
-                  <h3 class="empty-state-title">No Audit Logs Found</h3>
+                  <h3 class="empty-state-title">No audit logs found</h3>
                   <p class="empty-state-message">User and system actions will appear here automatically.</p>
                 </div>
               </td>

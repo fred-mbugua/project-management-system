@@ -2,7 +2,7 @@
 <div class="error-page">
   <div class="error-content">
     <div class="error-code"><%= typeof statusCode !== 'undefined' ? statusCode : 500 %></div>
-    <h1 class="error-title">Something Went Wrong</h1>
+    <h1 class="error-title">Something went wrong</h1>
     <p class="error-message"><%= typeof message !== 'undefined' ? message : 'An unexpected error occurred. Please try again later.' %></p>
     <% if (typeof errorReference !== 'undefined' && errorReference) { %>
       <div class="mb-4">
@@ -19,7 +19,7 @@
     <% } %>
     <a href="/dashboard" class="btn btn-primary">
       <i class="uil uil-arrow-left"></i>
-      <span>Back to Dashboard</span>
+      <span>Back to dashboard</span>
     </a>
   </div>
 </div>

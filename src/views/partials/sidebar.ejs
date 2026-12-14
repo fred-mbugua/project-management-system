@@ -25,7 +25,6 @@
   <nav class="sidebar-nav">
     <!-- Main Section -->
     <div class="sidebar-section">
-      <span class="sidebar-section-title">Main</span>
       <a href="/dashboard" class="sidebar-link<%= currentPath === '/dashboard' ? ' active' : '' %>" id="nav-dashboard">
         <i class="uil uil-apps sidebar-icon"></i>
         <span>Dashboard</span>
@@ -49,7 +48,7 @@
     <!-- Quick Billing Highlights (First-Class Invoices & Quotations) -->
     <% if (canAccess('invoices') || canAccess('quotations')) { %>
     <div class="sidebar-section">
-      <span class="sidebar-section-title">Invoices &amp; Quotations</span>
+      <span class="sidebar-section-title">Billing</span>
       <% if (canAccess('invoices')) { %>
       <a href="/invoices" class="sidebar-link<%= currentPath.startsWith('/invoices') ? ' active' : '' %>" id="nav-invoices">
         <i class="uil uil-receipt sidebar-icon"></i>
@@ -71,7 +70,7 @@
       <% if (canAccess('accounting')) { %>
       <a href="/accounting" class="sidebar-link<%= currentPath.startsWith('/accounting') ? ' active' : '' %>" id="nav-accounting">
         <i class="uil uil-chart-line sidebar-icon"></i>
-        <span>Accounting &amp; Tax</span>
+        <span>Accounting</span>
       </a>
       <% } %>
     </div>
@@ -80,7 +79,7 @@
     <!-- Project Management -->
     <% if (canAccess('projects') || canAccess('calendar') || canAccess('maintenance')) { %>
     <div class="sidebar-section">
-      <span class="sidebar-section-title">Project Management</span>
+      <span class="sidebar-section-title">Delivery</span>
       <% if (canAccess('projects')) { %>
       <a href="/projects" class="sidebar-link<%= currentPath.startsWith('/projects') ? ' active' : '' %>" id="nav-projects">
         <i class="uil uil-folder sidebar-icon"></i>
@@ -96,7 +95,7 @@
       <% if (canAccess('maintenance')) { %>
       <a href="/maintenance" class="sidebar-link<%= currentPath.startsWith('/maintenance') ? ' active' : '' %>" id="nav-maintenance">
         <i class="uil uil-wrench sidebar-icon"></i>
-        <span>Maintenance &amp; SLAs</span>
+        <span>Maintenance</span>
       </a>
       <% } %>
     </div>
@@ -122,25 +121,36 @@
     <% } %>
 
     <!-- Settings & Audit -->
-    <% if (canAccess('settings') || canAccess('audit_logs') || (typeof currentUser !== 'undefined' && currentUser && ['SUPER_ADMIN', 'TENANT_OWNER'].includes(currentUser.role))) { %>
+    <%
+      const isExemptTenant =
+        typeof subscriptionExempt !== 'undefined' &&
+        Boolean(subscriptionExempt) &&
+        !(typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'SUPER_ADMIN');
+      const showBillingNav =
+        !isExemptTenant &&
+        typeof currentUser !== 'undefined' &&
+        currentUser &&
+        ['SUPER_ADMIN', 'TENANT_OWNER'].includes(currentUser.role);
+    %>
+    <% if (canAccess('settings') || canAccess('audit_logs') || showBillingNav) { %>
     <div class="sidebar-section">
-      <span class="sidebar-section-title">Configuration & Logs</span>
+      <span class="sidebar-section-title">Workspace</span>
       <% if (canAccess('settings')) { %>
       <a href="/settings" class="sidebar-link<%= currentPath.startsWith('/settings') ? ' active' : '' %>" id="nav-settings">
         <i class="uil uil-setting sidebar-icon"></i>
         <span>Settings</span>
       </a>
       <% } %>
-      <% if (typeof currentUser !== 'undefined' && currentUser && ['SUPER_ADMIN', 'TENANT_OWNER'].includes(currentUser.role)) { %>
+      <% if (showBillingNav) { %>
       <a href="/subscription" class="sidebar-link<%= currentPath.startsWith('/subscription') ? ' active' : '' %>" id="nav-subscription">
         <i class="uil uil-bill sidebar-icon"></i>
-        <span>Subscription & Billing</span>
+        <span>Subscription</span>
       </a>
       <% } %>
       <% if (canAccess('audit_logs')) { %>
       <a href="/audit-logs" class="sidebar-link<%= currentPath.startsWith('/audit-logs') ? ' active' : '' %>" id="nav-audit-logs">
         <i class="uil uil-history sidebar-icon"></i>
-        <span>Action & Audit Logs</span>
+        <span>Audit log</span>
       </a>
       <% } %>
     </div>
@@ -149,22 +159,26 @@
     <!-- Super Admin -->
     <% if (typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'SUPER_ADMIN') { %>
     <div class="sidebar-section">
-      <span class="sidebar-section-title">Platform Admin</span>
+      <span class="sidebar-section-title">Platform</span>
       <a href="/admin/tenants" class="sidebar-link<%= currentPath.startsWith('/admin/tenants') ? ' active' : '' %>" id="nav-admin">
         <i class="uil uil-shield-check sidebar-icon"></i>
         <span>Organizations</span>
       </a>
       <a href="/admin/plans" class="sidebar-link<%= currentPath.startsWith('/admin/plans') ? ' active' : '' %>" id="nav-plans">
         <i class="uil uil-layers sidebar-icon"></i>
-        <span>Subscription Plans</span>
+        <span>Plans</span>
       </a>
       <a href="/admin/payment-settings" class="sidebar-link<%= currentPath.startsWith('/admin/payment-settings') ? ' active' : '' %>" id="nav-payment-settings">
         <i class="uil uil-credit-card sidebar-icon"></i>
-        <span>Payment Gateways</span>
+        <span>Payment gateways</span>
+      </a>
+      <a href="/admin/notifications" class="sidebar-link<%= currentPath.startsWith('/admin/notifications') ? ' active' : '' %>" id="nav-admin-notifications">
+        <i class="uil uil-comment-message sidebar-icon"></i>
+        <span>Messaging</span>
       </a>
       <a href="/admin/error-logs" class="sidebar-link<%= currentPath.startsWith('/admin/error-logs') ? ' active' : '' %>" id="nav-error-logs">
         <i class="uil uil-bug sidebar-icon"></i>
-        <span>System Error Logs</span>
+        <span>Error log</span>
       </a>
     </div>
     <% } %>
@@ -173,7 +187,7 @@
   <!-- Sidebar Footer -->
   <div class="sidebar-footer">
     <!-- User Profile Card -->
-    <a href="/profile" class="sidebar-user<%= (typeof currentPath !== 'undefined' && currentPath.startsWith('/profile')) ? ' active' : '' %>" id="nav-profile" title="View & Edit My Profile">
+    <a href="/profile" class="sidebar-user<%= (typeof currentPath !== 'undefined' && currentPath.startsWith('/profile')) ? ' active' : '' %>" id="nav-profile" title="View & edit my profile">
       <div class="sidebar-user-avatar">
         <% if (typeof currentUser !== 'undefined' && currentUser && currentUser.avatarUrl) { %>
           <img src="<%= currentUser.avatarUrl %>" alt="Avatar">
@@ -183,7 +197,7 @@
       </div>
       <div class="sidebar-user-info">
         <span class="sidebar-user-name"><%= (typeof currentUser !== 'undefined' && currentUser) ? currentUser.firstName + ' ' + currentUser.lastName : 'User' %></span>
-        <span class="sidebar-user-role"><%= (typeof currentUser !== 'undefined' && currentUser) ? currentUser.role.replace(/_/g, ' ') : '' %></span>
+        <span class="sidebar-user-role"><%= (typeof currentUser !== 'undefined' && currentUser) ? humanize(currentUser.role) : '' %></span>
       </div>
       <i class="uil uil-angle-right sidebar-user-arrow"></i>
     </a>
@@ -191,13 +205,13 @@
     <!-- PWA Install Action Button -->
     <button type="button" class="btn-install-pwa sidebar-pwa-install-btn hidden" id="sidebar-pwa-install" title="Install PM & ERP app on your device">
       <i class="uil uil-arrow-to-bottom"></i>
-      <span>Install PM App</span>
+      <span>Install app</span>
     </button>
 
     <!-- Support Contact -->
     <div class="sidebar-support-note">
-      <i class="uil uil-headset"></i>
-      <span>Support: <a href="mailto:support@freestylecodetechnologies.com">support@freestylecodetechnologies.com</a></span>
+      <i class="uil uil-headphones-alt"></i>
+      <a href="mailto:support@freestylecodetechnologies.com" title="support@freestylecodetechnologies.com">Contact support</a>
     </div>
   </div>
 </aside>

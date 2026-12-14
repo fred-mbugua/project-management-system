@@ -6,595 +6,16 @@
   <title><%= title %></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.0.8/css/line.css">
-
-  <style>
-    :root {
-      --primary: <%= invoice.tenant_primary_color || '#e8650a' %>;
-      --primary-dark: #c85206;
-      --primary-50: #fef6ee;
-      --success: #047857;
-      --success-50: #ecfdf5;
-      --warning: #b45309;
-      --danger: #b91c1c;
-      --dark: #0f172a;
-      --slate-800: #1e293b;
-      --slate-700: #334155;
-      --slate-600: #475569;
-      --slate-500: #526074;
-      --slate-300: #cbd5e1;
-      --slate-200: #e2e8f0;
-      --slate-100: #f1f5f9;
-      --slate-50: #f8fafc;
-      --white: #ffffff;
-      --mpesa-green: #008751;
-      --mpesa-dark: #006b40;
-      --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05);
-      --shadow: 0 1px 3px 0 rgb(15 23 42 / 0.08), 0 1px 2px -1px rgb(15 23 42 / 0.06);
-      --radius-sm: 6px;
-      --radius-md: 8px;
-      --radius-lg: 12px;
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: var(--slate-50);
-      color: var(--dark);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      line-height: 1.5;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    h1, h2, h3 {
-      text-wrap: balance;
-      overflow-wrap: break-word;
-    }
-
-    .portal-header {
-      background: var(--white);
-      border-bottom: 1px solid var(--slate-200);
-      padding: 14px 20px;
-      position: sticky;
-      top: 0;
-      z-index: 50;
-    }
-    .header-inner {
-      max-width: 1040px;
-      margin: 0 auto;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .brand-wrap {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      text-decoration: none;
-    }
-    .brand-logo {
-      height: 38px;
-      max-width: 150px;
-      object-fit: contain;
-      border-radius: var(--radius-sm);
-      display: block;
-    }
-    .brand-name {
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--dark);
-      letter-spacing: -0.015em;
-      line-height: 1.2;
-      display: block;
-    }
-    .brand-tagline {
-      font-size: 0.78rem;
-      color: var(--slate-600);
-      display: block;
-    }
-
-    .portal-main {
-      flex: 1;
-      max-width: 1040px;
-      width: 100%;
-      margin: 24px auto 40px;
-      padding: 0 16px;
-    }
-    .checkout-grid {
-      display: grid;
-      grid-template-columns: 1fr 1.05fr;
-      gap: 24px;
-      align-items: start;
-    }
-    @media (max-width: 860px) {
-      .checkout-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .card {
-      background: var(--white);
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--slate-200);
-      box-shadow: var(--shadow-sm);
-      overflow: hidden;
-    }
-    .card-header {
-      padding: 16px 20px;
-      border-bottom: 1px solid var(--slate-200);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .card-title {
-      font-size: 1rem;
-      font-weight: 700;
-      color: var(--dark);
-    }
-    .card-body {
-      padding: 20px;
-    }
-
-    .invoice-badge {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.8rem;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: var(--radius-sm);
-      background: var(--slate-100);
-      color: var(--slate-700);
-      border: 1px solid var(--slate-200);
-    }
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      padding: 4px 10px;
-      border-radius: 999px;
-    }
-    .status-paid {
-      background: var(--success-50);
-      color: var(--success);
-    }
-    .status-unpaid {
-      background: #fef2f2;
-      color: var(--danger);
-    }
-    .status-partial {
-      background: #fffbeb;
-      color: var(--warning);
-    }
-
-    .meta-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      margin-bottom: 16px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--slate-100);
-    }
-    @media (max-width: 480px) {
-      .meta-row {
-        grid-template-columns: 1fr;
-      }
-    }
-    .meta-item label {
-      font-size: 0.72rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--slate-600);
-      display: block;
-      margin-bottom: 3px;
-    }
-    .meta-item span {
-      font-size: 0.92rem;
-      font-weight: 600;
-      color: var(--dark);
-    }
-
-    .items-list {
-      margin-bottom: 16px;
-    }
-    .items-heading {
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--slate-600);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      margin-bottom: 8px;
-    }
-    .item-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-      padding: 9px 0;
-      border-bottom: 1px solid var(--slate-100);
-      font-size: 0.88rem;
-    }
-    .item-row:last-child {
-      border-bottom: none;
-    }
-    .item-name {
-      font-weight: 500;
-      color: var(--slate-800);
-    }
-    .item-qty {
-      font-size: 0.8rem;
-      color: var(--slate-600);
-      margin-left: 6px;
-    }
-    .item-amount {
-      font-weight: 600;
-      font-family: 'JetBrains Mono', monospace;
-      color: var(--dark);
-      white-space: nowrap;
-    }
-
-    .totals-box {
-      background: var(--slate-50);
-      border-radius: var(--radius-md);
-      padding: 14px 16px;
-      margin-top: 14px;
-      border: 1px solid var(--slate-200);
-    }
-    .totals-line {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      font-size: 0.88rem;
-      color: var(--slate-700);
-      margin-bottom: 8px;
-    }
-    .totals-line:last-child {
-      margin-bottom: 0;
-    }
-    .totals-line.grand {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--slate-200);
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--dark);
-    }
-    .totals-line.due {
-      color: var(--primary);
-      font-weight: 700;
-      font-size: 1.05rem;
-      margin-top: 6px;
-    }
-
-    .invoice-actions {
-      margin-top: 16px;
-    }
-    .btn-download-invoice {
-      width: 100%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 11px 16px;
-      background: var(--white);
-      color: var(--slate-800);
-      border: 1px solid var(--slate-300);
-      border-radius: var(--radius-md);
-      font-family: inherit;
-      font-size: 0.9rem;
-      font-weight: 600;
-      text-decoration: none;
-      cursor: pointer;
-      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-    }
-    .btn-download-invoice:hover {
-      background: var(--slate-50);
-      border-color: var(--primary);
-      color: var(--primary);
-    }
-    .btn-download-invoice:focus-visible {
-      outline: 2px solid var(--primary);
-      outline-offset: 2px;
-    }
-
-    .payment-tabs {
-      display: flex;
-      gap: 6px;
-      background: var(--slate-100);
-      padding: 5px;
-      border-radius: var(--radius-md);
-      margin-bottom: 20px;
-      flex-wrap: wrap;
-    }
-    .tab-btn {
-      flex: 1 1 130px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      padding: 9px 12px;
-      background: transparent;
-      border: 1px solid transparent;
-      border-radius: var(--radius-sm);
-      font-family: inherit;
-      font-size: 0.86rem;
-      font-weight: 600;
-      color: var(--slate-700);
-      cursor: pointer;
-    }
-    .tab-btn.active {
-      background: var(--white);
-      color: var(--dark);
-      border-color: var(--slate-200);
-      box-shadow: var(--shadow-sm);
-    }
-
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
-
-    .form-group { margin-bottom: 16px; }
-    .form-label {
-      display: block;
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: var(--slate-700);
-      margin-bottom: 6px;
-    }
-    .form-hint {
-      font-size: 0.78rem;
-      color: var(--slate-600);
-      margin-top: 4px;
-      display: block;
-    }
-    .input-wrapper { position: relative; }
-    .input-icon {
-      position: absolute;
-      left: 12px;
-      top: 50%;
-      transform: translateY(-50%);
-      color: var(--slate-500);
-      font-size: 1.1rem;
-      pointer-events: none;
-    }
-    .form-input {
-      width: 100%;
-      padding: 10px 14px;
-      font-family: inherit;
-      font-size: 0.94rem;
-      border: 1px solid var(--slate-300);
-      border-radius: var(--radius-md);
-      color: var(--dark);
-      background: var(--white);
-    }
-    .form-input.has-icon { padding-left: 38px; }
-    .form-input:focus {
-      outline: none;
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(232, 101, 10, 0.14);
-    }
-    .form-row-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-    @media (max-width: 480px) {
-      .form-row-2 { grid-template-columns: 1fr; }
-    }
-
-    .btn-pay-mpesa,
-    .btn-pay-card,
-    .btn-pay-dark {
-      width: 100%;
-      padding: 12px 18px;
-      color: var(--white);
-      border-radius: var(--radius-md);
-      font-family: inherit;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      border: 1px solid transparent;
-    }
-    .btn-pay-mpesa { background: var(--mpesa-green); border-color: var(--mpesa-dark); }
-    .btn-pay-mpesa:hover { background: var(--mpesa-dark); }
-    .btn-pay-card { background: var(--primary); border-color: var(--primary-dark); }
-    .btn-pay-card:hover { background: var(--primary-dark); }
-    .btn-pay-dark { background: var(--dark); border-color: var(--dark); }
-    .btn-pay-dark:hover { background: var(--slate-800); }
-    button:disabled { opacity: 0.65; cursor: not-allowed; }
-
-    .paybill-box {
-      background: var(--slate-50);
-      border: 1px solid var(--slate-200);
-      border-radius: var(--radius-md);
-      padding: 16px;
-      margin-bottom: 18px;
-    }
-    .instruction-step {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      margin-bottom: 10px;
-      font-size: 0.88rem;
-      color: var(--slate-700);
-    }
-    .instruction-step:last-child { margin-bottom: 0; }
-    .step-number {
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      background: var(--slate-200);
-      color: var(--dark);
-      font-weight: 700;
-      font-size: 0.74rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-    .copyable-field {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--white);
-      padding: 2px 8px;
-      border-radius: 4px;
-      border: 1px solid var(--slate-300);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--dark);
-      cursor: pointer;
-    }
-    .copyable-field:hover {
-      border-color: var(--primary);
-      color: var(--primary);
-    }
-
-    .settled-banner {
-      text-align: center;
-      padding: 36px 20px;
-    }
-    .settled-icon {
-      width: 64px;
-      height: 64px;
-      border-radius: 50%;
-      background: var(--success-50);
-      color: var(--success);
-      font-size: 2rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 0 auto 16px;
-    }
-    .settled-title {
-      font-size: 1.35rem;
-      font-weight: 700;
-      color: var(--dark);
-      margin-bottom: 8px;
-    }
-    .settled-desc {
-      font-size: 0.92rem;
-      color: var(--slate-600);
-      max-width: 380px;
-      margin: 0 auto 20px;
-    }
-    .btn-download-receipt {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 12px 24px;
-      background: var(--primary);
-      color: var(--white);
-      border-radius: var(--radius-md);
-      font-weight: 600;
-      text-decoration: none;
-    }
-    .btn-download-receipt:hover { background: var(--primary-dark); }
-
-    .stk-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.65);
-      z-index: 100;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    .stk-modal {
-      background: var(--white);
-      border-radius: var(--radius-lg);
-      padding: 28px 24px;
-      max-width: 420px;
-      width: 100%;
-      text-align: center;
-      border: 1px solid var(--slate-200);
-    }
-    .stk-wait-icon {
-      width: 60px;
-      height: 60px;
-      border-radius: 50%;
-      background: var(--success-50);
-      color: var(--mpesa-green);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 0 auto 16px;
-      font-size: 1.8rem;
-    }
-
-    .portal-toast-area {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      z-index: 200;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      max-width: 360px;
-    }
-    .portal-toast {
-      background: var(--dark);
-      color: var(--white);
-      padding: 11px 16px;
-      border-radius: var(--radius-md);
-      font-size: 0.86rem;
-      font-weight: 500;
-      box-shadow: var(--shadow);
-    }
-    .portal-toast.is-error { background: var(--danger); }
-    .portal-toast.is-success { background: var(--success); }
-
-    .sandbox-box {
-      margin-top: 18px;
-      padding-top: 14px;
-      border-top: 1px dashed var(--slate-200);
-      text-align: center;
-    }
-    .btn-subtle-sm {
-      background: var(--white);
-      border: 1px solid var(--slate-300);
-      padding: 7px 14px;
-      border-radius: var(--radius-sm);
-      font-family: inherit;
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: var(--slate-700);
-      cursor: pointer;
-    }
-    .btn-subtle-sm:hover { background: var(--slate-100); }
-
-    .footer-note {
-      text-align: center;
-      margin-top: 28px;
-      font-size: 0.8rem;
-      color: var(--slate-600);
-    }
-    @keyframes spin { 100% { transform: rotate(360deg); } }
-    .spin { display: inline-block; animation: spin 0.9s linear infinite; }
-  </style>
+  <link rel="stylesheet" href="/css/portal-pay.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
 </head>
-<body>
+<body data-token="<%= invoice.public_token %>" data-primary-color="<%= invoice.tenant_primary_color || '#c85206' %>">
+  <%
+    const portalCurrency = (invoice.currency || invoice.tenant_default_currency || 'KES').toUpperCase();
+    const fmtMoney = (amt) => (typeof formatCurrency === 'function' ? formatCurrency(amt, portalCurrency) : formatKES(amt));
+    const portalPayments = (typeof completedPayments !== 'undefined' && Array.isArray(completedPayments)) ? completedPayments : [];
+  %>
 
   <!-- Header -->
   <header class="portal-header">
@@ -602,12 +23,10 @@
       <div class="brand-wrap">
         <% if (invoice.tenant_logo_url) { %>
           <img src="<%= invoice.tenant_logo_url %>" alt="<%= invoice.tenant_name %>" class="brand-logo">
-        <% } else { %>
-          <img src="/icons/icon-96x96.png" alt="<%= invoice.tenant_name %>" class="brand-logo">
         <% } %>
         <div>
           <span class="brand-name"><%= invoice.tenant_name %></span>
-          <span class="brand-tagline">Invoice Payment Portal</span>
+          <span class="brand-tagline">Invoice payment</span>
         </div>
       </div>
       <span class="invoice-badge"><%= invoice.invoice_number %></span>
@@ -621,11 +40,11 @@
       <!-- Left: Invoice Breakdown & Details -->
       <div class="card">
         <div class="card-header">
-          <h1 class="card-title">Invoice Summary</h1>
+          <h1 class="card-title">Invoice summary</h1>
           <% if (invoice.status === 'PAID') { %>
             <span class="status-pill status-paid">Paid</span>
           <% } else if (invoice.status === 'PARTIALLY_PAID') { %>
-            <span class="status-pill status-partial">Partially Paid</span>
+            <span class="status-pill status-partial">Partially paid</span>
           <% } else { %>
             <span class="status-pill status-unpaid">Unpaid</span>
           <% } %>
@@ -633,66 +52,78 @@
         <div class="card-body">
           <div class="meta-row">
             <div class="meta-item">
-              <label>Billed To</label>
+              <label>Billed to</label>
               <span><%= invoice.client_name %></span>
               <% if (invoice.client_email) { %>
-                <div style="font-size: 0.82rem; color: var(--slate-600);"><%= invoice.client_email %></div>
+                <div class="meta-sub-email"><%= invoice.client_email %></div>
               <% } %>
             </div>
             <div class="meta-item">
-              <label>Due Date</label>
-              <span style="color: <%= new Date(invoice.due_date) < new Date() && invoice.status !== 'PAID' ? 'var(--danger)' : 'inherit' %>">
+              <label>Due date</label>
+              <% const isOverduePortal = new Date(invoice.due_date) < new Date() && invoice.status !== 'PAID'; %>
+              <span class="<%= isOverduePortal ? 'meta-due-overdue' : '' %>">
                 <%= new Date(invoice.due_date).toLocaleDateString('en-KE', { month: 'short', day: 'numeric', year: 'numeric' }) %>
               </span>
-              <div style="font-size: 0.8rem; color: var(--slate-600);">
+              <div class="meta-sub-issued">
                 Issued <%= new Date(invoice.issue_date).toLocaleDateString('en-KE', { month: 'short', day: 'numeric', year: 'numeric' }) %>
               </div>
             </div>
           </div>
 
           <% if (invoice.project_name) { %>
-            <div style="margin-bottom: 14px; font-size: 0.86rem; color: var(--slate-700);">
+            <div class="portal-project-line">
               <strong>Project:</strong> <%= invoice.project_name %> (<%= invoice.project_code %>)
             </div>
           <% } %>
 
           <div class="items-list">
-            <div class="items-heading">Line Items</div>
+            <div class="items-heading">Line items</div>
             <% (items || []).forEach(function(item) { %>
               <div class="item-row">
                 <div>
                   <span class="item-name"><%= item.description %></span>
                   <span class="item-qty">&times; <%= item.quantity %></span>
                 </div>
-                <div class="item-amount"><%= formatKES(item.line_total) %></div>
+                <div class="item-amount"><%= fmtMoney(item.line_total) %></div>
               </div>
             <% }); %>
           </div>
 
+          <%
+            const portalTaxType = (typeof taxMeta !== 'undefined' && taxMeta && taxMeta.taxType)
+              ? taxMeta.taxType
+              : (invoice.tax_type || ((invoice.include_vat !== false && parseFloat(invoice.tax_amount || 0) > 0) ? 'VAT_16' : 'EXEMPT'));
+            const portalPricingMode = (typeof taxMeta !== 'undefined' && taxMeta && taxMeta.pricingMode)
+              ? taxMeta.pricingMode
+              : (invoice.pricing_mode === 'INCLUSIVE' ? 'INCLUSIVE' : 'EXCLUSIVE');
+            const portalIsVat16 = portalTaxType === 'VAT_16';
+            const portalIsInclusive = portalIsVat16 && portalPricingMode === 'INCLUSIVE';
+            const portalTaxLabel = portalIsVat16
+              ? (portalIsInclusive ? 'VAT (16% Included)' : 'VAT (16%)')
+              : (portalTaxType === 'NON_VAT' ? 'Non-VAT (0%)' : 'VAT exempt (0%)');
+          %>
           <div class="totals-box">
             <div class="totals-line">
-              <span>Subtotal</span>
-              <span style="font-family: 'JetBrains Mono', monospace;"><%= formatKES(invoice.subtotal) %></span>
+              <span><%= portalIsInclusive ? 'Subtotal (Base)' : 'Subtotal' %></span>
+              <span class="mono-val"><%= fmtMoney(invoice.subtotal) %></span>
             </div>
-            <% if (parseFloat(invoice.tax_amount) > 0) { %>
-              <div class="totals-line">
-                <span>VAT (16%)</span>
-                <span style="font-family: 'JetBrains Mono', monospace;"><%= formatKES(invoice.tax_amount) %></span>
-              </div>
-            <% } %>
+            <div class="totals-line">
+              <span><%= portalTaxLabel %></span>
+              <span class="mono-val"><%= fmtMoney(invoice.tax_amount || 0) %></span>
+            </div>
             <div class="totals-line grand">
               <span>Total</span>
-              <span style="font-family: 'JetBrains Mono', monospace;"><%= formatKES(invoice.total_amount) %></span>
+              <span class="mono-val"><%= fmtMoney(invoice.total_amount) %></span>
             </div>
             <% if (parseFloat(invoice.amount_paid) > 0) { %>
-              <div class="totals-line" style="color: var(--success); font-weight: 600;">
+              <div class="totals-line paid">
                 <span>Paid</span>
-                <span style="font-family: 'JetBrains Mono', monospace;">- <%= formatKES(invoice.amount_paid) %></span>
+                <span class="mono-val">- <%= fmtMoney(invoice.amount_paid) %></span>
               </div>
             <% } %>
             <div class="totals-line due">
-              <span>Balance Due</span>
-              <span style="font-family: 'JetBrains Mono', monospace;"><%= formatKES(invoice.balance_due) %></span>
+              <span>Balance due</span>
+              <span class="mono-val"><%= fmtMoney(invoice.balance_due) %></span>
             </div>
           </div>
 
@@ -703,9 +134,35 @@
               download
             >
               <i class="uil uil-file-download-alt"></i>
-              <span>Download Invoice (PDF)</span>
+              <span>Download invoice (PDF)</span>
             </a>
           </div>
+
+          <% if (invoice.status !== 'PAID' && portalPayments.length > 0) { %>
+            <div class="portal-receipts-box">
+              <div class="portal-receipts-heading">
+                <i class="uil uil-receipt"></i>
+                <span>Payment Receipts (<%= portalPayments.length %>)</span>
+              </div>
+              <% portalPayments.forEach(function(p) { %>
+                <div class="portal-receipt-row">
+                  <div class="portal-receipt-meta">
+                    <strong><%= p.receipt_number || 'Receipt' %></strong>
+                    <span><%= fmtMoney(p.amount) %> &bull; <%= new Date(p.payment_date || p.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) %></span>
+                  </div>
+                  <a
+                    href="/pay/<%= encodeURIComponent(invoice.public_token) %>/payments/<%= encodeURIComponent(p.id) %>/receipt"
+                    class="portal-receipt-link"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <i class="uil uil-file-download-alt"></i>
+                    <span>PDF</span>
+                  </a>
+                </div>
+              <% }); %>
+            </div>
+          <% } %>
         </div>
       </div>
 
@@ -716,51 +173,93 @@
             <div class="settled-icon">
               <i class="uil uil-check"></i>
             </div>
-            <h2 class="settled-title">Invoice Paid</h2>
+            <h2 class="settled-title">Invoice paid</h2>
             <p class="settled-desc">
               This invoice has been paid in full. A receipt has been sent to your email address.
             </p>
-            <% if (latestPayment && latestPayment.receipt_number) { %>
-              <div style="margin-bottom: 18px; font-family: 'JetBrains Mono', monospace; font-size: 0.88rem; font-weight: 600; color: var(--slate-700);">
-                Receipt: <%= latestPayment.receipt_number %>
+            <% if (invoice.full_receipt_number || (latestPayment && latestPayment.receipt_number)) { %>
+              <div class="settled-receipt-ref">
+                Receipt: <%= invoice.full_receipt_number || latestPayment.receipt_number %>
               </div>
             <% } %>
-            <a href="/pay/<%= invoice.public_token %>/receipt" class="btn-download-receipt">
+            <a href="/pay/<%= encodeURIComponent(invoice.public_token) %>/receipt" class="btn-download-receipt">
               <i class="uil uil-file-download-alt"></i>
-              <span>Download Receipt (PDF)</span>
+              <span>Download final receipt (PDF)</span>
             </a>
+
+            <% if (portalPayments.length > 0) { %>
+              <div class="portal-receipts-box portal-receipts-settled">
+                <div class="portal-receipts-heading">
+                  <i class="uil uil-receipt"></i>
+                  <span>Individual Payment Receipts (<%= portalPayments.length %>)</span>
+                </div>
+                <% portalPayments.forEach(function(p) { %>
+                  <div class="portal-receipt-row">
+                    <div class="portal-receipt-meta">
+                      <strong><%= p.receipt_number || 'Payment Receipt' %></strong>
+                      <span><%= fmtMoney(p.amount) %> &bull; <%= new Date(p.payment_date || p.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) %></span>
+                    </div>
+                    <a
+                      href="/pay/<%= encodeURIComponent(invoice.public_token) %>/payments/<%= encodeURIComponent(p.id) %>/receipt"
+                      class="portal-receipt-link"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <i class="uil uil-file-download-alt"></i>
+                      <span>PDF</span>
+                    </a>
+                  </div>
+                <% }); %>
+              </div>
+            <% } %>
           </div>
         <% } else { %>
           <div class="card-header">
-            <h2 class="card-title">Pay Invoice</h2>
-            <strong style="font-size: 0.92rem; color: var(--primary);">
-              <%= formatKES(invoice.balance_due) %>
+            <h2 class="card-title">Pay invoice</h2>
+            <strong class="portal-balance-heading">
+              <%= fmtMoney(invoice.balance_due) %>
             </strong>
           </div>
 
           <div class="card-body">
-            <div class="payment-tabs">
-              <button type="button" class="tab-btn active" data-tab="mpesa-stk" onclick="switchTab('mpesa-stk')">
-                <i class="uil uil-mobile-android" style="color: var(--mpesa-green);"></i>
-                <span>M-Pesa Express</span>
-              </button>
-              <button type="button" class="tab-btn" data-tab="mpesa-paybill" onclick="switchTab('mpesa-paybill')">
-                <i class="uil uil-bill"></i>
-                <span>Paybill / Till</span>
-              </button>
-              <% if (invoice.card_enabled) { %>
-                <button type="button" class="tab-btn" data-tab="card-pay" onclick="switchTab('card-pay')">
-                  <i class="uil uil-credit-card"></i>
-                  <span>Card</span>
+            <%
+              const showManualC2b = Boolean(typeof c2bEnabled !== 'undefined' && c2bEnabled);
+              const effectiveC2bShortcode = (typeof c2bShortcode !== 'undefined' && c2bShortcode) ? c2bShortcode : (invoice.daraja_shortcode || '174379');
+              const showTabsBar = showManualC2b || Boolean(invoice.card_enabled);
+            %>
+            <% if (showTabsBar) { %>
+              <div class="payment-tabs">
+                <button type="button" class="tab-btn active" data-tab="mpesa-stk">
+                  <i class="uil uil-mobile-android mpesa-icon-accent"></i>
+                  <span>M-Pesa</span>
                 </button>
-              <% } %>
-            </div>
+                <% if (showManualC2b) { %>
+                  <button type="button" class="tab-btn" data-tab="mpesa-paybill">
+                    <i class="uil uil-bill"></i>
+                    <span>Paybill / Till</span>
+                  </button>
+                <% } %>
+                <% if (invoice.card_enabled) { %>
+                  <button type="button" class="tab-btn" data-tab="card-pay">
+                    <i class="uil uil-credit-card"></i>
+                    <span>Card</span>
+                  </button>
+                <% } %>
+              </div>
+            <% } else { %>
+              <div class="payment-tabs payment-tabs-single">
+                <div class="tab-btn active tab-btn-static">
+                  <i class="uil uil-mobile-android mpesa-icon-accent"></i>
+                  <span>M-Pesa</span>
+                </div>
+              </div>
+            <% } %>
 
             <!-- Tab 1: M-Pesa STK Push -->
             <div id="tab-mpesa-stk" class="tab-panel active">
-              <form id="stkForm" onsubmit="handleMpesaStk(event)">
+              <form id="stkForm">
                 <div class="form-group">
-                  <label class="form-label" for="mpesaPhone">Safaricom M-Pesa Phone Number</label>
+                  <label class="form-label" for="mpesaPhone">Safaricom M-Pesa phone number</label>
                   <div class="input-wrapper">
                     <i class="uil uil-phone input-icon"></i>
                     <input
@@ -777,119 +276,123 @@
                 </div>
 
                 <div class="form-group">
-                  <label class="form-label" for="stkAmount">Amount (KES)</label>
+                  <label class="form-label" for="stkAmount">Amount (<%= portalCurrency %>)</label>
                   <div class="input-wrapper">
                     <i class="uil uil-money-bill input-icon"></i>
                     <input
                       type="number"
                       id="stkAmount"
-                      class="form-input has-icon"
+                      class="form-input has-icon form-input-readonly-amount"
                       value="<%= Math.round(parseFloat(invoice.balance_due)) %>"
                       readonly
-                      style="background: var(--slate-50); font-weight: 700;"
                     >
                   </div>
                 </div>
 
                 <button type="submit" id="stkSubmitBtn" class="btn-pay-mpesa">
                   <i class="uil uil-arrow-circle-right"></i>
-                  <span>Send M-Pesa Prompt</span>
+                  <span>Send M-Pesa prompt</span>
                 </button>
               </form>
 
               <% if (invoice.daraja_environment === 'sandbox') { %>
                 <div class="sandbox-box">
-                  <p style="font-size: 0.78rem; color: var(--slate-600); margin-bottom: 8px;">Sandbox testing mode</p>
-                  <button type="button" class="btn-subtle-sm" onclick="simulatePaymentConfirm('MPESA_STK')">
-                    Simulate Instant Payment
+                  <p class="sandbox-caption">Sandbox testing mode</p>
+                  <button type="button" class="btn-subtle-sm" data-simulate-payment="MPESA_STK">
+                    Simulate Payment
                   </button>
                 </div>
               <% } %>
             </div>
 
-            <!-- Tab 2: M-Pesa Paybill / Till -->
-            <div id="tab-mpesa-paybill" class="tab-panel">
-              <div class="paybill-box">
-                <div class="instruction-step">
-                  <div class="step-number">1</div>
-                  <div>Open <strong>M-Pesa</strong> and select <strong>Lipa na M-Pesa</strong> &rarr; <strong><%= invoice.daraja_shortcode_type === 'TILL' ? 'Buy Goods' : 'Paybill' %></strong>.</div>
-                </div>
-                <div class="instruction-step">
-                  <div class="step-number">2</div>
-                  <div>
-                    Enter <%= invoice.daraja_shortcode_type === 'TILL' ? 'Till Number' : 'Business No.' %>:
-                    <button type="button" class="copyable-field" data-copy-text="<%= invoice.daraja_shortcode || '174379' %>">
-                      <%= invoice.daraja_shortcode || '174379' %> <i class="uil uil-copy"></i>
-                    </button>
-                  </div>
-                </div>
-                <% if (invoice.daraja_shortcode_type !== 'TILL') { %>
+            <!-- Tab 2: M-Pesa Paybill / Till (Only rendered when M-Pesa C2B API is enabled & registered) -->
+            <% if (showManualC2b) { %>
+              <div id="tab-mpesa-paybill" class="tab-panel">
+                <div class="paybill-box">
                   <div class="instruction-step">
-                    <div class="step-number">3</div>
+                    <div class="step-number">1</div>
+                    <div>Open <strong>M-Pesa</strong> and select <strong>Lipa na M-Pesa</strong> &rarr; <strong><%= invoice.daraja_shortcode_type === 'TILL' ? 'Buy goods' : 'Paybill' %></strong>.</div>
+                  </div>
+                  <div class="instruction-step">
+                    <div class="step-number">2</div>
                     <div>
-                      Enter Account No:
-                      <button type="button" class="copyable-field" data-copy-text="<%= invoice.invoice_number %>">
-                        <%= invoice.invoice_number %> <i class="uil uil-copy"></i>
+                      Enter <%= invoice.daraja_shortcode_type === 'TILL' ? 'Till number' : 'Business no.' %>:
+                      <button type="button" class="copyable-field" data-copy-text="<%= effectiveC2bShortcode %>">
+                        <%= effectiveC2bShortcode %> <i class="uil uil-copy"></i>
                       </button>
                     </div>
                   </div>
-                <% } %>
-                <div class="instruction-step">
-                  <div class="step-number"><%= invoice.daraja_shortcode_type === 'TILL' ? '3' : '4' %></div>
-                  <div>Enter Amount: <strong><%= formatKES(invoice.balance_due) %></strong> and confirm with your PIN.</div>
-                </div>
-              </div>
-
-              <form id="paybillVerifyForm" onsubmit="handlePaybillVerify(event)">
-                <div class="form-group">
-                  <label class="form-label" for="mpesaReceiptCode">M-Pesa Confirmation Code</label>
-                  <div class="input-wrapper">
-                    <i class="uil uil-receipt input-icon"></i>
-                    <input
-                      type="text"
-                      id="mpesaReceiptCode"
-                      class="form-input has-icon"
-                      placeholder="e.g. QGH47DX89K"
-                      required
-                      style="text-transform: uppercase; font-family: 'JetBrains Mono', monospace;"
-                    >
+                  <% if (invoice.daraja_shortcode_type !== 'TILL') { %>
+                    <div class="instruction-step">
+                      <div class="step-number">3</div>
+                      <div>
+                        Account number:
+                        <button type="button" class="copyable-field" data-copy-text="<%= invoice.invoice_number %>">
+                          <%= invoice.invoice_number %> <i class="uil uil-copy"></i>
+                        </button>
+                      </div>
+                    </div>
+                  <% } %>
+                  <div class="instruction-step">
+                    <div class="step-number"><%= invoice.daraja_shortcode_type === 'TILL' ? '3' : '4' %></div>
+                    <div>Enter Amount: <strong><%= fmtMoney(invoice.balance_due) %></strong> and confirm with your PIN.</div>
                   </div>
                 </div>
-                <button type="submit" id="paybillSubmitBtn" class="btn-pay-dark">
-                  <i class="uil uil-check"></i>
-                  <span>Verify M-Pesa Code</span>
-                </button>
-              </form>
-            </div>
+
+                <p class="form-hint form-hint-spaced">
+                  Payments sent with Account No. <strong><%= invoice.invoice_number %></strong> reconcile automatically once Safaricom confirms the transfer. If your balance has not updated yet, enter your M-Pesa confirmation code below:
+                </p>
+
+                <form id="paybillVerifyForm">
+                  <div class="form-group">
+                    <label class="form-label" for="mpesaReceiptCode">M-Pesa confirmation code</label>
+                    <div class="input-wrapper">
+                      <i class="uil uil-receipt input-icon"></i>
+                      <input
+                        type="text"
+                        id="mpesaReceiptCode"
+                        class="form-input has-icon form-input-code"
+                        placeholder="e.g. QGH47DX89K"
+                        required
+                      >
+                    </div>
+                  </div>
+                  <button type="submit" id="paybillSubmitBtn" class="btn-pay-dark">
+                    <i class="uil uil-check"></i>
+                    <span>Verify M-Pesa code</span>
+                  </button>
+                </form>
+              </div>
+            <% } %>
 
             <!-- Tab 3: Card Checkout -->
             <% if (invoice.card_enabled) { %>
               <div id="tab-card-pay" class="tab-panel">
                 <div class="paybill-box">
-                  <div style="font-size: 0.82rem; color: var(--slate-600); margin-bottom: 12px;">
+                  <div class="card-provider-note">
                     Processed via <strong><%= invoice.card_gateway_provider || 'Stripe / Paystack' %></strong>
                   </div>
                   <div class="form-group">
-                    <label class="form-label" for="cardNumber">Card Number</label>
+                    <label class="form-label" for="cardNumber">Card number</label>
                     <div class="input-wrapper">
                       <i class="uil uil-credit-card input-icon"></i>
                       <input type="text" id="cardNumber" class="form-input has-icon" placeholder="4242 4242 4242 4242">
                     </div>
                   </div>
                   <div class="form-row-2">
-                    <div class="form-group" style="margin-bottom: 0;">
+                    <div class="form-group form-group-flush">
                       <label class="form-label" for="cardExpiry">MM / YY</label>
                       <input type="text" id="cardExpiry" class="form-input" placeholder="12/28">
                     </div>
-                    <div class="form-group" style="margin-bottom: 0;">
+                    <div class="form-group form-group-flush">
                       <label class="form-label" for="cardCvc">CVC</label>
                       <input type="password" id="cardCvc" class="form-input" placeholder="123" maxlength="4">
                     </div>
                   </div>
                 </div>
-                <button type="button" onclick="simulatePaymentConfirm('CARD')" class="btn-pay-card">
+                <button type="button" data-simulate-payment="CARD" class="btn-pay-card">
                   <i class="uil uil-lock"></i>
-                  <span>Pay <%= formatKES(invoice.balance_due) %> by Card</span>
+                  <span>Pay <%= fmtMoney(invoice.balance_due) %> by Card</span>
                 </button>
               </div>
             <% } %>
@@ -901,7 +404,7 @@
     </div>
 
     <div class="footer-note">
-      <%= invoice.tenant_name %> &bull; Client Billing Portal
+      <%= invoice.tenant_name %>
     </div>
   </main>
 
@@ -911,172 +414,34 @@
       <div class="stk-wait-icon">
         <i class="uil uil-mobile-android-alt"></i>
       </div>
-      <h3 id="stkWaitHeading" style="font-size: 1.2rem; font-weight: 700; color: var(--dark); margin-bottom: 8px;">
-        Check Your Phone
+      <h3 id="stkWaitHeading" class="stk-wait-heading">
+        Check your phone
       </h3>
-      <p id="stkMessageText" style="font-size: 0.9rem; color: var(--slate-600); margin-bottom: 18px; line-height: 1.5;">
+      <p id="stkMessageText" class="stk-wait-message">
         An M-Pesa prompt was sent to your phone. Enter your PIN to confirm payment.
       </p>
-      <div style="font-size: 0.82rem; color: var(--slate-600); display: flex; align-items: center; justify-content: center; gap: 8px;">
+      <div class="stk-wait-status-row">
         <i class="uil uil-spinner-alt spin"></i>
         <span>Waiting for payment confirmation...</span>
       </div>
 
-      <div style="margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--slate-200); display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
-        <button type="button" class="btn-subtle-sm" onclick="closeStkModal()">Cancel</button>
-        <button type="button" onclick="simulatePaymentConfirm('MPESA_STK')" class="btn-subtle-sm" style="background: var(--mpesa-green); color: #fff; border-color: var(--mpesa-dark);">
-          I Have Paid
-        </button>
+      <div class="stk-modal-actions">
+        <button type="button" class="btn-subtle-sm" data-close-stk-overlay="true">Close</button>
+        <% if (invoice.daraja_environment === 'sandbox') { %>
+          <button type="button" data-simulate-payment="MPESA_STK" class="btn-subtle-sm btn-mpesa-confirm-sm">
+            Simulate Paid (Sandbox)
+          </button>
+        <% } else { %>
+          <button type="button" id="btnCheckStkNow" class="btn-subtle-sm btn-mpesa-confirm-sm">
+            Check payment status
+          </button>
+        <% } %>
       </div>
     </div>
   </div>
 
   <div id="portalToastArea" class="portal-toast-area" aria-live="polite"></div>
 
-  <script>
-    var TOKEN = '<%= invoice.public_token %>';
-    var pollInterval = null;
-
-    function showPortalToast(message, type) {
-      var area = document.getElementById('portalToastArea');
-      if (!area) return;
-      var toast = document.createElement('div');
-      toast.className = 'portal-toast' + (type === 'error' ? ' is-error' : (type === 'success' ? ' is-success' : ''));
-      toast.textContent = message;
-      area.appendChild(toast);
-      setTimeout(function () {
-        toast.remove();
-      }, 4000);
-    }
-
-    function setBtnLoading(btn, isLoading, labelText) {
-      if (!btn) return;
-      if (isLoading) {
-        btn.disabled = true;
-        btn._origNodes = Array.prototype.slice.call(btn.childNodes);
-        var spinner = document.createElement('i');
-        spinner.className = 'uil uil-spinner-alt spin';
-        var span = document.createElement('span');
-        span.textContent = labelText || 'Processing...';
-        btn.replaceChildren(spinner, span);
-      } else {
-        btn.disabled = false;
-        if (btn._origNodes) {
-          btn.replaceChildren.apply(btn, btn._origNodes);
-          btn._origNodes = null;
-        }
-      }
-    }
-
-    function switchTab(tabId) {
-      document.querySelectorAll('.tab-btn').forEach(function (btn) {
-        btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
-      });
-      document.querySelectorAll('.tab-panel').forEach(function (panel) {
-        panel.classList.remove('active');
-      });
-      var targetPanel = document.getElementById('tab-' + tabId);
-      if (targetPanel) targetPanel.classList.add('active');
-    }
-
-    async function handleMpesaStk(e) {
-      e.preventDefault();
-      var phone = document.getElementById('mpesaPhone').value.trim();
-      var btn = document.getElementById('stkSubmitBtn');
-
-      try {
-        setBtnLoading(btn, true, 'Sending Prompt...');
-        var res = await fetch('/pay/' + encodeURIComponent(TOKEN) + '/mpesa-stk', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phoneNumber: phone }),
-        });
-        var data = await res.json();
-
-        if (data.success) {
-          document.getElementById('stkMessageText').textContent = data.message || 'Enter your M-Pesa PIN on your phone to confirm.';
-          document.getElementById('stkOverlay').style.display = 'flex';
-          startPollingStatus();
-        } else {
-          showPortalToast(data.message || 'Could not send M-Pesa prompt.', 'error');
-        }
-      } catch (err) {
-        showPortalToast('Network error sending M-Pesa request. Please try again.', 'error');
-      } finally {
-        setBtnLoading(btn, false);
-      }
-    }
-
-    function startPollingStatus() {
-      if (pollInterval) clearInterval(pollInterval);
-      pollInterval = setInterval(async function () {
-        try {
-          var res = await fetch('/pay/' + encodeURIComponent(TOKEN) + '/status');
-          var data = await res.json();
-          if (data.isPaid || data.invoiceStatus === 'PAID') {
-            clearInterval(pollInterval);
-            window.location.reload();
-          }
-        } catch (err) {}
-      }, 3000);
-    }
-
-    function closeStkModal() {
-      if (pollInterval) clearInterval(pollInterval);
-      document.getElementById('stkOverlay').style.display = 'none';
-    }
-
-    async function handlePaybillVerify(e) {
-      e.preventDefault();
-      var code = document.getElementById('mpesaReceiptCode').value.trim();
-      if (!code) return;
-      var btn = document.getElementById('paybillSubmitBtn');
-      setBtnLoading(btn, true, 'Verifying...');
-      await simulatePaymentConfirm('MPESA_C2B', code, btn);
-    }
-
-    async function simulatePaymentConfirm(method, customRef, activeBtn) {
-      try {
-        var res = await fetch('/pay/' + encodeURIComponent(TOKEN) + '/confirm', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            paymentMethod: method,
-            transactionRef: customRef || ('MPESA_' + Math.random().toString(36).substring(2, 10).toUpperCase()),
-            phoneNumber: document.getElementById('mpesaPhone') ? document.getElementById('mpesaPhone').value : '254700000000',
-          }),
-        });
-        var data = await res.json();
-        if (data.success) {
-          if (pollInterval) clearInterval(pollInterval);
-          showPortalToast('Payment confirmed. Receipt ' + (data.receiptNumber || '') + ' issued.', 'success');
-          setTimeout(function () { window.location.reload(); }, 900);
-        } else {
-          showPortalToast(data.message || 'Payment confirmation failed.', 'error');
-          if (activeBtn) setBtnLoading(activeBtn, false);
-        }
-      } catch (err) {
-        showPortalToast('Payment verification failed. Please try again.', 'error');
-        if (activeBtn) setBtnLoading(activeBtn, false);
-      }
-    }
-
-    document.addEventListener('DOMContentLoaded', function () {
-      document.querySelectorAll('[data-copy-text]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var text = btn.getAttribute('data-copy-text') || '';
-          if (text && navigator.clipboard) {
-            navigator.clipboard.writeText(text).then(function () {
-              showPortalToast('Copied ' + text, 'success');
-            }).catch(function () {});
-          }
-        });
-      });
-
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape') closeStkModal();
-      });
-    });
-  </script>
+  <script src="/js/portal-pay.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
 </body>
 </html>

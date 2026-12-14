@@ -6,12 +6,12 @@
   <meta name="description" content="Enterprise Project Management, Invoicing & ERP System">
 
   <!-- PWA Meta Tags -->
-  <meta name="theme-color" content="#e8650a">
+  <meta name="theme-color" content="#c85206">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="PM">
   <meta name="application-name" content="PM & ERP SaaS">
-  <meta name="msapplication-TileColor" content="#e8650a">
+  <meta name="msapplication-TileColor" content="#c85206">
   <meta name="msapplication-TileImage" content="/icons/icon-144x144.png">
 
   <title><%= typeof title !== 'undefined' ? title + ' | ' : '' %><%= appName %></title>
@@ -24,19 +24,20 @@
   <!-- PWA Manifest -->
   <link rel="manifest" href="/manifest.json">
 
-  <!-- Google Fonts -->
+  <!-- Google Fonts: IBM Plex Sans & IBM Plex Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 
   <!-- Unicons (Iconscout) -->
   <link rel="stylesheet" href="https://unicons.iconscout.com/release/v4.0.8/css/line.css">
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="/css/app.css?v=3.1">
-  <link rel="stylesheet" href="/css/components.css?v=3.4">
-  <link rel="stylesheet" href="/css/dashboard.css?v=3.1">
-  <link rel="stylesheet" href="/css/pickers-and-selects.css?v=3.3">
+  <link rel="stylesheet" href="/css/app.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+  <link rel="stylesheet" href="/css/components.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+  <link rel="stylesheet" href="/css/dashboard.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+  <link rel="stylesheet" href="/css/pickers-and-selects.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+  <link rel="stylesheet" href="/css/design-system.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
 
   <%- style %>
 </head>
@@ -59,6 +60,49 @@
 
     <!-- Page Content -->
     <main class="main-content" id="main-content">
+      <%
+        const showReadOnlyBar =
+          typeof isAuthenticated !== 'undefined' &&
+          isAuthenticated &&
+          typeof isSubscriptionRestricted !== 'undefined' &&
+          isSubscriptionRestricted &&
+          !(typeof subscriptionExempt !== 'undefined' && subscriptionExempt) &&
+          !(typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) &&
+          !(typeof currentPath !== 'undefined' && currentPath.startsWith('/subscription'));
+      %>
+      <% if (showReadOnlyBar) { %>
+        <div class="notice-banner notice-banner-warning mb-5" id="readOnlySubscriptionBanner">
+          <i class="uil uil-eye notice-banner-icon"></i>
+          <div class="notice-banner-content">
+            <strong class="notice-banner-title">
+              View-Only Mode &mdash; <%= (typeof isSubscriptionCancelled !== 'undefined' && isSubscriptionCancelled) ? 'Subscription cancelled' : 'Subscription expired' %>
+            </strong>
+            <p class="notice-banner-text">
+              <% if (typeof subscription !== 'undefined' && subscription && subscription.current_period_end) { %>
+                Ended on <strong><%= new Date(subscription.current_period_end).toLocaleDateString('en-KE', { dateStyle: 'medium' }) %></strong>.
+              <% } %>
+              You can view existing workspace data<% if (typeof payPerDocEnabled === 'undefined' || payPerDocEnabled) { %> and still generate individual pay-per-document invoices or quotations<% } %>. Renew to create or edit workspace records.
+              <% if (typeof subscription !== 'undefined' && subscription && subscription.last_billing_error) { %>
+                <span class="block mt-1 text-danger font-semibold">
+                  <i class="uil uil-exclamation-triangle"></i> <%= subscription.last_billing_error %>
+                </span>
+              <% } %>
+            </p>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <a href="/subscription/pay" class="btn btn-sm btn-primary">
+              <i class="uil uil-sync"></i>
+              <span>Renew subscription</span>
+            </a>
+            <% if (typeof payPerDocEnabled === 'undefined' || payPerDocEnabled) { %>
+              <a href="/invoices/new" class="btn btn-sm btn-secondary">
+                <i class="uil uil-plus"></i>
+                <span>New invoice</span>
+              </a>
+            <% } %>
+          </div>
+        </div>
+      <% } %>
       <%- body %>
     </main>
 
@@ -70,12 +114,12 @@
   <%- include('../partials/pwa-install') %>
 
   <!-- Flowbite Datepicker, Platform UI Components & Application Scripts -->
-  <script src="/vendor/flowbite-datepicker/datepicker-full.min.js?v=3.1"></script>
-  <script src="/js/ui-components.js?v=3.2"></script>
-  <script src="/js/app.js?v=3.1"></script>
+  <script src="/vendor/flowbite-datepicker/datepicker-full.min.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
+  <script src="/js/ui-components.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
+  <script src="/js/app.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
 
   <!-- PWA Lifecycle, Service Worker & Install Prompt -->
-  <script src="/js/pwa.js?v=3.0"></script>
+  <script src="/js/pwa.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
 
   <%- script %>
 </body>

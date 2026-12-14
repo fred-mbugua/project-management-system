@@ -399,4 +399,108 @@ export class UserModel {
     const runner = client ? client.query.bind(client) : query;
     await runner(sql, [passwordHash, id]);
   }
+
+  /**
+   * Paginated team directory query with filters
+   */
+  static async findTeamPaginated(
+    params: {
+      tenantId: string | null;
+      search?: string;
+      startDate?: string;
+      endDate?: string;
+      role?: string;
+      limit: number;
+      offset: number;
+    },
+    client?: PoolClient
+  ): Promise<{ rows: any[]; total: number }> {
+    const runner = client ? client.query.bind(client) : query;
+    const conditions: string[] = [];
+    const values: any[] = [];
+    let paramIdx = 1;
+
+    if (params.tenantId) {
+      conditions.push(`u.tenant_id = $${paramIdx++}`);
+      values.push(params.tenantId);
+    }
+    if (params.search) {
+      conditions.push(`(
+        u.first_name ILIKE $${paramIdx} OR
+        u.last_name ILIKE $${paramIdx} OR
+        u.email ILIKE $${paramIdx} OR
+        u.phone ILIKE $${paramIdx} OR
+        u.role ILIKE $${paramIdx}
+      )`);
+      values.push(`%${params.search}%`);
+      paramIdx++;
+    }
+    if (params.startDate) {
+      conditions.push(`u.created_at >= $${paramIdx++}::timestamptz`);
+      values.push(`${params.startDate}T00:00:00Z`);
+    }
+    if (params.endDate) {
+      conditions.push(`u.created_at <= $${paramIdx++}::timestamptz`);
+      values.push(`${params.endDate}T23:59:59Z`);
+    }
+    if (params.role) {
+      conditions.push(`u.role = $${paramIdx++}`);
+      values.push(params.role);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const countRes = await runner(`SELECT COUNT(*)::int as total FROM users u ${whereClause}`, values);
+    const total = countRes.rows[0]?.total || 0;
+
+    const dataRes = await runner(
+      `SELECT u.*, t.name as tenant_name 
+       FROM users u 
+       LEFT JOIN tenants t ON u.tenant_id = t.id 
+       ${whereClause}
+       ORDER BY u.created_at DESC
+       LIMIT $${paramIdx++} OFFSET $${paramIdx++}`,
+      [...values, params.limit, params.offset]
+    );
+
+    return { rows: dataRes.rows, total };
+  }
+
+  /**
+   * Recent team payouts for a tenant
+   */
+  static async findRecentTeamPayouts(tenantId: string, client?: PoolClient): Promise<any[]> {
+    const runner = client ? client.query.bind(client) : query;
+    const res = await runner(
+      `SELECT tp.*, u.first_name, u.last_name, u.mpesa_number
+       FROM team_payouts tp
+       JOIN users u ON tp.user_id = u.id
+       WHERE tp.tenant_id = $1
+       ORDER BY tp.payout_date DESC
+       LIMIT 10`,
+      [tenantId]
+    );
+    return res.rows;
+  }
+
+  static async existsForTenant(userId: string, tenantId: string, client?: PoolClient): Promise<boolean> {
+    const runner = client ? client.query.bind(client) : query;
+    const res = await runner(`SELECT id FROM users WHERE id = $1 AND tenant_id = $2 LIMIT 1`, [
+      userId,
+      tenantId,
+    ]);
+    return (res.rowCount || 0) > 0;
+  }
+
+  static async findBasicForTenant(
+    userId: string,
+    tenantId: string,
+    client?: PoolClient
+  ): Promise<{ id: string; first_name: string; last_name: string } | null> {
+    const runner = client ? client.query.bind(client) : query;
+    const res = await runner(
+      `SELECT id, first_name, last_name FROM users WHERE id = $1 AND tenant_id = $2`,
+      [userId, tenantId]
+    );
+    return res.rows[0] || null;
+  }
 }

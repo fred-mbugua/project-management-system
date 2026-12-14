@@ -30,7 +30,7 @@ import { query } from '../src/config/database';
 import ActionLogService from '../src/services/actionLog.service';
 import maintenanceController from '../src/controllers/MaintenanceController';
 import { MaintenanceModel } from '../src/models/maintenance.model';
-import { MaintenanceFrequency, MaintenanceStatus, TaxType, UserRole } from '../src/models/types';
+import { MaintenanceFrequency, MaintenanceStatus, TaxPricingMode, TaxType, UserRole } from '../src/models/types';
 
 const mockedQuery = query as jest.MockedFunction<typeof query>;
 
@@ -228,6 +228,7 @@ describe('MaintenanceController - Edit Maintenance Contracts', () => {
     expect(updateCall[1]?.[12]).toBe(false);
     expect(updateCall[1]?.[13]).toBe(false);
     expect(updateCall[1]?.[14]).toBe(14);
+    expect(updateCall[1]?.[18]).toBe(TaxPricingMode.EXCLUSIVE);
     expect(ActionLogService.record).toHaveBeenCalledTimes(1);
   });
 
@@ -302,6 +303,7 @@ describe('MaintenanceController - Edit Maintenance Contracts', () => {
 
     expect(mockedQuery.mock.calls[0][0]).toContain('WHERE id = $17 AND tenant_id = $18');
     expect(mockedQuery.mock.calls[0][1]?.[17]).toBe('tenant-1');
+    expect(mockedQuery.mock.calls[0][1]?.[18]).toBe(TaxPricingMode.EXCLUSIVE);
   });
 });
 

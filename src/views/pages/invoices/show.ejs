@@ -1,22 +1,55 @@
 <!-- ═══════════════════════════════════════════════════════════════════
      Invoice Details & Responsive Preview Workspace
-     Compliant with KRA eTIMS Tax Invoice Standards + Pay-Per-Doc Unlock
+     Compliant with tax-authority invoice standards + Pay-Per-Doc Unlock
      ═══════════════════════════════════════════════════════════════════ -->
 
 <%
-  const hasInvoiceVat = (invoice.include_vat !== false) && parseFloat(invoice.tax_amount || 0) > 0;
+  const resolvedTaxType = (typeof taxMeta !== 'undefined' && taxMeta && taxMeta.taxType)
+    ? taxMeta.taxType
+    : (invoice.tax_type || ((invoice.include_vat !== false && parseFloat(invoice.tax_amount || 0) > 0) ? 'VAT_16' : 'EXEMPT'));
+  const resolvedPricingMode = (typeof taxMeta !== 'undefined' && taxMeta && taxMeta.pricingMode)
+    ? taxMeta.pricingMode
+    : (invoice.pricing_mode === 'INCLUSIVE' ? 'INCLUSIVE' : 'EXCLUSIVE');
+  const hasInvoiceVat = resolvedTaxType === 'VAT_16';
+  const isTaxInclusive = hasInvoiceVat && resolvedPricingMode === 'INCLUSIVE';
+  const taxSummaryLabel = (typeof taxMeta !== 'undefined' && taxMeta && taxMeta.summaryLineLabel)
+    ? taxMeta.summaryLineLabel
+    : (hasInvoiceVat
+      ? (isTaxInclusive ? 'VAT (16% Included):' : 'VAT (16% Standard):')
+      : (resolvedTaxType === 'NON_VAT' ? 'Non-VAT (0%):' : 'VAT (0% Exempt):'));
+  const pricingModeLabel = isTaxInclusive ? 'Tax inclusive' : 'Tax Exclusive';
   const isInvoicePaid = invoice.status === 'PAID';
   const docLocked = Boolean(typeof isDocLocked !== 'undefined' && isDocLocked);
   const subCancelled = Boolean(typeof isSubscriptionCancelled !== 'undefined' && isSubscriptionCancelled);
-  const canExport = !subCancelled && !docLocked;
+  const subRestricted = Boolean(typeof isSubscriptionRestricted !== 'undefined' && isSubscriptionRestricted);
+  const isPaidSingleDoc = Boolean(invoice.requires_doc_payment && invoice.doc_payment_status === 'PAID');
+  const subBlockedExport = (subCancelled || subRestricted) && !isPaidSingleDoc;
+  const canExport = !subBlockedExport && !docLocked;
   const balanceNum = parseFloat(invoice.balance_due || 0);
   const totalNum = parseFloat(invoice.total_amount || 0);
   const paidNum = parseFloat(invoice.amount_paid || 0);
+  const isFullySettled = isInvoicePaid || balanceNum <= 0.01;
+  const invCurrency = (invoice.currency || invoice.tenant_default_currency || 'KES').toUpperCase();
+  const fmtMoney = (amt) => (typeof formatCurrency === 'function' ? formatCurrency(amt, invCurrency) : formatKES(amt));
+  const rcptCfg = (typeof receiptSettings !== 'undefined' && receiptSettings)
+    ? receiptSettings
+    : { autoSendPaymentReceipt: true, autoSendFinalReceipt: true, autoReceiptChannel: 'EMAIL' };
   const effectiveDocPrice = typeof docUnlockPrice !== 'undefined' ? docUnlockPrice : 10;
-  const df = (typeof tenant !== 'undefined' && tenant && tenant.displayFields) ? tenant.displayFields : {};
+  const df = (() => { const raw = invoice.tenant_display_fields; if (!raw) return {}; if (typeof raw === 'object') return raw; try { return JSON.parse(raw); } catch (e) { return {}; } })();
+  const clientPayUrl = invoice.public_token ? (appUrl.replace(/\/$/, '') + '/pay/' + invoice.public_token) : '';
+  const invClientEmail = invoice.client_email || invoice.recipient_email || '';
+  const invClientPhone = invoice.client_phone || invoice.recipient_phone || '';
+  const invClientDisplayName = invoice.client_name || 'Valued Client';
+  const invDueDateLabel = invoice.due_date ? new Date(invoice.due_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const defaultShareMessage = isInvoicePaid
+    ? `Hello ${invClientDisplayName}, thank you for your payment! You can view or download your settled invoice & receipt for ${invoice.invoice_number} (${fmtMoney(totalNum)}) from ${invoice.tenant_name || 'our team'} here: ${clientPayUrl}`
+    : `Hello ${invClientDisplayName}, please find invoice ${invoice.invoice_number} for ${fmtMoney(balanceNum)}${invDueDateLabel ? ' (due ' + invDueDateLabel + ')' : ''} from ${invoice.tenant_name || 'our team'}. View or pay securely online here: ${clientPayUrl}`;
+  const defaultShareSubject = isInvoicePaid
+    ? `Payment Receipt & Settled Invoice ${invoice.invoice_number} — ${invoice.tenant_name || 'Invoice'}`
+    : `Payment Link for Invoice ${invoice.invoice_number} (${fmtMoney(balanceNum)}) — ${invoice.tenant_name || 'Invoice'}`;
 %>
 
-<div class="invoice-detail-page doc-detail-page">
+<div class="invoice-detail-page doc-detail-page" data-can-export="<%= canExport ? 'true' : 'false' %>">
   <!-- Unified Responsive Document Hero -->
   <section class="card doc-hero mb-5">
     <div class="doc-hero-top">
@@ -37,15 +70,15 @@
           <% } else if (invoice.status === 'OVERDUE') { %>
             <span class="badge badge-danger">Overdue</span>
           <% } else if (invoice.status === 'PARTIALLY_PAID') { %>
-            <span class="badge badge-warning">Partially Paid</span>
+            <span class="badge badge-warning">Partially paid</span>
           <% } else if (invoice.status === 'SENT') { %>
             <span class="badge badge-info">Sent</span>
           <% } else { %>
-            <span class="badge badge-warning"><%= (invoice.status || 'UNPAID').replace(/_/g, ' ') %></span>
+            <span class="badge badge-warning"><%= humanize(invoice.status || 'UNPAID') %></span>
           <% } %>
 
           <% if (docLocked) { %>
-            <span class="badge badge-warning"><i class="uil uil-lock"></i> Unlock Required (KES <%= effectiveDocPrice %>)</span>
+            <span class="badge badge-warning"><i class="uil uil-lock"></i> Unlock required (KES <%= effectiveDocPrice %>)</span>
           <% } else if (invoice.requires_doc_payment && invoice.doc_payment_status === 'PAID') { %>
             <span class="badge badge-success"><i class="uil uil-check-circle"></i> Unlocked</span>
           <% } %>
@@ -63,12 +96,12 @@
       </div>
 
       <div class="doc-hero-amount">
-        <span class="doc-hero-amount-label"><%= isInvoicePaid ? 'Total Settled' : 'Balance Due' %></span>
+        <span class="doc-hero-amount-label"><%= isInvoicePaid ? 'Total settled' : 'Balance due' %></span>
         <strong class="doc-hero-amount-value <%= isInvoicePaid ? 'text-success' : 'text-primary' %>">
-          <%= formatKES(isInvoicePaid ? totalNum : balanceNum) %>
+          <%= fmtMoney(isInvoicePaid ? totalNum : balanceNum) %>
         </strong>
         <% if (!isInvoicePaid && paidNum > 0) { %>
-          <span class="text-xs text-muted">Paid <%= formatKES(paidNum) %> of <%= formatKES(totalNum) %></span>
+          <span class="text-xs text-muted">Paid <%= fmtMoney(paidNum) %> of <%= fmtMoney(totalNum) %></span>
         <% } %>
       </div>
     </div>
@@ -77,23 +110,23 @@
     <div class="doc-action-bar">
       <div class="doc-action-group">
         <% if (docLocked) { %>
-          <button type="button" class="btn btn-primary btn-sm" onclick="openDocUnlockModal()">
+          <button type="button" class="btn btn-primary btn-sm" data-doc-unlock-open="true">
             <i class="uil uil-mobile-android"></i>
             <span>Pay KES <%= effectiveDocPrice %> &amp; Download PDF</span>
           </button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="openDocUnlockModal()" title="Pay KES <%= effectiveDocPrice %> to unlock printing">
+          <button type="button" class="btn btn-secondary btn-sm" data-doc-unlock-open="true" title="Pay KES <%= effectiveDocPrice %> to unlock printing">
             <i class="uil uil-lock"></i>
             <span>Print</span>
           </button>
-        <% } else if (subCancelled) { %>
-          <button type="button" class="btn btn-secondary btn-sm" title="Renew subscription to download PDF." disabled>
+        <% } else if (subBlockedExport) { %>
+          <a href="/subscription/pay?from=create" class="btn btn-secondary btn-sm" title="Renew subscription to download archived workspace PDFs.">
             <i class="uil uil-lock"></i>
             <span>Download PDF</span>
-          </button>
-          <button type="button" class="btn btn-secondary btn-sm" title="Renew subscription to print." disabled>
+          </a>
+          <a href="/subscription/pay?from=create" class="btn btn-secondary btn-sm" title="Renew subscription to print archived workspace invoices.">
             <i class="uil uil-lock"></i>
             <span>Print</span>
-          </button>
+          </a>
         <% } else { %>
           <a href="/invoices/<%= invoice.id %>/pdf" class="btn btn-primary btn-sm" id="btn-download-pdf" target="_blank" rel="noopener noreferrer">
             <i class="uil uil-file-download-alt"></i>
@@ -103,21 +136,56 @@
             <i class="uil uil-print"></i>
             <span>Print</span>
           </button>
-          <% if (balanceNum > 0) { %>
-            <button type="button" class="btn btn-success btn-sm" onclick="openManualPaymentModal()">
+          <% if (isFullySettled) { %>
+            <a href="/invoices/<%= invoice.id %>/receipt" class="btn btn-success btn-sm" id="btn-download-full-receipt" target="_blank" rel="noopener noreferrer" title="Download completed payment receipt for the full settled invoice">
+              <i class="uil uil-receipt"></i>
+              <span>Final receipt (PDF)</span>
+            </a>
+            <% if (!subRestricted) { %>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                data-open-send-receipt="full"
+                data-receipt-label="Final Completed Payment Receipt (<%= invoice.full_receipt_number || invoice.invoice_number %>)">
+                <i class="uil uil-envelope-send"></i>
+                <span>Send final receipt</span>
+              </button>
+            <% } %>
+          <% } %>
+          <% if (balanceNum > 0 && !subRestricted) { %>
+            <button type="button" class="btn btn-success btn-sm" data-open-invoice-modal="modalManualPayment">
               <i class="uil uil-bill"></i>
-              <span>Record Payment</span>
+              <span>Record payment</span>
             </button>
           <% } %>
-          <% if (invoice.public_token) { %>
+          <% if (clientPayUrl) { %>
             <button
               type="button"
               class="btn btn-secondary btn-sm"
               id="btnCopyClientPayLink"
-              data-pay-url="<%= appUrl.replace(/\/$/, '') %>/pay/<%= invoice.public_token %>"
+              data-pay-url="<%= clientPayUrl %>"
               title="Copy client online payment &amp; download link">
               <i class="uil uil-link"></i>
-              <span>Copy Pay Link</span>
+              <span>Copy pay link</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              id="btnShareClientPayLink"
+              data-open-invoice-modal="modalSharePayLink"
+              title="Share payment link via WhatsApp, email, SMS, or copy">
+              <i class="uil uil-share-alt"></i>
+              <span>Share pay link</span>
+            </button>
+          <% } %>
+          <% if (!isInvoicePaid && !subRestricted) { %>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              id="btnOpenSendReminder"
+              data-open-invoice-modal="modalSendReminder">
+              <i class="uil uil-message"></i>
+              <span>Send reminder</span>
             </button>
           <% } %>
         <% } %>
@@ -125,18 +193,18 @@
 
       <div class="doc-action-group doc-action-group-end">
         <% if (invoice.quotation_id) { %>
-          <a href="/quotations/<%= invoice.quotation_id %>/edit" class="btn btn-secondary btn-sm" title="Invoice originated from Quotation. Editing updates both.">
+          <a href="/quotations/<%= invoice.quotation_id %>/edit" class="btn btn-secondary btn-sm" title="Invoice originated from quotation. Editing updates both.">
             <i class="uil uil-edit"></i>
-            <span>Edit Quotation</span>
+            <span>Edit quotation</span>
           </a>
         <% } else { %>
-          <a href="/invoices/<%= invoice.id %>/edit" class="btn btn-secondary btn-sm" title="Edit Invoice Contents">
+          <a href="/invoices/<%= invoice.id %>/edit" class="btn btn-secondary btn-sm" title="Edit invoice contents">
             <i class="uil uil-edit"></i>
             <span>Edit</span>
           </a>
         <% } %>
 
-        <button type="button" class="btn btn-secondary btn-sm" onclick="openStatusModal()">
+        <button type="button" class="btn btn-secondary btn-sm" data-open-invoice-modal="modalUpdateStatus">
           <i class="uil uil-exchange"></i>
           <span>Status</span>
         </button>
@@ -145,9 +213,9 @@
           <button
             type="button"
             class="btn btn-ghost-danger btn-sm proj-icon-btn"
-            title="Delete Invoice"
-            aria-label="Delete Invoice"
-            onclick="openInvoiceDeleteModal()">
+            title="Delete invoice"
+            aria-label="Delete invoice"
+            data-open-invoice-modal="modalDeleteInvoice">
             <i class="uil uil-trash-alt"></i>
           </button>
         </form>
@@ -155,26 +223,45 @@
     </div>
   </section>
 
-  <% if (subCancelled) { %>
+  <% if (subBlockedExport) { %>
     <div class="notice-banner notice-banner-danger mb-5">
       <i class="uil uil-lock notice-banner-icon"></i>
       <div class="notice-banner-content">
-        <strong class="notice-banner-title">Subscription Cancelled</strong>
+        <strong class="notice-banner-title"><%= subCancelled ? 'Subscription cancelled' : 'Subscription expired — view only' %></strong>
         <p class="notice-banner-text">
-          Printing, PDF downloads, and payment recording are disabled until your subscription is renewed (or switch to Pay-Per-Document mode).
+          Printing, PDF downloads, and editing archived workspace invoices require an active subscription. You can renew your plan or create a new single pay-per-document invoice on the fly.
         </p>
       </div>
       <div class="flex gap-2 flex-wrap">
         <a href="/subscription/pay" class="btn btn-sm btn-danger">
           <i class="uil uil-sync"></i>
-          <span>Renew Plan</span>
+          <span>Renew plan</span>
         </a>
         <% if (typeof payPerDocEnabled === 'undefined' || payPerDocEnabled) { %>
-          <form action="/subscription/switch-pay-per-doc" method="POST" class="inline-form">
-            <button type="submit" class="btn btn-sm btn-secondary">Switch to KES <%= effectiveDocPrice %>/Doc</button>
-          </form>
+          <a href="/invoices/new" class="btn btn-sm btn-secondary">New single invoice (KES <%= effectiveDocPrice %>)</a>
         <% } %>
       </div>
+    </div>
+  <% } %>
+
+  <% const etimsState = invoice.etims_status || null; %>
+  <% if (typeof etimsActive !== 'undefined' && etimsActive && etimsState !== 'SENT' && !['DRAFT', 'CANCELLED', 'VOID'].includes(String(invoice.status))) { %>
+    <div class="notice-banner <%= etimsState === 'FAILED' ? 'notice-banner-danger' : (etimsState === 'SKIPPED' ? 'notice-banner-warning' : 'notice-banner-info') %> mb-5" id="etimsNotice">
+      <div class="notice-banner-content">
+        <strong class="notice-banner-title">
+          <%= etimsState === 'FAILED' ? 'KRA has not accepted this invoice' : etimsState === 'SKIPPED' ? 'Not sent to KRA' : etimsState === 'SENDING' ? 'Sending to KRA…' : 'Not sent to KRA yet' %>
+        </strong>
+        <p class="notice-banner-text">
+          <% if (invoice.etims_error) { %><%= invoice.etims_error %><% } else if (etimsState === 'SENDING') { %>Refresh in a moment to see the result.<% } else { %>New invoices go out automatically within a few minutes.<% } %>
+        </p>
+      </div>
+      <% if (etimsState !== 'SKIPPED' && etimsState !== 'SENDING') { %>
+        <form method="POST" action="/invoices/<%= invoice.id %>/etims/retry">
+          <button type="submit" class="btn btn-sm <%= etimsState === 'FAILED' ? 'btn-danger' : 'btn-secondary' %>">
+            <%= etimsState === 'FAILED' ? 'Retry' : 'Send to KRA now' %>
+          </button>
+        </form>
+      <% } %>
     </div>
   <% } %>
 
@@ -209,7 +296,7 @@
       <div class="doc-customizer-section">
         <span class="doc-customizer-label">Color:</span>
         <div class="color-swatches-group">
-          <button type="button" class="color-swatch" data-color="#e8650a" title="Brand Orange" aria-label="Brand Orange"></button>
+          <button type="button" class="color-swatch" data-color="#e8650a" title="Brand orange" aria-label="Brand orange"></button>
           <button type="button" class="color-swatch active" data-color="#4F46E5" title="Indigo" aria-label="Indigo"></button>
           <button type="button" class="color-swatch" data-color="#059669" title="Emerald" aria-label="Emerald"></button>
           <button type="button" class="color-swatch" data-color="#2563EB" title="Sapphire" aria-label="Sapphire"></button>
@@ -218,20 +305,26 @@
           <button type="button" class="color-swatch" data-color="#475569" title="Slate" aria-label="Slate"></button>
           <button type="button" class="color-swatch" data-color="#9333EA" title="Purple" aria-label="Purple"></button>
           <button type="button" class="color-swatch" data-color="#0891B2" title="Teal" aria-label="Teal"></button>
-          <div class="color-picker-wrapper" title="Pick Custom Color">
+          <div class="color-picker-wrapper" title="Pick custom color">
             <input type="color" class="color-picker-input" value="#e8650a" aria-label="Custom brand color">
           </div>
         </div>
       </div>
 
-      <!-- VAT Option Toggle -->
+      <!-- Tax Classification & Pricing Mode Quick Update -->
       <div class="doc-customizer-section">
-        <span class="doc-customizer-label">VAT:</span>
-        <form action="/invoices/<%= invoice.id %>/toggle-vat" method="POST" class="inline-form">
-          <button type="submit" class="btn btn-xs <%= hasInvoiceVat ? 'btn-primary' : 'btn-secondary' %>" title="Switch VAT mode">
-            <i class="uil <%= hasInvoiceVat ? 'uil-check-circle' : 'uil-minus-circle' %>"></i>
-            <span><%= hasInvoiceVat ? '16% VAT Active' : '0% Exempt' %></span>
-          </button>
+        <span class="doc-customizer-label">Tax:</span>
+        <form action="/invoices/<%= invoice.id %>/toggle-vat" method="POST" class="doc-tax-quick-form">
+          <select name="taxType" class="form-select form-select-sm" aria-label="Tax classification">
+            <option value="VAT_16" <%= resolvedTaxType === 'VAT_16' ? 'selected' : '' %>>16% VAT</option>
+            <option value="EXEMPT" <%= resolvedTaxType === 'EXEMPT' ? 'selected' : '' %>>Exempt (0%)</option>
+            <option value="NON_VAT" <%= resolvedTaxType === 'NON_VAT' ? 'selected' : '' %>>Non-VAT (0%)</option>
+          </select>
+          <select name="pricingMode" class="form-select form-select-sm" aria-label="Pricing mode">
+            <option value="EXCLUSIVE" <%= resolvedPricingMode === 'EXCLUSIVE' ? 'selected' : '' %>>Tax Exclusive</option>
+            <option value="INCLUSIVE" <%= resolvedPricingMode === 'INCLUSIVE' ? 'selected' : '' %>>Tax Inclusive</option>
+          </select>
+          <button type="submit" class="btn btn-xs btn-primary">Apply</button>
         </form>
       </div>
     </div>
@@ -239,28 +332,33 @@
 
   <!-- Document Preview Sheet -->
   <div class="invoice-sheet document-sheet template-modern"
-       data-default-template="<%= (typeof invoice !== 'undefined' && invoice.template) ? invoice.template : ((typeof tenant !== 'undefined' && tenant && tenant.invoiceTemplate) ? tenant.invoiceTemplate : 'modern') %>"
-       data-default-color="<%= (typeof invoice !== 'undefined' && invoice.custom_color) ? invoice.custom_color : ((typeof invoice !== 'undefined' && invoice.tenant_primary_color) ? invoice.tenant_primary_color : ((typeof tenant !== 'undefined' && tenant && tenant.primaryColor) ? tenant.primaryColor : '#e8650a')) %>">
+       data-invoice-id="<%= invoice.id %>"
+       data-saved-template="<%= (typeof invoice !== 'undefined' && invoice.template) ? invoice.template : '' %>"
+       data-saved-color="<%= (typeof invoice !== 'undefined' && invoice.custom_color) ? invoice.custom_color : '' %>"
+       data-default-template="<%= (typeof invoice !== 'undefined' && invoice.template) ? invoice.template : (invoice.tenant_invoice_template || 'modern') %>"
+       data-default-color="<%= (typeof invoice !== 'undefined' && invoice.custom_color) ? invoice.custom_color : ((typeof invoice !== 'undefined' && invoice.tenant_primary_color) ? invoice.tenant_primary_color : '#e8650a') %>">
     <!-- Invoice Header Row -->
     <div class="invoice-header-row">
       <div class="invoice-brand-block">
-        <% const effectiveLogo = invoice.tenant_logo_url || ((typeof tenant !== 'undefined' && tenant && tenant.logoUrl) ? tenant.logoUrl : '/icons/icon-96x96.png'); %>
+        <% const effectiveLogo = invoice.tenant_logo_url || ''; %>
+        <% if (effectiveLogo) { %>
         <div class="doc-logo-wrapper">
-          <img src="<%= effectiveLogo %>" alt="<%= invoice.tenant_name || ((typeof tenant !== 'undefined' && tenant) ? tenant.name : appName) %> Logo" class="doc-brand-logo">
+          <img src="<%= effectiveLogo %>" alt="<%= (invoice.tenant_name || '') %> Logo" class="doc-brand-logo">
         </div>
-        <h2><%= invoice.tenant_name || ((typeof tenant !== 'undefined' && tenant) ? tenant.name : appName) %></h2>
+        <% } %>
+        <h2><%= (invoice.tenant_name || '') %></h2>
         <div>
           <% if (df.showTenantAddress !== false) { %>
-            <p><%= invoice.tenant_address || ((typeof tenant !== 'undefined' && tenant) ? tenant.address : 'Nairobi, Kenya') %></p>
+            <p><%= invoice.tenant_address %></p>
           <% } %>
-          <% if (df.showTenantEmail !== false && (invoice.tenant_email || (typeof tenant !== 'undefined' && tenant && tenant.email))) { %>
-            <p>Email: <%= invoice.tenant_email || ((typeof tenant !== 'undefined' && tenant) ? tenant.email : '') %></p>
+          <% if (df.showTenantEmail !== false && (invoice.tenant_email)) { %>
+            <p>Email: <%= invoice.tenant_email %></p>
           <% } %>
-          <% if (df.showTenantPhone !== false && (invoice.tenant_phone || (typeof tenant !== 'undefined' && tenant && tenant.phone))) { %>
-            <p>Phone: <%= invoice.tenant_phone || ((typeof tenant !== 'undefined' && tenant) ? tenant.phone : '') %></p>
+          <% if (df.showTenantPhone !== false && (invoice.tenant_phone)) { %>
+            <p>Phone: <%= invoice.tenant_phone %></p>
           <% } %>
-          <% if (df.showTenantKraPin !== false && (invoice.tenant_kra_pin || invoice.tenantKraPin || (typeof tenant !== 'undefined' && tenant && tenant.kraPin))) { %>
-            <p><strong>KRA PIN:</strong> <%= invoice.tenant_kra_pin || invoice.tenantKraPin || tenant.kraPin %></p>
+          <% if (df.showTenantKraPin !== false && (invoice.tenant_kra_pin || invoice.tenantKraPin)) { %>
+            <p><strong>Tax ID:</strong> <%= invoice.tenant_kra_pin || invoice.tenantKraPin %></p>
           <% } %>
         </div>
       </div>
@@ -269,7 +367,7 @@
           <%= isInvoicePaid ? 'PAID' : 'UNPAID' %>
         </span>
         <% if (!isInvoicePaid && invoice.status && invoice.status !== 'UNPAID' && invoice.status !== 'DRAFT') { %>
-          <div style="font-size: 0.72rem; color: var(--text-tertiary); margin-top: 2px; text-transform: uppercase; font-weight: 600;">
+          <div class="invoice-substatus-note">
             (<%= invoice.status.replace('_', ' ') %>)
           </div>
         <% } %>
@@ -284,14 +382,14 @@
     <!-- Client / Bill To -->
     <div class="invoice-parties-grid">
       <div class="invoice-party-col">
-        <h4 class="invoice-party-heading">Billed To:</h4>
+        <h4 class="invoice-party-heading">Billed to:</h4>
         <h3 class="invoice-party-name"><%= invoice.client_name || 'Valued Client' %></h3>
         <div class="invoice-party-details">
           <% if (df.showClientAddress !== false && invoice.client_address) { %><p><%= invoice.client_address %></p><% } %>
           <% if (df.showClientEmail !== false && invoice.client_email) { %><p>Email: <%= invoice.client_email %></p><% } %>
           <% if (df.showClientPhone !== false && invoice.client_phone) { %><p>Phone: <%= invoice.client_phone %></p><% } %>
           <% if (df.showClientKraPin !== false && (invoice.client_kra_pin || invoice.clientKraPin)) { %>
-            <p><strong>Client KRA PIN:</strong> <%= invoice.client_kra_pin || invoice.clientKraPin %></p>
+            <p><strong>Client tax ID:</strong> <%= invoice.client_kra_pin || invoice.clientKraPin %></p>
           <% } %>
         </div>
       </div>
@@ -310,11 +408,11 @@
       <table class="invoice-table">
         <thead>
           <tr>
-            <th>Item Description</th>
+            <th>Item description</th>
             <th class="text-center">Qty</th>
-            <th class="text-right">Unit Price</th>
+            <th class="text-right"><%= isTaxInclusive ? 'Unit price (tax incl.)' : 'Unit price' %></th>
             <% if (df.showTaxBreakdown !== false && hasInvoiceVat) { %>
-              <th class="text-right">VAT (16%)</th>
+              <th class="text-right"><%= isTaxInclusive ? 'VAT (16% Incl.)' : 'VAT (16%)' %></th>
             <% } %>
             <th class="text-right">Amount</th>
           </tr>
@@ -325,21 +423,25 @@
               <%
                 const itemQty = parseFloat(item.quantity) || 1;
                 const itemPrice = parseFloat(item.unit_price) || 0;
+                const enteredLine = itemQty * itemPrice;
+                const fallbackTax = hasInvoiceVat
+                  ? (isTaxInclusive ? (enteredLine - (enteredLine / 1.16)) : (enteredLine * 0.16))
+                  : 0;
                 const itemTax = (item.line_tax !== undefined && item.line_tax !== null)
                   ? parseFloat(item.line_tax)
-                  : (hasInvoiceVat ? itemQty * itemPrice * 0.16 : 0);
+                  : fallbackTax;
                 const itemTotal = (item.line_total !== undefined && item.line_total !== null)
                   ? parseFloat(item.line_total)
-                  : (itemQty * itemPrice + (hasInvoiceVat ? itemTax : 0));
+                  : (isTaxInclusive ? enteredLine : (enteredLine + itemTax));
               %>
               <tr>
                 <td><strong><%= item.description %></strong></td>
                 <td class="text-center"><%= item.quantity %></td>
-                <td class="text-right"><%= formatKES(itemPrice) %></td>
+                <td class="text-right"><%= fmtMoney(itemPrice) %></td>
                 <% if (df.showTaxBreakdown !== false && hasInvoiceVat) { %>
-                  <td class="text-right"><%= formatKES(itemTax) %></td>
+                  <td class="text-right"><%= fmtMoney(itemTax) %></td>
                 <% } %>
-                <td class="text-right font-semibold"><%= formatKES(itemTotal) %></td>
+                <td class="text-right font-semibold"><%= fmtMoney(itemTotal) %></td>
               </tr>
             <% }); %>
           <% } else { %>
@@ -355,64 +457,63 @@
     <div class="invoice-totals-wrapper">
       <div class="invoice-totals-box">
         <div class="invoice-total-line">
-          <span>Subtotal (Net):</span>
-          <span><%= formatKES(parseFloat(invoice.subtotal)) %></span>
+          <span><%= isTaxInclusive ? 'Subtotal (Base / Excl. Tax):' : 'Subtotal (Net):' %></span>
+          <span><%= fmtMoney(parseFloat(invoice.subtotal)) %></span>
         </div>
         <% if (df.showTaxBreakdown !== false) { %>
+          <div class="invoice-total-line<%= hasInvoiceVat ? '' : ' text-muted' %>">
+            <span><%= taxSummaryLabel %></span>
+            <span><%= fmtMoney(parseFloat(invoice.tax_amount || 0)) %></span>
+          </div>
           <% if (hasInvoiceVat) { %>
-            <div class="invoice-total-line">
-              <span>VAT (16% Standard):</span>
-              <span><%= formatKES(parseFloat(invoice.tax_amount)) %></span>
-            </div>
-          <% } else { %>
-            <div class="invoice-total-line text-muted">
-              <span>VAT (0% Exempt):</span>
-              <span>KES 0.00</span>
+            <div class="invoice-total-line text-muted text-xs">
+              <span>Pricing mode:</span>
+              <span><%= pricingModeLabel %></span>
             </div>
           <% } %>
         <% } %>
         <% if (df.showDiscount !== false && parseFloat(invoice.discount_amount) > 0) { %>
           <div class="invoice-total-line">
             <span>Discount:</span>
-            <span>- <%= formatKES(parseFloat(invoice.discount_amount)) %></span>
+            <span>- <%= fmtMoney(parseFloat(invoice.discount_amount)) %></span>
           </div>
         <% } %>
         <div class="invoice-total-line invoice-total-line-grand">
-          <span>Grand Total:</span>
-          <span><%= formatKES(totalNum) %></span>
+          <span>Grand total:</span>
+          <span><%= fmtMoney(totalNum) %></span>
         </div>
         <div class="invoice-total-line text-success font-medium">
-          <span>Amount Paid:</span>
-          <span><%= formatKES(paidNum) %></span>
+          <span>Amount paid:</span>
+          <span><%= fmtMoney(paidNum) %></span>
         </div>
         <div class="invoice-total-line invoice-total-line-balance">
-          <span>Balance Due:</span>
-          <span><%= formatKES(balanceNum) %></span>
+          <span>Balance due:</span>
+          <span><%= fmtMoney(balanceNum) %></span>
         </div>
       </div>
     </div>
 
     <!-- Settlement Details (Bank & M-Pesa) -->
-    <% const hasBank = df.showBankDetails !== false && (invoice.tenant_bank_details || (typeof tenant !== 'undefined' && tenant && tenant.bankDetails)); %>
-    <% const hasMpesa = df.showMpesaDetails !== false && (invoice.tenant_daraja_shortcode || (typeof tenant !== 'undefined' && tenant && tenant.darajaShortcode)); %>
+    <% const hasBank = df.showBankDetails !== false && (invoice.tenant_bank_details); %>
+    <% const hasMpesa = df.showMpesaDetails !== false && (invoice.tenant_daraja_shortcode); %>
     <% if (hasBank || hasMpesa) { %>
       <div class="invoice-settlement-card mb-6">
         <h4 class="invoice-settlement-title">
           <i class="uil uil-credit-card text-primary"></i>
-          <span>Payment &amp; Settlement Details</span>
+          <span>Payment &amp; settlement details</span>
         </h4>
         <div class="invoice-settlement-grid">
           <% if (hasBank) { %>
             <div class="settlement-grid-item">
               <span class="settlement-label">Bank Settlement Account:</span>
-              <p class="settlement-value"><%= invoice.tenant_bank_details || tenant.bankDetails %></p>
+              <p class="settlement-value"><%= invoice.tenant_bank_details %></p>
             </div>
           <% } %>
           <% if (hasMpesa) { %>
             <div class="settlement-grid-item">
-              <span class="settlement-label">Safaricom M-Pesa <%= (invoice.tenant_daraja_shortcode_type || (typeof tenant !== 'undefined' && tenant && tenant.darajaShortcodeType) || 'PAYBILL') %>:</span>
+              <span class="settlement-label">Safaricom M-Pesa <%= (invoice.tenant_daraja_shortcode_type || 'PAYBILL') %>:</span>
               <p class="settlement-value">
-                Shortcode: <strong><%= invoice.tenant_daraja_shortcode || tenant.darajaShortcode %></strong> &bull; Account: <strong><%= invoice.invoice_number %></strong>
+                Shortcode: <strong><%= invoice.tenant_daraja_shortcode %></strong> &bull; Account: <strong><%= invoice.invoice_number %></strong>
               </p>
             </div>
           <% } %>
@@ -420,19 +521,23 @@
       </div>
     <% } %>
 
-    <!-- KRA eTIMS Verification Banner -->
-    <% if (df.showEtimsQr !== false) { %>
+    <!-- Tax verification Banner -->
+    <% if (df.showEtimsQr !== false && typeof etims !== 'undefined' && etims) { %>
       <div class="invoice-etims-banner">
         <div class="invoice-etims-info">
-          <div class="invoice-etims-title">KRA eTIMS Verification</div>
-          <div class="invoice-etims-hash">
-            Hash: <%= invoice.etims_verification_hash || 'ETIMS-SIGNATURE-NOT-AVAILABLE' %>
-          </div>
+          <div class="invoice-etims-title">Tax verification</div>
+          <% if (etims.controlUnit || etims.receiptNo) { %>
+            <div class="invoice-etims-hash">CU invoice no.: <%= [etims.controlUnit, etims.receiptNo].filter(Boolean).join('/') %></div>
+          <% } %>
+          <% if (etims.internalData) { %><div class="invoice-etims-hash">Internal data: <%= etims.internalData %></div><% } %>
+          <div class="invoice-etims-hash">Signature: <%= etims.signature %></div>
+          <% if (etims.signedAt) { %><div class="invoice-etims-hash">Signed: <%= etims.signedAt %></div><% } %>
         </div>
-        <div class="invoice-etims-badge">
-          <i class="uil uil-qrcode-scan"></i>
-          <span class="invoice-etims-badge-text">eTIMS QR</span>
-        </div>
+        <% if (etims.qrDataUrl) { %>
+          <a class="invoice-etims-badge" href="<%= etims.verifyUrl %>" target="_blank" rel="noopener noreferrer" title="Verify on KRA eTIMS">
+            <img src="<%= etims.qrDataUrl %>" alt="KRA verification QR" width="84" height="84">
+          </a>
+        <% } %>
       </div>
     <% } %>
 
@@ -453,10 +558,42 @@
 
   <!-- Complete Invoice History & Payment Log -->
   <div class="card mt-6">
-    <div class="card-header">
-      <h2 class="card-title">Invoice Activity &amp; Payments</h2>
+    <div class="card-header flex-between flex-wrap gap-2">
+      <h2 class="card-title">Invoice activity, payments &amp; receipts</h2>
+      <% if (isFullySettled && canExport) { %>
+        <div class="flex gap-2 flex-wrap">
+          <a href="/invoices/<%= invoice.id %>/receipt" class="btn btn-xs btn-success" id="btn-timeline-full-receipt" target="_blank" rel="noopener noreferrer">
+            <i class="uil uil-receipt"></i>
+            <span>Final settlement receipt (PDF)</span>
+          </a>
+          <% if (!subRestricted) { %>
+            <button
+              type="button"
+              class="btn btn-xs btn-secondary"
+              data-open-send-receipt="full"
+              data-receipt-label="Final Completed Payment Receipt (<%= invoice.full_receipt_number || invoice.invoice_number %>)">
+              <i class="uil uil-envelope-send"></i>
+              <span>Send final receipt</span>
+            </button>
+          <% } %>
+        </div>
+      <% } %>
     </div>
     <div class="card-body">
+      <% if (isFullySettled) { %>
+        <div class="notice-banner notice-banner-success mb-5">
+          <i class="uil uil-check-circle notice-banner-icon"></i>
+          <div class="notice-banner-content">
+            <strong class="notice-banner-title">Invoice Fully Settled (<%= fmtMoney(totalNum) %>)</strong>
+            <p class="notice-banner-text m-0">
+              Generate or dispatch the official consolidated receipt covering the entire completed payment for <%= invoice.invoice_number %>.
+              <% if (invoice.full_receipt_number) { %>
+                Receipt #: <strong><%= invoice.full_receipt_number %></strong>
+              <% } %>
+            </p>
+          </div>
+        </div>
+      <% } %>
       <div class="timeline-feed">
         <div class="timeline-entry">
           <div class="timeline-marker">
@@ -465,10 +602,10 @@
           <div class="timeline-content">
             <div class="timeline-heading">Invoice Issued</div>
             <div class="timeline-meta">
-              <%= new Date(invoice.created_at || invoice.issue_date).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %> &bull; <span class="badge badge-info"><%= invoice.status.replace(/_/g, ' ') %></span>
+              <%= new Date(invoice.created_at || invoice.issue_date).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %> &bull; <span class="badge badge-info"><%= humanize(invoice.status) %></span>
             </div>
             <div class="text-xs text-muted mt-1">
-              <%= invoice.invoice_number %> issued to <%= invoice.client_name %> for <%= formatKES(totalNum) %>.
+              <%= invoice.invoice_number %> issued to <%= invoice.client_name %> for <%= fmtMoney(totalNum) %>.
               <% if (invoice.quotation_id) { %>
                 <span class="text-primary font-medium">Converted from Quotation #<%= invoice.quotation_id.slice(0, 8) %></span>
               <% } %>
@@ -478,16 +615,17 @@
 
         <% if (typeof payments !== 'undefined' && payments && payments.length > 0) { %>
           <% payments.forEach(function(pay) { %>
+            <% const isPayCompleted = String(pay.status || '').toUpperCase() === 'COMPLETED'; %>
             <div class="timeline-entry">
-              <div class="timeline-marker timeline-marker-success">
-                <i class="uil uil-check-circle"></i>
+              <div class="timeline-marker <%= isPayCompleted ? 'timeline-marker-success' : '' %>">
+                <i class="uil <%= isPayCompleted ? 'uil-check-circle' : 'uil-clock' %>"></i>
               </div>
               <div class="timeline-content">
                 <div class="flex-between flex-wrap gap-2">
                   <div class="timeline-heading">
-                    Payment Received &bull; <span class="text-success"><%= formatKES(parseFloat(pay.amount)) %></span>
+                    <%= isPayCompleted ? 'Payment received' : ('Payment ' + String(pay.status || 'PENDING')) %> &bull; <span class="<%= isPayCompleted ? 'text-success' : 'text-muted' %>"><%= fmtMoney(parseFloat(pay.amount)) %></span>
                   </div>
-                  <span class="badge badge-success"><%= pay.receipt_number || 'RECEIPT' %></span>
+                  <span class="badge <%= isPayCompleted ? 'badge-success' : 'badge-warning' %>"><%= pay.receipt_number || (isPayCompleted ? 'RECEIPT' : pay.status) %></span>
                 </div>
                 <div class="timeline-meta mt-1">
                   <%= new Date(pay.payment_date || pay.created_at).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %> &bull; <strong><%= pay.payment_method %></strong>
@@ -506,15 +644,36 @@
                   <% } %>
                 </div>
 
-                <% if (pay.proof_url) { %>
-                  <div class="mt-2">
+                <div class="payment-receipt-actions mt-2">
+                  <% if (isPayCompleted && canExport) { %>
+                    <a
+                      href="/invoices/<%= invoice.id %>/payments/<%= pay.id %>/receipt"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="btn btn-xs btn-secondary js-payment-receipt-link">
+                      <i class="uil uil-receipt"></i>
+                      <span>Download receipt (PDF)</span>
+                    </a>
+                    <% if (!subRestricted) { %>
+                      <button
+                        type="button"
+                        class="btn btn-xs btn-outline-primary"
+                        data-open-send-receipt="payment"
+                        data-payment-id="<%= pay.id %>"
+                        data-receipt-label="Payment Receipt <%= pay.receipt_number || '' %> (<%= fmtMoney(parseFloat(pay.amount)) %>)">
+                        <i class="uil uil-envelope-send"></i>
+                        <span>Send receipt</span>
+                      </button>
+                    <% } %>
+                  <% } %>
+                  <% if (pay.proof_url) { %>
                     <a href="<%= pay.proof_url %>" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-outline-primary">
                       <i class="uil uil-paperclip"></i>
                       <span>View Payment Proof (<%= pay.proof_filename || 'Attachment' %>)</span>
                       <i class="uil uil-external-link-alt"></i>
                     </a>
-                  </div>
-                <% } %>
+                  <% } %>
+                </div>
               </div>
             </div>
           <% }); %>
@@ -529,10 +688,10 @@
   <div class="modal">
     <div class="modal-header">
       <div>
-        <h3 class="modal-title" id="manualPaymentModalTitle">Record Manual Payment</h3>
+        <h3 class="modal-title" id="manualPaymentModalTitle">Record manual payment</h3>
         <p class="text-xs text-muted m-0">Cash, bank wire, or manual M-Pesa for <%= invoice.invoice_number %></p>
       </div>
-      <button type="button" class="modal-close" onclick="closeManualPaymentModal()" aria-label="Close modal">
+      <button type="button" class="modal-close" data-close-invoice-modal="modalManualPayment" aria-label="Close modal">
         <i class="uil uil-times"></i>
       </button>
     </div>
@@ -541,16 +700,16 @@
       <div class="modal-body form-stack">
         <div class="surface-inset flex-between">
           <span class="text-sm text-secondary">Balance Due</span>
-          <strong class="text-success"><%= formatKES(balanceNum) %></strong>
+          <strong class="text-success"><%= fmtMoney(balanceNum) %></strong>
         </div>
 
         <div class="form-group">
-          <label for="manualPaymentAmount" class="form-label">Amount Received (KES) *</label>
-          <input type="number" step="any" min="1" id="manualPaymentAmount" name="amount" class="form-input" value="<%= invoice.balance_due %>" required>
+          <label for="manualPaymentAmount" class="form-label">Amount received (<%= invCurrency %>) *</label>
+          <input type="number" step="any" min="0.01" id="manualPaymentAmount" name="amount" class="form-input" value="<%= invoice.balance_due %>" required>
         </div>
 
         <div class="form-group">
-          <label for="manualPaymentDateDate" class="form-label">Payment Date &amp; Time *</label>
+          <label for="manualPaymentDateDate" class="form-label">Payment date &amp; time *</label>
           <% const todayIsoDate = new Date().toISOString().split('T')[0]; %>
           <div class="fb-datetime-pair" data-datetime-pair>
             <input type="hidden" id="manualPaymentDate" name="paymentDate" value="<%= todayIsoDate %>" data-dt-hidden>
@@ -561,25 +720,25 @@
 
         <div class="form-row">
           <div class="form-group">
-            <label for="manualPaymentMethod" class="form-label">Payment Method *</label>
+            <label for="manualPaymentMethod" class="form-label">Payment method *</label>
             <select id="manualPaymentMethod" name="paymentMethod" class="form-select" required>
-              <option value="BANK_TRANSFER">Bank Wire / Transfer</option>
-              <option value="CASH">Cash Deposit / Cash</option>
+              <option value="BANK_TRANSFER">Bank wire / transfer</option>
+              <option value="CASH">Cash deposit / cash</option>
               <option value="MPESA_C2B">Manual M-Pesa (Till / Paybill)</option>
-              <option value="CARD">Debit / Credit Card</option>
+              <option value="CARD">Debit / credit card</option>
               <option value="CHEQUE">Cheque</option>
-              <option value="MANUAL" selected>Other Manual Payment</option>
+              <option value="MANUAL" selected>Other manual payment</option>
             </select>
           </div>
 
           <div class="form-group">
-            <label for="manualReference" class="form-label">Transaction Reference</label>
+            <label for="manualReference" class="form-label">Transaction reference</label>
             <input type="text" id="manualReference" name="referenceNumber" class="form-input" placeholder="e.g. QK847HD892 or Slip #8492">
           </div>
         </div>
 
         <div class="form-group">
-          <label for="proofDocument" class="form-label">Payment Proof (Optional)</label>
+          <label for="proofDocument" class="form-label">Payment proof (optional)</label>
           <input type="file" id="proofDocument" name="proofDocument" class="form-input" accept=".pdf,image/png,image/jpeg,image/webp">
           <small class="text-xs text-muted">Bank slip, M-Pesa screenshot, or receipt (PDF/Image, max 15 MB).</small>
         </div>
@@ -588,13 +747,38 @@
           <label for="manualNotes" class="form-label">Notes</label>
           <textarea id="manualNotes" name="notes" class="form-input" rows="2" placeholder="Optional reference note..."></textarea>
         </div>
+
+        <div class="surface-inset surface-inset-padded form-stack">
+          <input type="hidden" name="hasReceiptSendControl" value="1">
+          <label class="form-check">
+            <input
+              type="checkbox"
+              id="manualSendReceiptNow"
+              name="sendReceiptNow"
+              value="1"
+              class="form-check-input"
+              <%= rcptCfg.autoSendPaymentReceipt ? 'checked' : '' %>
+            >
+            <span class="form-check-label text-xs">
+              <strong>Automatically send official receipt to client</strong>
+            </span>
+          </label>
+          <div class="form-group m-0" id="manualReceiptChannelWrap">
+            <label for="manualReceiptChannel" class="form-label text-xs">Receipt delivery channel</label>
+            <select id="manualReceiptChannel" name="receiptChannel" class="form-select form-select-sm">
+              <option value="EMAIL" <%= rcptCfg.autoReceiptChannel === 'EMAIL' ? 'selected' : '' %>>Email (with PDF attachment)</option>
+              <option value="WHATSAPP" <%= rcptCfg.autoReceiptChannel === 'WHATSAPP' ? 'selected' : '' %>>WhatsApp (with PDF link)</option>
+              <option value="BOTH" <%= rcptCfg.autoReceiptChannel === 'BOTH' ? 'selected' : '' %>>Email &amp; WhatsApp</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeManualPaymentModal()">Cancel</button>
+        <button type="button" class="btn btn-secondary" data-close-invoice-modal="modalManualPayment">Cancel</button>
         <button type="submit" class="btn btn-success">
           <i class="uil uil-check"></i>
-          <span>Save Payment</span>
+          <span>Save payment</span>
         </button>
       </div>
     </form>
@@ -605,8 +789,8 @@
 <div id="modalUpdateStatus" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="updateStatusModalTitle">
   <div class="modal modal-sm">
     <div class="modal-header">
-      <h3 class="modal-title" id="updateStatusModalTitle">Update Invoice Status</h3>
-      <button type="button" class="modal-close" onclick="closeStatusModal()" aria-label="Close modal">
+      <h3 class="modal-title" id="updateStatusModalTitle">Update invoice status</h3>
+      <button type="button" class="modal-close" data-close-invoice-modal="modalUpdateStatus" aria-label="Close modal">
         <i class="uil uil-times"></i>
       </button>
     </div>
@@ -614,7 +798,7 @@
     <form action="/invoices/<%= invoice.id %>/status" method="POST">
       <div class="modal-body form-stack">
         <div class="form-group">
-          <label for="statusSelect" class="form-label">Invoice Status *</label>
+          <label for="statusSelect" class="form-label">Invoice status *</label>
           <select id="statusSelect" name="status" class="form-select" required>
             <option value="UNPAID" <%= invoice.status === 'UNPAID' ? 'selected' : '' %>>Unpaid</option>
             <option value="PAID" <%= invoice.status === 'PAID' ? 'selected' : '' %>>Paid (Clears Remaining Balance)</option>
@@ -628,11 +812,257 @@
             Setting Paid clears the remaining balance and logs settlement; setting Unpaid restores the outstanding balance.
           </small>
         </div>
+
+        <div
+          id="statusFinalReceiptPanel"
+          class="surface-inset surface-inset-padded form-stack hidden"
+          data-was-paid="<%= isInvoicePaid ? 'true' : 'false' %>">
+          <input type="hidden" name="hasFinalReceiptControl" value="1">
+          <label class="form-check">
+            <input
+              type="checkbox"
+              id="sendFinalReceiptNow"
+              name="sendFinalReceiptNow"
+              value="1"
+              class="form-check-input"
+              <%= rcptCfg.autoSendFinalReceipt ? 'checked' : '' %>
+            >
+            <span class="form-check-label text-xs">
+              <strong>Send Final Completed-Payment Receipt to client</strong>
+            </span>
+          </label>
+          <div class="form-group m-0" id="statusFinalReceiptChannelWrap">
+            <label for="finalReceiptChannel" class="form-label text-xs">Delivery channel</label>
+            <select id="finalReceiptChannel" name="finalReceiptChannel" class="form-select form-select-sm">
+              <option value="EMAIL" <%= rcptCfg.autoReceiptChannel === 'EMAIL' ? 'selected' : '' %>>Email (with PDF attachment)</option>
+              <option value="WHATSAPP" <%= rcptCfg.autoReceiptChannel === 'WHATSAPP' ? 'selected' : '' %>>WhatsApp (with PDF link)</option>
+              <option value="BOTH" <%= rcptCfg.autoReceiptChannel === 'BOTH' ? 'selected' : '' %>>Email &amp; WhatsApp</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeStatusModal()">Cancel</button>
+        <button type="button" class="btn btn-secondary" data-close-invoice-modal="modalUpdateStatus">Cancel</button>
         <button type="submit" class="btn btn-primary">Update Status</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Share Payment Link Modal -->
+<% if (clientPayUrl) { %>
+<div
+  id="modalSharePayLink"
+  class="modal-overlay"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="sharePayLinkModalTitle"
+  data-pay-url="<%= clientPayUrl %>"
+  data-share-subject="<%= defaultShareSubject %>"
+  data-client-email="<%= invClientEmail %>"
+  data-client-phone="<%= invClientPhone %>">
+  <div class="modal modal-w-600">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title" id="sharePayLinkModalTitle">Share payment link</h3>
+        <p class="text-xs text-muted m-0">
+          <%= invoice.invoice_number %> &middot; <%= invClientDisplayName %> &middot; <%= fmtMoney(isInvoicePaid ? totalNum : balanceNum) %>
+        </p>
+      </div>
+      <button type="button" class="modal-close" data-close-invoice-modal="modalSharePayLink" aria-label="Close modal">
+        <i class="uil uil-times"></i>
+      </button>
+    </div>
+
+    <div class="modal-body form-stack">
+      <div class="form-group">
+        <label for="sharePayLinkUrl" class="form-label">Client payment &amp; download URL</label>
+        <div class="share-pay-url-row">
+          <input type="text" id="sharePayLinkUrl" class="form-input font-mono text-xs flex-1 min-w-0" value="<%= clientPayUrl %>" readonly>
+          <button type="button" class="btn btn-sm btn-primary" id="btnModalCopyPayUrl">
+            <i class="uil uil-copy"></i>
+            <span>Copy</span>
+          </button>
+          <a href="<%= clientPayUrl %>" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary" title="Open client payment portal in new tab">
+            <i class="uil uil-external-link-alt"></i>
+            <span>Open</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <div class="flex-between gap-2 mb-1">
+          <label for="sharePayMessage" class="form-label m-0">Share message</label>
+          <button type="button" class="btn btn-xs btn-secondary" id="btnModalCopyShareMsg">
+            <i class="uil uil-copy"></i>
+            <span>Copy message</span>
+          </button>
+        </div>
+        <textarea id="sharePayMessage" class="form-input text-sm" rows="3"><%= defaultShareMessage %></textarea>
+      </div>
+
+      <div class="form-group">
+        <span class="form-label">Share directly via</span>
+        <div class="share-pay-channels">
+          <a href="#" target="_blank" rel="noopener noreferrer" class="share-channel-btn is-whatsapp" id="linkShareWhatsApp">
+            <i class="uil uil-whatsapp"></i>
+            <span class="share-channel-copy">
+              <strong>WhatsApp</strong>
+              <small><%= invClientPhone ? invClientPhone : 'Choose contact' %></small>
+            </span>
+          </a>
+
+          <a href="#" class="share-channel-btn is-email" id="linkShareEmailApp">
+            <i class="uil uil-envelope-alt"></i>
+            <span class="share-channel-copy">
+              <strong>Email App</strong>
+              <small><%= invClientEmail ? invClientEmail : 'Compose message' %></small>
+            </span>
+          </a>
+
+          <a href="#" class="share-channel-btn is-sms" id="linkShareSms">
+            <i class="uil uil-comment-message"></i>
+            <span class="share-channel-copy">
+              <strong>SMS</strong>
+              <small><%= invClientPhone ? invClientPhone : 'Text message' %></small>
+            </span>
+          </a>
+
+          <% if (!isInvoicePaid && !subRestricted) { %>
+            <button type="button" class="share-channel-btn is-system" id="btnShareViaSystemDispatch">
+              <i class="uil uil-message"></i>
+              <span class="share-channel-copy">
+                <strong>Direct Dispatch</strong>
+                <small>SMTP / WhatsApp API</small>
+              </span>
+            </button>
+          <% } %>
+
+          <button type="button" class="share-channel-btn is-native hidden" id="btnShareNativeSheet">
+            <i class="uil uil-share-alt"></i>
+            <span class="share-channel-copy">
+              <strong>More Apps</strong>
+              <small>Device share sheet</small>
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" data-close-invoice-modal="modalSharePayLink">Done</button>
+    </div>
+  </div>
+</div>
+<% } %>
+
+<!-- Send Payment Reminder Modal (Email / WhatsApp) -->
+<%
+  const invQuota = typeof notificationQuota !== 'undefined' && notificationQuota ? notificationQuota : null;
+%>
+<div id="modalSendReminder" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="sendReminderModalTitle">
+  <div class="modal modal-w-600">
+    <div class="modal-header">
+      <h3 class="modal-title" id="sendReminderModalTitle">Send payment reminder</h3>
+      <button type="button" class="modal-close" data-close-invoice-modal="modalSendReminder" aria-label="Close modal">
+        <i class="uil uil-times"></i>
+      </button>
+    </div>
+    <form id="sendInvoiceReminderForm" data-invoice-id="<%= invoice.id %>">
+      <div class="modal-body form-stack">
+        <p class="text-sm text-secondary m-0">
+          Dispatch invoice <strong><%= invoice.invoice_number %></strong> (<%= fmtMoney(balanceNum) %>) with the client online payment link.
+        </p>
+
+        <div class="form-group">
+          <label for="reminderChannel" class="form-label">Delivery channel *</label>
+          <select id="reminderChannel" name="channel" class="form-select">
+            <option value="email">Email only</option>
+            <option value="whatsapp">WhatsApp only</option>
+            <option value="both">Email &amp; WhatsApp</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="reminderEmail" class="form-label">Recipient email</label>
+            <input type="email" id="reminderEmail" name="email" class="form-input" value="<%= invClientEmail %>" placeholder="client@example.com">
+          </div>
+          <div class="form-group">
+            <label for="reminderPhone" class="form-label">Recipient WhatsApp phone</label>
+            <input type="text" id="reminderPhone" name="phone" class="form-input" value="<%= invClientPhone %>" placeholder="e.g. 254712345678">
+          </div>
+        </div>
+
+        <% if (invQuota) { %>
+          <div class="surface-inset text-xs text-secondary">
+            <div>
+              <strong>Email:</strong>
+              <%= invQuota.email.isUnlimited ? (invQuota.email.providerMode === 'TENANT_CUSTOM' ? 'Custom SMTP (unlimited)' : 'Platform Email (Unlimited)') : `Platform Email (${invQuota.email.remaining} of ${invQuota.email.monthlyLimit} free left this month)` %>
+            </div>
+            <div class="mt-1">
+              <strong>WhatsApp:</strong>
+              <%= invQuota.whatsapp.isUnlimited ? (invQuota.whatsapp.providerMode === 'TENANT_CUSTOM' ? 'Custom WhatsApp API (unlimited)' : 'Platform WhatsApp (Unlimited)') : `Platform WhatsApp (${invQuota.whatsapp.remaining} of ${invQuota.whatsapp.monthlyLimit} free left this month)` %>
+            </div>
+          </div>
+        <% } %>
+
+        <div id="sendReminderFeedback" class="hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-invoice-modal="modalSendReminder">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="btnSubmitSendReminder">
+          <i class="uil uil-message"></i>
+          <span>Send reminder</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Send Payment / Final Receipt Modal -->
+<div id="modalSendReceipt" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="sendReceiptModalTitle">
+  <div class="modal modal-w-600">
+    <div class="modal-header">
+      <div>
+        <h3 class="modal-title" id="sendReceiptModalTitle">Send payment receipt</h3>
+        <p class="text-xs text-muted m-0" id="sendReceiptModalSubtitle">Official PDF receipt for <%= invoice.invoice_number %></p>
+      </div>
+      <button type="button" class="modal-close" data-close-invoice-modal="modalSendReceipt" aria-label="Close modal">
+        <i class="uil uil-times"></i>
+      </button>
+    </div>
+    <form id="sendInvoiceReceiptForm" data-invoice-id="<%= invoice.id %>">
+      <div class="modal-body form-stack">
+        <div class="form-group">
+          <label for="receiptSendChannel" class="form-label">Delivery channel *</label>
+          <select id="receiptSendChannel" name="channel" class="form-select">
+            <option value="EMAIL" <%= rcptCfg.autoReceiptChannel === 'EMAIL' ? 'selected' : '' %>>Email Only (with PDF attachment)</option>
+            <option value="WHATSAPP" <%= rcptCfg.autoReceiptChannel === 'WHATSAPP' ? 'selected' : '' %>>WhatsApp Only (with PDF link)</option>
+            <option value="BOTH" <%= rcptCfg.autoReceiptChannel === 'BOTH' ? 'selected' : '' %>>Email &amp; WhatsApp</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="receiptSendEmail" class="form-label">Recipient email</label>
+            <input type="email" id="receiptSendEmail" name="email" class="form-input" value="<%= invClientEmail %>" placeholder="client@example.com">
+          </div>
+          <div class="form-group">
+            <label for="receiptSendPhone" class="form-label">Recipient WhatsApp phone</label>
+            <input type="text" id="receiptSendPhone" name="phone" class="form-input" value="<%= invClientPhone %>" placeholder="e.g. 254712345678">
+          </div>
+        </div>
+
+        <div id="sendReceiptFeedback" class="hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-invoice-modal="modalSendReceipt">Cancel</button>
+        <button type="submit" class="btn btn-success" id="btnSubmitSendReceipt">
+          <i class="uil uil-envelope-send"></i>
+          <span>Send receipt</span>
+        </button>
       </div>
     </form>
   </div>
@@ -642,8 +1072,8 @@
 <div id="modalDeleteInvoice" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="deleteInvoiceModalTitle">
   <div class="modal modal-sm">
     <div class="modal-header">
-      <h3 class="modal-title" id="deleteInvoiceModalTitle">Delete Invoice</h3>
-      <button type="button" class="modal-close" onclick="closeInvoiceDeleteModal()" aria-label="Close modal">
+      <h3 class="modal-title" id="deleteInvoiceModalTitle">Delete invoice</h3>
+      <button type="button" class="modal-close" data-close-invoice-modal="modalDeleteInvoice" aria-label="Close modal">
         <i class="uil uil-times"></i>
       </button>
     </div>
@@ -653,67 +1083,10 @@
       </p>
     </div>
     <div class="modal-footer">
-      <button type="button" class="btn btn-secondary" onclick="closeInvoiceDeleteModal()">Cancel</button>
-      <button type="button" class="btn btn-danger" onclick="document.getElementById('deleteInvoiceForm').submit()">Delete Invoice</button>
+      <button type="button" class="btn btn-secondary" data-close-invoice-modal="modalDeleteInvoice">Cancel</button>
+      <button type="button" class="btn btn-danger" id="btnConfirmDeleteInvoice">Delete Invoice</button>
     </div>
   </div>
 </div>
 
-<script>
-  function openManualPaymentModal() {
-    var modal = document.getElementById('modalManualPayment');
-    if (modal) { modal.classList.add('active'); document.body.style.overflow = 'hidden'; }
-  }
-  function closeManualPaymentModal() {
-    var modal = document.getElementById('modalManualPayment');
-    if (modal) { modal.classList.remove('active'); if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = ''; }
-  }
-  function openStatusModal() {
-    var modal = document.getElementById('modalUpdateStatus');
-    if (modal) { modal.classList.add('active'); document.body.style.overflow = 'hidden'; }
-  }
-  function closeStatusModal() {
-    var modal = document.getElementById('modalUpdateStatus');
-    if (modal) { modal.classList.remove('active'); if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = ''; }
-  }
-  function openInvoiceDeleteModal() {
-    var modal = document.getElementById('modalDeleteInvoice');
-    if (modal) { modal.classList.add('active'); document.body.style.overflow = 'hidden'; }
-  }
-  function closeInvoiceDeleteModal() {
-    var modal = document.getElementById('modalDeleteInvoice');
-    if (modal) { modal.classList.remove('active'); if (!document.querySelector('.modal-overlay.active')) document.body.style.overflow = ''; }
-  }
-
-  document.addEventListener('DOMContentLoaded', function() {
-    if (window.location.search.includes('print=1') && <%= canExport ? 'true' : 'false' %>) {
-      setTimeout(function() { window.print(); }, 500);
-    }
-
-    var copyBtn = document.getElementById('btnCopyClientPayLink');
-    if (copyBtn) {
-      copyBtn.addEventListener('click', function () {
-        var url = copyBtn.getAttribute('data-pay-url') || '';
-        if (url && navigator.clipboard) {
-          navigator.clipboard.writeText(url).then(function () {
-            if (window.PlatformUI) window.PlatformUI.toast('Client payment link copied to clipboard.', 'success');
-          }).catch(function () {});
-        }
-      });
-    }
-
-    window.addEventListener('click', function(e) {
-      if (e.target === document.getElementById('modalManualPayment')) closeManualPaymentModal();
-      if (e.target === document.getElementById('modalUpdateStatus')) closeStatusModal();
-      if (e.target === document.getElementById('modalDeleteInvoice')) closeInvoiceDeleteModal();
-    });
-
-    document.addEventListener('keydown', function(e) {
-      if (e.key === 'Escape') {
-        closeManualPaymentModal();
-        closeStatusModal();
-        closeInvoiceDeleteModal();
-      }
-    });
-  });
-</script>
+<script src="/js/invoices-show.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

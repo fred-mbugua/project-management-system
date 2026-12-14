@@ -5,34 +5,31 @@
 <div class="accounting-page">
   <div class="page-header">
     <div class="page-title-group">
-      <h1 class="page-title">Accounting &amp; Tax</h1>
-      <p class="page-subtitle">Cash flow, operating margin, and KRA VAT summary.</p>
+      <h1 class="page-title">Accounting &amp; tax</h1>
     </div>
   </div>
 
   <!-- Search & Period Filter Section (Top Positioned) -->
   <div class="card mb-6">
     <div class="card-body">
-      <div class="flex-between flex-wrap gap-3 mb-4">
+      <div class="flex-between flex-wrap gap-3 mb-4 accounting-period-bar">
         <div class="flex-align-center gap-2 flex-wrap">
           <strong class="text-sm">Reporting Period</strong>
           <% if (typeof filters !== 'undefined' && (filters.startDate || filters.endDate)) { %>
             <span class="badge badge-primary">
               <%= filters.startDate || 'Beginning' %> &rarr; <%= filters.endDate || 'Today' %>
             </span>
-          <% } else { %>
-            <span class="badge badge-subtle">All Time</span>
           <% } %>
         </div>
 
         <!-- Quick Preset Buttons -->
-        <div class="flex-align-center gap-1 flex-wrap" id="periodPresetsGroup">
-          <button type="button" class="btn btn-xs btn-secondary" onclick="applyPreset('today')">Today</button>
-          <button type="button" class="btn btn-xs btn-secondary" onclick="applyPreset('7days')">7 Days</button>
-          <button type="button" class="btn btn-xs btn-secondary" onclick="applyPreset('thisMonth')">This Month</button>
-          <button type="button" class="btn btn-xs btn-secondary" onclick="applyPreset('lastMonth')">Last Month</button>
-          <button type="button" class="btn btn-xs btn-secondary" onclick="applyPreset('thisQuarter')">Quarter</button>
-          <button type="button" class="btn btn-xs btn-secondary" onclick="applyPreset('thisYear')">This Year</button>
+        <div class="flex-align-center gap-2 flex-wrap" id="periodPresetsGroup">
+          <button type="button" class="btn btn-xs btn-secondary" data-period-preset="today">Today</button>
+          <button type="button" class="btn btn-xs btn-secondary" data-period-preset="7days">7 Days</button>
+          <button type="button" class="btn btn-xs btn-secondary" data-period-preset="thisMonth">This Month</button>
+          <button type="button" class="btn btn-xs btn-secondary" data-period-preset="lastMonth">Last Month</button>
+          <button type="button" class="btn btn-xs btn-secondary" data-period-preset="thisQuarter">Quarter</button>
+          <button type="button" class="btn btn-xs btn-secondary" data-period-preset="thisYear">This Year</button>
           <a href="/accounting" class="btn btn-xs btn-subtle">All Time</a>
         </div>
       </div>
@@ -73,70 +70,55 @@
   <!-- Financial Cards Grid (Calculated for Selected Period) -->
   <div class="kpi-grid mb-6">
     <div class="kpi-card">
-      <div class="kpi-icon kpi-icon-success">
-        <i class="uil uil-wallet"></i>
-      </div>
       <div class="kpi-content">
-        <span class="kpi-label">Cash Collected</span>
+        <span class="kpi-label">Cash collected</span>
         <div class="kpi-value text-success"><%= formatKES(metrics.totalCollected) %></div>
         <span class="text-xs text-muted mt-1 block"><%= metrics.paymentCount || 0 %> payments realized in period</span>
       </div>
     </div>
 
     <div class="kpi-card">
-      <div class="kpi-icon kpi-icon-primary">
-        <i class="uil uil-receipt"></i>
-      </div>
       <div class="kpi-content">
-        <span class="kpi-label">Total Invoiced</span>
+        <span class="kpi-label">Total invoiced</span>
         <div class="kpi-value"><%= formatKES(metrics.totalInvoiced) %></div>
         <span class="text-xs text-muted mt-1 block"><%= metrics.invoiceCount || 0 %> billings issued in period</span>
       </div>
     </div>
 
     <div class="kpi-card">
-      <div class="kpi-icon kpi-icon-warning">
-        <i class="uil uil-clock"></i>
-      </div>
       <div class="kpi-content">
-        <span class="kpi-label">Outstanding Receivables</span>
+        <span class="kpi-label">Outstanding receivables</span>
         <div class="kpi-value text-warning"><%= formatKES(metrics.totalReceivables) %></div>
         <span class="text-xs text-muted mt-1 block">Unpaid customer balances</span>
       </div>
     </div>
 
     <div class="kpi-card">
-      <div class="kpi-icon kpi-icon-danger">
-        <i class="uil uil-money-withdraw"></i>
-      </div>
       <div class="kpi-content">
-        <span class="kpi-label">Operating Expenses</span>
+        <span class="kpi-label">Operating expenses</span>
         <div class="kpi-value text-danger"><%= formatKES(metrics.totalExpenses) %></div>
         <span class="text-xs text-muted mt-1 block"><%= metrics.expenseCount || 0 %> expenses logged in period</span>
       </div>
     </div>
 
     <div class="kpi-card">
-      <div class="kpi-icon <%= metrics.netOperatingProfit >= 0 ? 'kpi-icon-success' : 'kpi-icon-danger' %>">
-        <i class="uil uil-chart-line"></i>
-      </div>
       <div class="kpi-content">
-        <span class="kpi-label">Operating Cash Margin</span>
+        <span class="kpi-label">Operating cash margin</span>
         <div class="kpi-value <%= metrics.netOperatingProfit >= 0 ? 'text-success' : 'text-danger' %>"><%= formatKES(metrics.netOperatingProfit) %></div>
         <span class="text-xs text-muted mt-1 block">Realized Revenue minus Expenses</span>
       </div>
     </div>
   </div>
 
-  <!-- Row: KRA VAT Estimator & Revenue by Payment Channel -->
+  <!-- Row: VAT estimator & Revenue by Payment Channel -->
   <div class="dashboard-grid mb-6">
-    <!-- KRA VAT Breakdown Card -->
+    <!-- VAT breakdown Card -->
     <div class="card">
       <div class="card-header">
-        <h2 class="card-title">KRA VAT Estimate (16%)</h2>
+        <h2 class="card-title">VAT estimate (16%)</h2>
       </div>
       <div class="card-body">
-        <div class="grid-3">
+        <div class="accounting-vat-grid">
           <div class="stat-panel">
             <div class="stat-panel-label">Output VAT</div>
             <div class="stat-panel-value"><%= formatKES(metrics.outputVat) %></div>
@@ -150,12 +132,32 @@
           </div>
 
           <div class="stat-panel">
-            <div class="stat-panel-label">Net Position</div>
+            <div class="stat-panel-label">Net position</div>
             <div class="stat-panel-value <%= metrics.netVatPayable >= 0 ? 'text-warning' : 'text-success' %>">
               <%= formatKES(Math.abs(metrics.netVatPayable)) %>
               <span class="text-xs font-normal"><%= metrics.netVatPayable >= 0 ? '(Payable)' : '(Credit)' %></span>
             </div>
             <p class="stat-panel-hint">Due by 20th via iTax</p>
+          </div>
+        </div>
+
+        <div class="accounting-vat-grid mt-4 accounting-vat-subgrid">
+          <div class="stat-panel">
+            <div class="stat-panel-label">16% VAT taxable sales</div>
+            <div class="stat-panel-value text-sm"><%= formatKES(metrics.vatTaxableSales || 0) %></div>
+            <p class="stat-panel-hint"><%= metrics.vatInvoiceCount || 0 %> standard VAT <%= (metrics.vatInvoiceCount || 0) === 1 ? 'invoice' : 'invoices' %> (net)</p>
+          </div>
+
+          <div class="stat-panel">
+            <div class="stat-panel-label">Exempt supplies (0%)</div>
+            <div class="stat-panel-value text-sm"><%= formatKES(metrics.exemptSales || 0) %></div>
+            <p class="stat-panel-hint"><%= metrics.exemptInvoiceCount || 0 %> exempt <%= (metrics.exemptInvoiceCount || 0) === 1 ? 'invoice' : 'invoices' %> (reported separately)</p>
+          </div>
+
+          <div class="stat-panel">
+            <div class="stat-panel-label">Non-VAT supplies (0%)</div>
+            <div class="stat-panel-value text-sm text-muted"><%= formatKES(metrics.nonVatSales || 0) %></div>
+            <p class="stat-panel-hint"><%= metrics.nonVatInvoiceCount || 0 %> non-VAT / pass-through <%= (metrics.nonVatInvoiceCount || 0) === 1 ? 'invoice' : 'invoices' %></p>
           </div>
         </div>
       </div>
@@ -164,7 +166,7 @@
     <!-- Revenue Breakdown by Payment Method -->
     <div class="card">
       <div class="card-header">
-        <h2 class="card-title">Revenue by Channel</h2>
+        <h2 class="card-title">Revenue by channel</h2>
       </div>
       <div class="card-body">
         <% if (typeof methodBreakdown !== 'undefined' && methodBreakdown && methodBreakdown.length > 0) { %>
@@ -172,12 +174,12 @@
             <% methodBreakdown.forEach(function(mb) { %>
               <% const pct = metrics.totalCollected > 0 ? ((parseFloat(mb.total) / metrics.totalCollected) * 100).toFixed(1) : 0; %>
               <div>
-                <div class="flex-between text-sm mb-1">
+                <div class="flex-between flex-wrap gap-2 text-sm mb-1">
                   <span><strong><%= mb.payment_method %></strong> <span class="text-muted">(<%= mb.count %>)</span></span>
                   <span class="text-success font-bold"><%= formatKES(parseFloat(mb.total)) %> <span class="text-muted font-normal">(<%= pct %>%)</span></span>
                 </div>
                 <div class="progress-track">
-                  <div class="progress-fill" style="width: <%= pct %>%;"></div>
+                  <div class="progress-fill" data-width-pct="<%= pct %>"></div>
                 </div>
               </div>
             <% }); %>
@@ -194,9 +196,9 @@
   <!-- Recent Payments Audit Table -->
   <div class="card">
     <div class="card-header">
-      <h2 class="card-title">Recent Payments</h2>
+      <h2 class="card-title">Recent payments</h2>
       <a href="/invoices" class="card-action-link">
-        <span>All Invoices</span>
+        <span>All invoices</span>
         <i class="uil uil-arrow-right"></i>
       </a>
     </div>
@@ -206,10 +208,10 @@
           <table class="table">
             <thead>
               <tr>
-                <th>Receipt / Ref</th>
+                <th>Receipt / ref</th>
                 <th>Client</th>
                 <th>Invoice #</th>
-                <th>Method</th>
+                <th data-mobile="hide">Method</th>
                 <th>Date</th>
                 <th>Amount</th>
                 <th>Status</th>
@@ -218,7 +220,7 @@
             <tbody>
               <% recentPayments.forEach(function(pay) { %>
                 <tr>
-                  <td data-label="Receipt / Ref" class="cell-primary"><strong><%= pay.mpesa_receipt_number || pay.bank_reference || pay.reference_number || (pay.id ? pay.id.substring(0, 8) : '') %></strong></td>
+                  <td data-label="Receipt / ref" class="cell-primary"><strong><%= pay.mpesa_receipt_number || pay.bank_reference || pay.reference_number || (pay.id ? pay.id.substring(0, 8) : '') %></strong></td>
                   <td data-label="Client"><%= pay.client_name || '—' %></td>
                   <td data-label="Invoice #"><%= pay.invoice_number %></td>
                   <td data-label="Method"><span class="badge badge-subtle"><%= pay.payment_method %></span></td>
@@ -249,49 +251,4 @@
   </div>
 </div>
 
-<script>
-  function formatDate(d) {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-
-  function applyPreset(preset) {
-    const today = new Date();
-    let start = new Date();
-    let end = new Date();
-
-    if (preset === 'today') {
-      start = today;
-      end = today;
-    } else if (preset === '7days') {
-      start = new Date(today.getTime() - 6 * 24 * 60 * 60 * 1000);
-      end = today;
-    } else if (preset === 'thisMonth') {
-      start = new Date(today.getFullYear(), today.getMonth(), 1);
-      end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-    } else if (preset === 'lastMonth') {
-      start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-      end = new Date(today.getFullYear(), today.getMonth(), 0);
-    } else if (preset === 'thisQuarter') {
-      const q = Math.floor(today.getMonth() / 3);
-      start = new Date(today.getFullYear(), q * 3, 1);
-      end = new Date(today.getFullYear(), q * 3 + 3, 0);
-    } else if (preset === 'thisYear') {
-      start = new Date(today.getFullYear(), 0, 1);
-      end = new Date(today.getFullYear(), 11, 31);
-    }
-
-    var startEl = document.getElementById('filterStartDate');
-    var endEl = document.getElementById('filterEndDate');
-    if (window.PlatformUI) {
-      window.PlatformUI.setDate(startEl, formatDate(start), true);
-      window.PlatformUI.setDate(endEl, formatDate(end), true);
-    } else {
-      startEl.value = formatDate(start);
-      endEl.value = formatDate(end);
-    }
-    document.getElementById('accountingFilterForm').submit();
-  }
-</script>
+<script src="/js/accounting.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

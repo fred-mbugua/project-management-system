@@ -5,9 +5,9 @@
  * ══════════════════════════════════════════════════════════════════════
  */
 
-const CACHE_NAME = 'pm-erp-v7';
-const STATIC_CACHE = 'pm-erp-static-v7';
-const DYNAMIC_CACHE = 'pm-erp-dynamic-v7';
+const CACHE_NAME = 'pm-erp-v15';
+const STATIC_CACHE = 'pm-erp-static-v15';
+const DYNAMIC_CACHE = 'pm-erp-dynamic-v15';
 
 // Static assets to pre-cache on install
 const PRECACHE_ASSETS = [
@@ -18,6 +18,7 @@ const PRECACHE_ASSETS = [
   '/vendor/flowbite-datepicker/datepicker-full.min.js',
   '/js/ui-components.js',
   '/js/app.js',
+  '/js/auth-register.js',
   '/favicon.svg',
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
@@ -87,7 +88,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets: Cache-first strategy
+  // JS and CSS bundles: always Network-first (cache fallback offline) so obfuscated updates load immediately
+  if (url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
+    event.respondWith(networkFirstStatic(request));
+    return;
+  }
+
+  // Other static assets (icons, images, fonts, manifest): Cache-first strategy
   if (isStaticAsset(url.pathname)) {
     event.respondWith(cacheFirst(request));
     return;
@@ -100,6 +107,23 @@ self.addEventListener('fetch', (event) => {
 // ────────────────────────────────────────────────
 // Caching Strategies
 // ────────────────────────────────────────────────
+
+async function networkFirstStatic(request) {
+  try {
+    const networkResponse = await fetch(request);
+    if (networkResponse.ok) {
+      const cache = await caches.open(STATIC_CACHE);
+      cache.put(request, networkResponse.clone());
+    }
+    return networkResponse;
+  } catch (err) {
+    const cachedResponse = await caches.match(request);
+    if (cachedResponse) {
+      return cachedResponse;
+    }
+    return new Response('Offline', { status: 503 });
+  }
+}
 
 /**
  * Cache-first: Return cached version, falling back to network
@@ -245,7 +269,7 @@ function getOfflineFallbackHTML() {
     </div>
     <h1>You're Offline</h1>
     <p>It looks like you've lost your internet connection. Please check your network and try again.</p>
-    <a href="/" class="retry-btn" onclick="window.location.reload(); return false;">
+    <a href="/" class="retry-btn">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0115.85-5.85L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 01-15.85 5.85L3 16"/></svg>
       Try Again
     </a>

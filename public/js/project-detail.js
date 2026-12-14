@@ -42,6 +42,7 @@
         selectEl.addEventListener('change', function () {
           if (selectEl.form) {
             selectEl.disabled = false;
+            if (window.PlatformUI) window.PlatformUI.startPageLoading();
             selectEl.form.submit();
           }
         });
@@ -55,7 +56,10 @@
       var assigneeSelect = document.getElementById('editTaskAssignedToId');
       var statusSelect = document.getElementById('editTaskStatus');
       var prioritySelect = document.getElementById('editTaskPriority');
+      var startDateInput = document.getElementById('editTaskStartDate');
       var dueDateInput = document.getElementById('editTaskDueDate');
+      var progressInput = document.getElementById('editTaskProgressPct');
+      var dependsOnSelect = document.getElementById('editTaskDependsOn');
       var estHoursInput = document.getElementById('editTaskEstimatedHours');
       var actHoursInput = document.getElementById('editTaskActualHours');
       var descInput = document.getElementById('editTaskDescription');
@@ -63,12 +67,16 @@
 
       function openEditTaskModal(btn) {
         var actionUrl = btn.getAttribute('data-edit-action') || '';
+        var taskId = btn.getAttribute('data-task-id') || '';
         var taskTitle = btn.getAttribute('data-task-title') || '';
         var taskDesc = btn.getAttribute('data-task-description') || '';
         var assigneeId = btn.getAttribute('data-task-assigned-to-id') || '';
         var priority = btn.getAttribute('data-task-priority') || 'MEDIUM';
         var status = btn.getAttribute('data-task-status') || 'TODO';
+        var startDate = btn.getAttribute('data-task-start-date') || '';
         var dueDate = btn.getAttribute('data-task-due-date') || '';
+        var progressPct = btn.getAttribute('data-task-progress-pct') || '0';
+        var dependsOn = btn.getAttribute('data-task-depends-on') || '';
         var estHours = btn.getAttribute('data-task-estimated-hours') || '';
         var actHours = btn.getAttribute('data-task-actual-hours') || '';
 
@@ -86,6 +94,21 @@
         if (statusSelect) {
           statusSelect.value = status;
           if (window.PlatformUI) window.PlatformUI.syncSelect(statusSelect);
+        }
+        if (progressInput) progressInput.value = progressPct;
+        if (startDateInput) {
+          if (window.PlatformUI && typeof window.PlatformUI.setDate === 'function') {
+            window.PlatformUI.setDate(startDateInput, startDate, false);
+          } else {
+            startDateInput.value = startDate;
+          }
+        }
+        if (dependsOnSelect) {
+          Array.prototype.slice.call(dependsOnSelect.options).forEach(function (opt) {
+            opt.disabled = Boolean(taskId && opt.value === taskId);
+          });
+          dependsOnSelect.value = dependsOn;
+          if (window.PlatformUI) window.PlatformUI.syncSelect(dependsOnSelect);
         }
         if (estHoursInput) estHoursInput.value = estHours;
         if (actHoursInput) actHoursInput.value = actHours;
@@ -242,9 +265,9 @@
           var dlBtn = document.createElement('a');
           dlBtn.href = downloadUrl;
           dlBtn.className = 'btn btn-primary mt-4';
-          dlBtn.appendChild(createIcon('uil uil-download-alt'));
+          dlBtn.appendChild(createIcon('uil uil-file-download-alt'));
           var dlSpan = document.createElement('span');
-          dlSpan.textContent = 'Download File';
+          dlSpan.textContent = 'Download file';
           dlBtn.appendChild(dlSpan);
           wrapper.appendChild(dlBtn);
         }
@@ -946,9 +969,14 @@
 
         confirmSubmitBtn.addEventListener('click', function () {
           var targetForm = pendingFormId ? document.getElementById(pendingFormId) : null;
-          closeModal(confirmModal);
           if (targetForm) {
+            if (window.PlatformUI) {
+              window.PlatformUI.setButtonLoading(confirmSubmitBtn, true, 'Processing...');
+              window.PlatformUI.startPageLoading();
+            }
             targetForm.submit();
+          } else {
+            closeModal(confirmModal);
           }
         });
 

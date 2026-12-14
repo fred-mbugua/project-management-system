@@ -14,6 +14,15 @@ const router = Router();
 // Apply authentication and tenant resolution to all subscription routes
 router.use(requireAuth, resolveTenant);
 
+// Exempted (whitelisted) workspaces never see billing / subscription pages
+router.use((req, res, next) => {
+  if ((req as any).subscriptionExempt && req.user?.role !== UserRole.SUPER_ADMIN) {
+    res.redirect('/dashboard');
+    return;
+  }
+  next();
+});
+
 // Tenant Subscription Management Dashboard
 router.get(
   '/',
@@ -29,8 +38,33 @@ router.get('/renew', subscriptionController.showPayPage);
 router.post('/mpesa-stk', subscriptionController.initiateMpesaStk);
 router.post('/paypal/create-order', subscriptionController.createPaypalOrder);
 router.post('/paypal/capture-order', subscriptionController.capturePaypalOrder);
+router.post('/paystack/initialize', subscriptionController.initializePaystackCheckout);
+router.post('/paystack/charge-saved', subscriptionController.chargeSavedPaystackCard);
+router.get('/paystack/callback', subscriptionController.handlePaystackCallback);
 router.post('/verify-payment', subscriptionController.verifyPayment);
 router.get('/status/:invoiceId', subscriptionController.checkInvoiceStatus);
+
+// Saved Payment Cards & Auto-Renewal Management (Paystack)
+router.post(
+  '/cards/add',
+  requireRole(UserRole.SUPER_ADMIN, UserRole.TENANT_OWNER),
+  subscriptionController.initializeAddCard
+);
+router.post(
+  '/cards/:cardId/default',
+  requireRole(UserRole.SUPER_ADMIN, UserRole.TENANT_OWNER),
+  subscriptionController.setDefaultCard
+);
+router.post(
+  '/cards/:cardId/delete',
+  requireRole(UserRole.SUPER_ADMIN, UserRole.TENANT_OWNER),
+  subscriptionController.removeCard
+);
+router.post(
+  '/auto-renew',
+  requireRole(UserRole.SUPER_ADMIN, UserRole.TENANT_OWNER),
+  subscriptionController.toggleAutoRenew
+);
 
 // Change / Upgrade Plan
 router.post(

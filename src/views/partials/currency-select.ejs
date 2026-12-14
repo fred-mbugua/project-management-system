@@ -1,0 +1,87 @@
+<%
+  const cSelectId = typeof selectId !== 'undefined' && selectId ? String(selectId) : 'documentCurrency';
+  const cFieldName = typeof fieldName !== 'undefined' && fieldName ? String(fieldName) : 'currency';
+  const cLabel = typeof label !== 'undefined' && label ? String(label) : 'Currency';
+  const cSelected = typeof selectedCurrency !== 'undefined' && selectedCurrency ? String(selectedCurrency).trim().toUpperCase() : '';
+  const cAllowEmpty = Boolean(typeof allowEmpty !== 'undefined' && allowEmpty);
+  const cEmptyLabel = typeof emptyLabel !== 'undefined' && emptyLabel ? String(emptyLabel) : '-- Select Currency --';
+  const cRequired = Boolean(typeof required !== 'undefined' && required);
+  const cHint = typeof hintText !== 'undefined' && hintText ? String(hintText) : '';
+  const cShowSaveDefault = Boolean(typeof showSaveDefaultOption !== 'undefined' && showSaveDefaultOption);
+  const cSaveDefaultChecked = Boolean(typeof saveDefaultChecked !== 'undefined' && saveDefaultChecked);
+  const cSaveDefaultLabel = typeof saveDefaultLabel !== 'undefined' && saveDefaultLabel
+    ? String(saveDefaultLabel)
+    : 'Save as workspace default currency for future invoices & quotations';
+
+  const fallbackPopular = [
+    { code: 'KES', name: 'Kenyan Shilling', symbol: 'KSh', label: 'KES — Kenyan Shilling (KSh)', keywords: 'kes kenyan shilling kenya ksh' },
+    { code: 'USD', name: 'US Dollar', symbol: '$', label: 'USD — US Dollar ($)', keywords: 'usd us dollar united states america $' },
+    { code: 'EUR', name: 'Euro', symbol: '€', label: 'EUR — Euro (€)', keywords: 'eur euro europe €' },
+    { code: 'GBP', name: 'British Pound', symbol: '£', label: 'GBP — British Pound (£)', keywords: 'gbp british pound uk £' },
+  ];
+  const popList = (typeof popularList !== 'undefined' && Array.isArray(popularList) && popularList.length > 0)
+    ? popularList
+    : ((typeof popularCurrencies !== 'undefined' && Array.isArray(popularCurrencies) && popularCurrencies.length > 0)
+      ? popularCurrencies
+      : fallbackPopular);
+  const othList = (typeof otherList !== 'undefined' && Array.isArray(otherList))
+    ? otherList
+    : ((typeof otherWorldCurrencies !== 'undefined' && Array.isArray(otherWorldCurrencies))
+      ? otherWorldCurrencies
+      : []);
+%>
+<div class="form-group">
+  <label for="<%= cSelectId %>" class="form-label">
+    <%= cLabel %><% if (cRequired) { %> *<% } %>
+  </label>
+  <select
+    id="<%= cSelectId %>"
+    name="<%= cFieldName %>"
+    class="form-select js-currency-select"
+    data-search-placeholder="Search by currency code, name, or country (e.g. USD, KES, Euro, Kenya)..."
+    data-label="<%= cLabel %>"
+    <%= cRequired ? 'required' : '' %>
+  >
+    <% if (cAllowEmpty) { %>
+      <option value="" <%= !cSelected ? 'selected' : '' %>><%= cEmptyLabel %></option>
+    <% } %>
+    <optgroup label="Popular Currencies">
+      <% popList.forEach(function(cur) { %>
+        <option
+          value="<%= cur.code %>"
+          data-keywords="<%= cur.keywords || cur.code %>"
+          data-symbol="<%= cur.symbol || cur.code %>"
+          <%= cSelected === cur.code ? 'selected' : '' %>
+        ><%= cur.label || (cur.code + ' — ' + cur.name) %></option>
+      <% }); %>
+    </optgroup>
+    <% if (othList.length > 0) { %>
+      <optgroup label="All World Currencies">
+        <% othList.forEach(function(cur) { %>
+          <option
+            value="<%= cur.code %>"
+            data-keywords="<%= cur.keywords || cur.code %>"
+            data-symbol="<%= cur.symbol || cur.code %>"
+            <%= cSelected === cur.code ? 'selected' : '' %>
+          ><%= cur.label || (cur.code + ' — ' + cur.name) %></option>
+        <% }); %>
+      </optgroup>
+    <% } %>
+  </select>
+  <% if (cHint) { %>
+    <p class="form-hint"><%= cHint %></p>
+  <% } %>
+  <% if (cShowSaveDefault) { %>
+    <label class="form-check currency-default-check mt-2">
+      <input
+        type="checkbox"
+        id="<%= cSelectId %>SaveDefault"
+        name="saveAsDefaultCurrency"
+        value="1"
+        class="form-check-input"
+        <%= cSaveDefaultChecked ? 'checked' : '' %>
+      >
+      <span class="form-check-label text-xs"><%= cSaveDefaultLabel %></span>
+    </label>
+  <% } %>
+</div>

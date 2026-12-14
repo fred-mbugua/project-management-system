@@ -1,0 +1,144 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Super Admin: Platform Email (SMTP) & WhatsApp Business API Settings
+     ═══════════════════════════════════════════════════════════════════ -->
+
+<link rel="stylesheet" href="/css/calendar.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+
+<div class="admin-notifications-page">
+  <div class="page-header mb-6">
+    <div class="page-title-group">
+      <h1 class="page-title">Platform email &amp; WhatsApp API</h1>
+    </div>
+    <div class="page-actions">
+      <a href="/admin/plans" class="btn btn-secondary">
+        <i class="uil uil-layers"></i>
+        <span>Package quotas</span>
+      </a>
+    </div>
+  </div>
+
+  <form action="/admin/notifications" method="POST" class="form-stack mb-6">
+    <!-- TODO(security): Enforce CSRF synchronizer token when global CSRF middleware is enabled -->
+    <%- include('../../partials/platform-messaging-settings', {
+      settings,
+      platformWhatsappWebhook,
+      savedPlatformSmtpPass,
+      savedPlatformWhatsappToken,
+      savedPlatformWhatsappAppSecret,
+      appName,
+      appUrl,
+    }) %>
+
+    <!-- Pay-Per-Document Free Quotas -->
+    <div class="card mb-6">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Pay-per-document free allowances</h2>
+          <p class="text-xs text-muted m-0">Monthly free platform messages for pay-as-you-go workspaces. Subscription plan quotas are managed under Subscription Plans.</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="payPerDocFreeEmails">Free platform emails / month</label>
+            <input type="number" id="payPerDocFreeEmails" name="payPerDocFreeEmails" class="form-input" min="0" value="<%= settings.payPerDocFreeEmails ?? 5 %>">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="payPerDocFreeWhatsapp">Free platform WhatsApp / month</label>
+            <input type="number" id="payPerDocFreeWhatsapp" name="payPerDocFreeWhatsapp" class="form-input" min="0" value="<%= settings.payPerDocFreeWhatsapp ?? 0 %>">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-actions-between">
+      <a href="/admin/plans" class="btn btn-secondary">
+        <i class="uil uil-arrow-left"></i>
+        <span>Subscription plans</span>
+      </a>
+      <button type="submit" class="btn btn-primary" data-loading-text="Saving...">
+        <i class="uil uil-check"></i>
+        <span>Save notification settings</span>
+      </button>
+    </div>
+  </form>
+
+  <!-- Current Month Tenant Platform Usage Summary -->
+  <div class="card">
+    <div class="card-header flex-between flex-wrap gap-2">
+      <div>
+        <h2 class="card-title">Monthly platform usage (<%= usageMonth %>)</h2>
+        <p class="text-xs text-muted m-0">Tracks platform-managed sends against each organization's package quota. Custom credentials are not billed to platform quotas.</p>
+      </div>
+    </div>
+    <div class="card-body-table">
+      <% if (tenantUsage && tenantUsage.length > 0) { %>
+        <div class="table-responsive">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Organization</th>
+                <th>Package</th>
+                <th>Email mode</th>
+                <th>Platform emails</th>
+                <th>WhatsApp mode</th>
+                <th>Platform WhatsApp</th>
+                <th>Blocked</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% tenantUsage.forEach(function(row) { %>
+                <%
+                  const isPayg = row.billing_mode === 'PAY_PER_DOC';
+                  const emailQuota = row.subscription_exempt ? 'Exempt' : (isPayg ? (settings.payPerDocFreeEmails ?? 5) : row.plan_email_quota);
+                  const waQuota = row.subscription_exempt ? 'Exempt' : (isPayg ? (settings.payPerDocFreeWhatsapp ?? 0) : row.plan_whatsapp_quota);
+                %>
+                <tr>
+                  <td data-label="Organization"><strong><%= row.tenant_name %></strong></td>
+                  <td data-label="Package"><%= isPayg ? 'Pay-Per-Document' : (row.plan_name || 'Standard') %></td>
+                  <td data-label="Email mode">
+                    <span class="badge badge-subtle"><%= row.email_provider_mode === 'TENANT_CUSTOM' ? 'Custom SMTP' : 'Platform' %></span>
+                  </td>
+                  <td data-label="Platform emails">
+                    <strong><%= row.platform_emails_sent %></strong> / <%= emailQuota %>
+                    <% if (row.custom_emails_sent > 0) { %>
+                      <span class="text-xs text-muted">(+<%= row.custom_emails_sent %> custom)</span>
+                    <% } %>
+                  </td>
+                  <td data-label="WhatsApp mode">
+                    <% if (!row.whatsapp_enabled) { %>
+                      <span class="text-xs text-muted">Disabled</span>
+                    <% } else { %>
+                      <span class="badge badge-subtle"><%= row.whatsapp_provider_mode === 'TENANT_CUSTOM' ? 'Custom API' : 'Platform' %></span>
+                    <% } %>
+                  </td>
+                  <td data-label="Platform WhatsApp">
+                    <strong><%= row.platform_whatsapp_sent %></strong> / <%= waQuota %>
+                    <% if (row.custom_whatsapp_sent > 0) { %>
+                      <span class="text-xs text-muted">(+<%= row.custom_whatsapp_sent %> custom)</span>
+                    <% } %>
+                  </td>
+                  <td data-label="Blocked">
+                    <% if (row.blocked_count > 0) { %>
+                      <span class="badge badge-warning"><%= row.blocked_count %></span>
+                    <% } else { %>
+                      <span class="text-muted">0</span>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        <div class="empty-state">
+          <div class="empty-state-icon"><i class="uil uil-chart-bar"></i></div>
+          <h4 class="empty-state-title">No notification traffic recorded this month</h4>
+          <p class="empty-state-text">Usage metrics appear here as tenants dispatch invoices and reminders.</p>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<script src="/js/admin-notifications.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

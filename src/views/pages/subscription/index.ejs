@@ -2,16 +2,38 @@
      Tenant Subscription & Billing Management Dashboard
      ═══════════════════════════════════════════════════════════════════ -->
 
-<div class="subscription-page">
+<%
+  const subCur = (typeof pricingCurrency !== 'undefined' && pricingCurrency === 'USD') ? 'USD' : 'KES';
+  const subIsUsd = subCur === 'USD';
+  const subRate = (typeof exchangeRate !== 'undefined' && exchangeRate > 0) ? exchangeRate : 130;
+  const fmtSubPrice = (amt, cur, forceDec) => {
+    if (typeof formatPlanPrice === 'function') return formatPlanPrice(amt, cur, forceDec);
+    const n = Number(amt || 0);
+    if (cur === 'USD') {
+      const hasCents = forceDec || Math.abs(n - Math.round(n)) > 0.001;
+      return '$' + n.toLocaleString('en-US', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 });
+    }
+    return formatKES(n);
+  };
+  const ppdInvKesVal = typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10;
+  const ppdQuoKesVal = typeof payPerQuotationPrice !== 'undefined' ? payPerQuotationPrice : 10;
+  const ppdInvUsdVal = typeof payPerInvoicePriceUsd !== 'undefined' ? payPerInvoicePriceUsd : Math.max(0.1, Math.round((ppdInvKesVal / subRate) * 100) / 100);
+  const ppdQuoUsdVal = typeof payPerQuotationPriceUsd !== 'undefined' ? payPerQuotationPriceUsd : Math.max(0.1, Math.round((ppdQuoKesVal / subRate) * 100) / 100);
+  const ppdInvKesLbl = fmtSubPrice(ppdInvKesVal, 'KES');
+  const ppdInvUsdLbl = fmtSubPrice(ppdInvUsdVal, 'USD', true);
+  const ppdQuoKesLbl = fmtSubPrice(ppdQuoKesVal, 'KES');
+  const ppdQuoUsdLbl = fmtSubPrice(ppdQuoUsdVal, 'USD', true);
+%>
+<div class="subscription-page" data-pricing-currency="<%= subCur %>">
   <!-- Page Header -->
   <div class="page-header mb-6">
     <div class="page-title-group">
       <div class="flex-align-center gap-3 flex-wrap">
-        <h1 class="page-title">Subscription &amp; Billing</h1>
+        <h1 class="page-title">Subscription &amp; billing</h1>
         <% if (subscriptionExempt) { %>
-          <span class="badge badge-success">Fee Exempt</span>
+          <span class="badge badge-success">Fee exempt</span>
         <% } else if (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) { %>
-          <span class="badge badge-info">Pay-Per-Document</span>
+          <span class="badge badge-info">Pay-per-document</span>
         <% } else if (isCancelled) { %>
           <span class="badge badge-danger">Cancelled</span>
         <% } else if (isExpired) { %>
@@ -22,32 +44,30 @@
           <span class="badge badge-success">Active</span>
         <% } %>
       </div>
-      <p class="page-subtitle">Current plan, resource limits, and renewal invoices.</p>
     </div>
 
     <div class="page-actions">
       <% if (subscriptionExempt) { %>
-        <span class="badge badge-subtle">Whitelisted Workspace</span>
       <% } else if (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) { %>
         <a href="/invoices/new" class="btn btn-primary">
           <i class="uil uil-plus"></i>
-          <span>New Invoice</span>
+          <span>New invoice</span>
         </a>
         <a href="/quotations/new" class="btn btn-secondary">
-          <i class="uil uil-file-plus-alt"></i>
-          <span>New Quotation</span>
+          <i class="uil uil-plus"></i>
+          <span>New quotation</span>
         </a>
       <% } else if (isCancelled || isExpired) { %>
         <a href="/subscription/pay" class="btn btn-primary" id="btn-renew-top">
           <i class="uil uil-sync"></i>
-          <span><%= isCancelled ? 'Reactivate Subscription' : 'Renew Subscription' %></span>
+          <span><%= isCancelled ? 'Reactivate subscription' : 'Renew subscription' %></span>
         </a>
       <% } else { %>
         <a href="/subscription/pay" class="btn btn-secondary" id="btn-extend-top">
           <i class="uil uil-sync"></i>
-          <span>Extend Subscription</span>
+          <span>Extend subscription</span>
         </a>
-        <button type="button" class="btn btn-outline-danger" id="btn-cancel-subscription" onclick="openCancelModal()">
+        <button type="button" class="btn btn-outline-danger" id="btn-cancel-subscription">
           <i class="uil uil-times-circle"></i>
           <span>Cancel</span>
         </button>
@@ -72,10 +92,9 @@
       <div class="notice-banner-content">
         <strong class="notice-banner-title">Pay-Per-Document Mode Active</strong>
         <p class="notice-banner-text">
-          No monthly subscription required. Draft invoices and quotations for free and pay only when downloading a final PDF
-          (<strong><%= formatKES(typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10) %></strong> per invoice,
-          <strong><%= formatKES(typeof payPerQuotationPrice !== 'undefined' ? payPerQuotationPrice : 10) %></strong> per quotation).
-          Upgrade to a monthly plan below anytime for unlimited documents, projects, maintenance SLAs, and accounting.
+          No monthly fee. Draft invoices and quotations at no cost, then pay
+          <strong><%= formatKES(typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10) %></strong> per invoice or
+          <strong><%= formatKES(typeof payPerQuotationPrice !== 'undefined' ? payPerQuotationPrice : 10) %></strong> per quotation to unlock PDF download.
         </p>
       </div>
     </div>
@@ -104,7 +123,7 @@
       </div>
       <a href="/subscription/pay" class="btn btn-sm btn-danger">
         <i class="uil uil-lock-open-alt"></i>
-        <span>Renew Now</span>
+        <span>Renew now</span>
       </a>
     </div>
   <% } else if (isExpiringSoon) { %>
@@ -120,8 +139,29 @@
       </div>
       <a href="/subscription/pay" class="btn btn-sm btn-primary">
         <i class="uil uil-credit-card"></i>
-        <span>Renew Early</span>
+        <span>Renew early</span>
       </a>
+    </div>
+  <% } %>
+
+  <% if (typeof lastBillingError !== 'undefined' && lastBillingError) { %>
+    <div class="notice-banner notice-banner-danger mb-6" id="subscriptionBillingErrorAlert">
+      <i class="uil uil-exclamation-triangle notice-banner-icon"></i>
+      <div class="notice-banner-content">
+        <strong class="notice-banner-title">Card Billing Error</strong>
+        <p class="notice-banner-text">
+          <%= lastBillingError %>
+          <% if (typeof lastBillingErrorAt !== 'undefined' && lastBillingErrorAt) { %>
+            <span class="text-xs opacity-75"> (<%= new Date(lastBillingErrorAt).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %>)</span>
+          <% } %>
+        </p>
+      </div>
+      <div class="flex gap-2 flex-wrap">
+        <a href="/subscription/pay?tab=card" class="btn btn-sm btn-danger">
+          <i class="uil uil-redo"></i>
+          <span>Retry / switch card</span>
+        </a>
+      </div>
     </div>
   <% } %>
 
@@ -130,22 +170,49 @@
     <!-- Active Package Details -->
     <div class="card">
       <div class="card-header flex-between">
-        <h2 class="card-title">Active Plan</h2>
-        <% if (subscription) { %>
+        <h2 class="card-title">Active plan</h2>
+        <% if (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) { %>
+          <span class="badge badge-info">PAYG</span>
+        <% } else if (subscription) { %>
           <span class="badge badge-subtle"><%= subscription.plan_tier %></span>
         <% } %>
       </div>
       <div class="card-body">
-        <% if (subscription) { %>
+        <% if (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) { %>
           <div class="mb-4">
-            <div style="font-size: 1.35rem; font-weight: 700; color: var(--text-primary);"><%= subscription.plan_name %></div>
+            <div class="sub-plan-title">Pay-Per-Document</div>
             <div class="text-primary font-bold mt-1">
-              <%= formatKES(subscription.plan_price) %>
+              <%= formatKES(typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10) %>
+              <span class="text-xs font-normal text-muted">/ invoice &bull; <%= formatKES(typeof payPerQuotationPrice !== 'undefined' ? payPerQuotationPrice : 10) %> / quotation</span>
+            </div>
+          </div>
+          <div class="form-stack text-sm sub-meta-list">
+            <div class="flex-between">
+              <span class="text-muted">Status</span>
+              <strong class="text-success">Active (No Monthly Fee)</strong>
+            </div>
+            <div class="flex-between">
+              <span class="text-muted">Billing</span>
+              <span>Pay-as-you-go via M-Pesa</span>
+            </div>
+          </div>
+        <% } else if (subscription) { %>
+          <div class="mb-4">
+            <div class="sub-plan-title"><%= subscription.plan_name %></div>
+            <%
+              const activeSubKesLbl = fmtSubPrice(subscription.plan_price, 'KES');
+              const activeSubUsdVal = (typeof subscriptionPriceUsd !== 'undefined' && subscriptionPriceUsd > 0)
+                ? subscriptionPriceUsd
+                : Math.max(1, Math.round((Number(subscription.plan_price || 0) / subRate) * 100) / 100);
+              const activeSubUsdLbl = fmtSubPrice(activeSubUsdVal, 'USD');
+            %>
+            <div class="text-primary font-bold mt-1">
+              <span data-price-kes="<%= activeSubKesLbl %>" data-price-usd="<%= activeSubUsdLbl %>"><%= subIsUsd ? activeSubUsdLbl : activeSubKesLbl %></span>
               <span class="text-xs font-normal text-muted">/ <%= subscription.plan_frequency ? subscription.plan_frequency.toLowerCase() : 'period' %></span>
             </div>
           </div>
 
-          <div class="form-stack text-sm" style="gap: 8px; border-top: 1px solid var(--border-color); padding-top: 12px;">
+          <div class="form-stack text-sm sub-meta-list">
             <div class="flex-between">
               <span class="text-muted">Status</span>
               <strong><%= subscription.subscription_status %></strong>
@@ -174,9 +241,11 @@
     <!-- Billing Period & Countdown -->
     <div class="card">
       <div class="card-header flex-between">
-        <h2 class="card-title">Billing Cycle</h2>
+        <h2 class="card-title">Billing cycle</h2>
         <% if (subscriptionExempt) { %>
           <span class="badge badge-success">Whitelisted</span>
+        <% } else if (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) { %>
+          <span class="badge badge-info">Pay-as-you-go</span>
         <% } else { %>
           <span class="badge <%= isCancelled ? 'badge-danger' : (isExpired ? 'badge-danger' : (isExpiringSoon ? 'badge-warning' : 'badge-success')) %>">
             <%= isCancelled ? 'Cancelled' : (isExpired ? 'Expired' : `${daysRemaining}d Left`) %>
@@ -184,7 +253,20 @@
         <% } %>
       </div>
       <div class="card-body">
-        <% if (subscription && subscription.current_period_end) { %>
+        <% if (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) { %>
+          <div class="mb-3">
+            <div class="text-xs text-muted mb-1">Renewal Schedule</div>
+            <div class="font-bold">No Recurring Renewal</div>
+            <div class="text-xs text-muted mt-1">Pay only when unlocking a final invoice or quotation PDF.</div>
+          </div>
+          <div class="progress-track mb-2">
+            <div class="progress-fill" data-width-pct="100"></div>
+          </div>
+          <div class="flex-between text-xs text-muted">
+            <span>On-demand billing</span>
+            <span>Active</span>
+          </div>
+        <% } else if (subscription && subscription.current_period_end) { %>
           <div class="mb-4">
             <div class="text-xs text-muted mb-1">
               <%= subscriptionExempt ? 'Validity' : 'Renews / Expires' %>
@@ -212,7 +294,7 @@
             const cycleBarClass = (isCancelled || isExpired) ? 'progress-fill-danger' : (isExpiringSoon ? 'progress-fill-warning' : '');
           %>
           <div class="progress-track mb-2">
-            <div class="progress-fill <%= cycleBarClass %>" style="width: <%= cycleFillWidth %>%;"></div>
+            <div class="progress-fill <%= cycleBarClass %>" data-width-pct="<%= cycleFillWidth %>"></div>
           </div>
           <div class="flex-between text-xs text-muted">
             <span><%= subscriptionExempt ? '100%' : `${progressPercent}% elapsed` %></span>
@@ -227,18 +309,19 @@
     <!-- Quotas & Resource Utilization -->
     <div class="card">
       <div class="card-header">
-        <h2 class="card-title">Resource Usage</h2>
+        <h2 class="card-title">Resource usage</h2>
       </div>
-      <div class="card-body form-stack" style="gap: 14px;">
+      <div class="card-body form-stack sub-usage-stack">
         <!-- Users -->
         <div>
           <div class="flex-between text-xs mb-1">
             <span class="text-muted">Team Members</span>
-            <strong><%= usage.usersCount %> / <%= subscription ? subscription.max_users : 0 %></strong>
+            <strong><%= usage.usersCount %> / <%= (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) ? '1' : (subscription ? subscription.max_users : 0) %></strong>
           </div>
-          <% const userPct = subscription && subscription.max_users ? Math.min(100, Math.round((usage.usersCount / subscription.max_users) * 100)) : 0; %>
+          <% const maxUsersEff = (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) ? 1 : (subscription && subscription.max_users ? subscription.max_users : 0); %>
+          <% const userPct = maxUsersEff ? Math.min(100, Math.round((usage.usersCount / maxUsersEff) * 100)) : 0; %>
           <div class="progress-track">
-            <div class="progress-fill <%= userPct >= 90 ? 'progress-fill-danger' : '' %>" style="width: <%= userPct %>%;"></div>
+            <div class="progress-fill <%= userPct >= 90 ? 'progress-fill-danger' : '' %>" data-width-pct="<%= userPct %>"></div>
           </div>
         </div>
 
@@ -250,7 +333,7 @@
           </div>
           <% const projPct = subscription && subscription.max_projects ? Math.min(100, Math.round((usage.projectsCount / subscription.max_projects) * 100)) : 0; %>
           <div class="progress-track">
-            <div class="progress-fill <%= projPct >= 90 ? 'progress-fill-danger' : '' %>" style="width: <%= projPct %>%;"></div>
+            <div class="progress-fill <%= projPct >= 90 ? 'progress-fill-danger' : '' %>" data-width-pct="<%= projPct %>"></div>
           </div>
         </div>
 
@@ -262,53 +345,256 @@
           </div>
           <% const summaryStorageClass = storageMetrics.percentUsed >= 90 ? 'progress-fill-danger' : (storageMetrics.percentUsed >= 75 ? 'progress-fill-warning' : ''); %>
           <div class="progress-track">
-            <div class="progress-fill <%= summaryStorageClass %>" style="width: <%= Math.min(100, storageMetrics.percentUsed) %>%;"></div>
+            <div class="progress-fill <%= summaryStorageClass %>" data-width-pct="<%= Math.min(100, storageMetrics.percentUsed) %>"></div>
           </div>
         </div>
+
+        <% if (typeof notificationQuota !== 'undefined' && notificationQuota) { %>
+          <!-- Platform Emails Monthly Quota -->
+          <div>
+            <div class="flex-between text-xs mb-1">
+              <span class="text-muted">Platform Emails (<%= notificationQuota.usageMonth %>)</span>
+              <strong>
+                <% if (notificationQuota.email.isUnlimited) { %>
+                  <%= notificationQuota.email.providerMode === 'TENANT_CUSTOM' ? 'Custom SMTP' : 'Unlimited' %>
+                <% } else { %>
+                  <%= notificationQuota.email.usedPlatformThisMonth %> / <%= notificationQuota.email.monthlyLimit %>
+                <% } %>
+              </strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill <%= notificationQuota.email.percentUsed >= 90 ? 'progress-fill-danger' : '' %>" data-width-pct="<%= notificationQuota.email.isUnlimited ? 0 : Math.min(100, notificationQuota.email.percentUsed) %>"></div>
+            </div>
+          </div>
+
+          <!-- Platform WhatsApp Monthly Quota -->
+          <div>
+            <div class="flex-between text-xs mb-1">
+              <span class="text-muted">Platform WhatsApp (<%= notificationQuota.usageMonth %>)</span>
+              <strong>
+                <% if (notificationQuota.whatsapp.isUnlimited) { %>
+                  <%= notificationQuota.whatsapp.providerMode === 'TENANT_CUSTOM' ? 'Custom API' : 'Unlimited' %>
+                <% } else { %>
+                  <%= notificationQuota.whatsapp.usedPlatformThisMonth %> / <%= notificationQuota.whatsapp.monthlyLimit %>
+                <% } %>
+              </strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill <%= notificationQuota.whatsapp.percentUsed >= 90 ? 'progress-fill-danger' : '' %>" data-width-pct="<%= notificationQuota.whatsapp.isUnlimited ? 0 : Math.min(100, notificationQuota.whatsapp.percentUsed) %>"></div>
+            </div>
+          </div>
+        <% } %>
       </div>
     </div>
   </div>
 
-  <!-- Available Subscription Plans Section -->
-  <div class="card mb-6">
-    <div class="card-header">
-      <h2 class="card-title">Available Plans</h2>
-    </div>
-    <div class="card-body">
-      <div class="grid-3">
-        <% if (typeof payPerDocEnabled !== 'undefined' && payPerDocEnabled) { %>
-          <% const isCurrentPayPerDoc = Boolean(typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode); %>
-          <div class="<%= isCurrentPayPerDoc ? 'plan-card-active' : 'plan-card-standard' %>" style="border-radius: var(--border-radius-lg); padding: 20px; display: flex; flex-direction: column; justify-content: space-between; background: var(--bg-primary);">
-            <div>
-              <div class="flex-between gap-2 mb-2">
-                <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700;">Pay-Per-Document</h3>
-                <div class="flex-align-center gap-1">
-                  <% if (isCurrentPayPerDoc) { %>
-                    <span class="badge badge-primary">Current</span>
+  <!-- Saved Payment Cards & Automated Billing (Paystack) -->
+  <%
+    const activeCardsList = (typeof savedCards !== 'undefined' && Array.isArray(savedCards)) ? savedCards : [];
+    const cardAttemptsList = (typeof recentCardAttempts !== 'undefined' && Array.isArray(recentCardAttempts)) ? recentCardAttempts : [];
+    const showSavedCardsSection = !subscriptionExempt && (Boolean(typeof paystackConfigured !== 'undefined' && paystackConfigured) || activeCardsList.length > 0 || cardAttemptsList.length > 0);
+  %>
+  <% if (showSavedCardsSection) { %>
+    <div class="card mb-6" id="saved-cards">
+      <div class="card-header flex-between flex-wrap gap-3">
+        <div>
+          <h2 class="card-title m-0">Saved payment cards &amp; auto-renewal</h2>
+          <p class="text-xs text-muted m-0 mt-1">Manage tokenized Paystack cards for repeated automated subscription billing.</p>
+        </div>
+        <div class="flex-align-center gap-2 flex-wrap">
+          <% if (subscription && !(typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode)) { %>
+            <form action="/subscription/auto-renew" method="POST" class="inline-form">
+              <input type="hidden" name="autoRenew" value="<%= subscription.auto_renew ? 'false' : 'true' %>">
+              <button type="submit" class="btn btn-sm <%= subscription.auto_renew ? 'btn-secondary' : 'btn-primary' %>" id="btnToggleAutoRenew">
+                <i class="uil <%= subscription.auto_renew ? 'uil-pause-circle' : 'uil-sync' %>"></i>
+                <span><%= subscription.auto_renew ? 'Auto-Renew: ON' : 'Enable auto-renew' %></span>
+              </button>
+            </form>
+          <% } %>
+          <% if (typeof paystackConfigured !== 'undefined' && paystackConfigured) { %>
+            <button type="button" class="btn btn-sm btn-primary" id="btnAddNewCard">
+              <i class="uil uil-plus-circle"></i>
+              <span>Add new card</span>
+            </button>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="card-body form-stack">
+        <% if (activeCardsList.length > 0) { %>
+          <div class="saved-cards-list" id="dashboardSavedCardsList">
+            <% activeCardsList.forEach(function(card) { %>
+              <div class="saved-card-item<%= card.isDefault ? ' is-default' : '' %>" data-card-id="<%= card.id %>">
+                <div class="saved-card-info">
+                  <div class="flex-align-center gap-2 flex-wrap">
+                    <span class="card-brand-pill"><%= (card.cardBrand || 'CARD').toUpperCase() %></span>
+                    <strong class="font-mono">&bull;&bull;&bull;&bull; <%= card.last4 %></strong>
+                    <span class="text-xs text-muted">Expires <%= card.expMonth %>/<%= card.expYear %></span>
+                    <% if (card.isDefault) { %>
+                      <span class="badge badge-success">Default</span>
+                    <% } %>
+                  </div>
+                  <div class="text-xs text-muted mt-1">
+                    <% if (card.bank) { %><%= card.bank %> &bull; <% } %>
+                    Billed via <%= card.customerEmail %>
+                    <% if (card.lastChargedAt) { %>
+                      &bull; Last charged <%= new Date(card.lastChargedAt).toLocaleDateString('en-KE', { dateStyle: 'medium' }) %>
+                    <% } %>
+                  </div>
+                  <% if (card.lastError) { %>
+                    <div class="saved-card-error-note mt-2">
+                      <i class="uil uil-exclamation-triangle"></i>
+                      <span><%= card.lastError %></span>
+                    </div>
                   <% } %>
-                  <span class="badge badge-info">PAYG</span>
+                </div>
+
+                <div class="saved-card-actions">
+                  <% if (!card.isDefault) { %>
+                    <form action="/subscription/cards/<%= card.id %>/default" method="POST" class="inline-form">
+                      <button type="submit" class="btn btn-sm btn-secondary" data-set-default-card="<%= card.id %>">
+                        <i class="uil uil-check-circle"></i>
+                        <span>Set as default</span>
+                      </button>
+                    </form>
+                  <% } %>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost-danger"
+                    data-remove-card-id="<%= card.id %>"
+                    data-remove-card-label="<%= (card.cardBrand || 'Card').toUpperCase() %> •••• <%= card.last4 %>">
+                    <i class="uil uil-trash-alt"></i>
+                    <span>Remove</span>
+                  </button>
                 </div>
               </div>
+            <% }); %>
+          </div>
+        <% } else { %>
+          <div class="surface-inset text-center py-6">
+            <i class="uil uil-credit-card text-muted icon-2xl"></i>
+            <p class="font-semibold text-sm mb-1 mt-2">No saved cards yet</p>
+            <p class="text-xs text-muted m-0 mb-3">
+              Add a card now or check <strong>"Save this card for repeated automated billing"</strong> when renewing via Paystack Card Checkout.
+            </p>
+            <% if (typeof paystackConfigured !== 'undefined' && paystackConfigured) { %>
+              <button type="button" class="btn btn-sm btn-primary" data-open-add-card="true">
+                <i class="uil uil-plus"></i>
+                <span>Add payment card</span>
+              </button>
+            <% } %>
+          </div>
+        <% } %>
 
-              <div class="text-primary font-bold mb-2" style="font-size: 1.5rem;">
-                <%= formatKES(typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10) %>
+        <% if (cardAttemptsList.length > 0) { %>
+          <div class="pt-3 border-top-dashed">
+            <h3 class="text-xs font-bold text-uppercase text-muted mb-3">Recent card charge attempts</h3>
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Card</th>
+                    <th>Type</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Message / error</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% cardAttemptsList.forEach(function(att) { %>
+                    <tr>
+                      <td data-label="Date" class="text-xs"><%= new Date(att.createdAt).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %></td>
+                      <td data-label="Card" class="text-xs font-mono">
+                        <%= att.cardLast4 ? ((att.cardBrand || 'CARD').toUpperCase() + ' •••• ' + att.cardLast4) : 'New card' %>
+                      </td>
+                      <td data-label="Type" class="text-xs"><%= humanize(att.chargeType || 'CHECKOUT') %></td>
+                      <td data-label="Amount" class="text-xs font-semibold"><%= att.currency %> <%= Number(att.amount || 0).toLocaleString() %></td>
+                      <td data-label="Status">
+                        <% if (att.status === 'SUCCESS') { %>
+                          <span class="badge badge-success">Paid</span>
+                        <% } else if (att.status === 'FAILED') { %>
+                          <span class="badge badge-danger">Failed</span>
+                        <% } else { %>
+                          <span class="badge badge-warning">Pending</span>
+                        <% } %>
+                      </td>
+                      <td data-label="Message / error" class="text-xs <%= att.status === 'FAILED' ? 'text-danger font-medium' : 'text-muted' %>">
+                        <%= att.errorMessage || att.gatewayResponse || (att.status === 'SUCCESS' ? 'Approved' : 'Awaiting completion') %>
+                      </td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  <% } %>
+
+  <!-- Available Subscription Plans Section -->
+  <%
+    const subTotalPlanCards = ((typeof payPerDocEnabled !== 'undefined' && payPerDocEnabled) ? 1 : 0) + (availablePlans ? availablePlans.length : 0);
+    function fmtSubStorage(mb) {
+      var val = Number(mb || 0);
+      if (val >= 1000) {
+        var gb = val % 1024 === 0 ? (val / 1024) : (val / 1000);
+        return Number(gb.toFixed(1)) + ' GB';
+      }
+      return val + ' MB';
+    }
+  %>
+  <div class="card mb-6">
+    <div class="card-header flex-between flex-wrap gap-3">
+      <h2 class="card-title">Available plans</h2>
+      <div class="currency-toggle" role="group" aria-label="Pricing display currency">
+        <button
+          type="button"
+          class="currency-toggle-btn<%= subIsUsd ? '' : ' is-active' %>"
+          data-set-pricing-currency="KES"
+          aria-pressed="<%= subIsUsd ? 'false' : 'true' %>"
+        >KES (Kenya)</button>
+        <button
+          type="button"
+          class="currency-toggle-btn<%= subIsUsd ? ' is-active' : '' %>"
+          data-set-pricing-currency="USD"
+          aria-pressed="<%= subIsUsd ? 'true' : 'false' %>"
+        >USD (Global)</button>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="<%= subTotalPlanCards === 4 || subTotalPlanCards === 2 ? 'grid-2' : 'grid-3' %>">
+        <% if (typeof payPerDocEnabled !== 'undefined' && payPerDocEnabled) { %>
+          <% const isCurrentPayPerDoc = Boolean(typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode); %>
+          <div class="<%= isCurrentPayPerDoc ? 'plan-card-active' : 'plan-card-standard' %> sub-tier-card">
+            <div>
+              <div class="flex-between gap-2 mb-2">
+                <h3 class="sub-tier-heading">Pay-per-document</h3>
+                <% if (isCurrentPayPerDoc) { %>
+                  <span class="badge badge-primary">Current</span>
+                <% } %>
+              </div>
+
+              <div class="text-primary font-bold mb-2 sub-tier-price">
+                <span data-price-kes="<%= ppdInvKesLbl %>" data-price-usd="<%= ppdInvUsdLbl %>"><%= subIsUsd ? ppdInvUsdLbl : ppdInvKesLbl %></span>
                 <span class="text-xs font-normal text-muted">/ document</span>
               </div>
 
-              <p class="text-xs text-secondary mb-4">Ideal for freelancers &amp; businesses that only need branded invoices and quotations with zero monthly fee.</p>
+              <p class="text-xs text-secondary mb-4">Invoices and quotations with no monthly subscription.</p>
 
-              <div class="form-stack text-sm" style="gap: 8px; border-top: 1px solid var(--border-color); padding-top: 12px;">
+              <div class="form-stack text-sm sub-meta-list">
                 <div class="flex-align-center gap-2">
                   <i class="uil uil-check text-success"></i>
-                  <span><strong><%= formatKES(typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10) %></strong> per invoice PDF</span>
+                  <span><strong data-price-kes="<%= ppdInvKesLbl %>" data-price-usd="<%= ppdInvUsdLbl %>"><%= subIsUsd ? ppdInvUsdLbl : ppdInvKesLbl %></strong> per invoice PDF</span>
                 </div>
                 <div class="flex-align-center gap-2">
                   <i class="uil uil-check text-success"></i>
-                  <span><strong><%= formatKES(typeof payPerQuotationPrice !== 'undefined' ? payPerQuotationPrice : 10) %></strong> per quotation PDF</span>
+                  <span><strong data-price-kes="<%= ppdQuoKesLbl %>" data-price-usd="<%= ppdQuoUsdLbl %>"><%= subIsUsd ? ppdQuoUsdLbl : ppdQuoKesLbl %></strong> per quotation PDF</span>
                 </div>
                 <div class="flex-align-center gap-2">
                   <i class="uil uil-check text-success"></i>
-                  <span>Unlimited edits after unlock (number locked)</span>
+                  <span>Edit contents after payment (number stays locked)</span>
                 </div>
                 <div class="flex-align-center gap-2">
                   <i class="uil uil-check text-success"></i>
@@ -321,13 +607,13 @@
               <% if (isCurrentPayPerDoc) { %>
                 <a href="/invoices/new" class="btn btn-block btn-secondary">
                   <i class="uil uil-plus"></i>
-                  <span>Create Invoice</span>
+                  <span>Create invoice</span>
                 </a>
               <% } else { %>
                 <form action="/subscription/switch-pay-per-doc" method="POST">
-                  <button type="submit" class="btn btn-block btn-secondary">
+                  <button type="submit" class="btn btn-block btn-secondary" data-loading-text="Switching plan...">
                     <i class="uil uil-exchange"></i>
-                    <span>Switch to Pay-Per-Document</span>
+                    <span>Switch to pay-per-document</span>
                   </button>
                 </form>
               <% } %>
@@ -337,20 +623,24 @@
 
         <% availablePlans.forEach(function(plan) { %>
           <% const isCurrentPlan = !(typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) && subscription && subscription.plan_id === plan.id; %>
-          <div class="<%= isCurrentPlan ? 'plan-card-active' : 'plan-card-standard' %>" style="border-radius: var(--border-radius-lg); padding: 20px; display: flex; flex-direction: column; justify-content: space-between; background: var(--bg-primary);">
+          <div class="<%= isCurrentPlan ? 'plan-card-active' : 'plan-card-standard' %> sub-tier-card">
             <div>
               <div class="flex-between gap-2 mb-2">
-                <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700;"><%= plan.name %></h3>
-                <div class="flex-align-center gap-1">
-                  <% if (isCurrentPlan) { %>
-                    <span class="badge badge-primary">Current</span>
-                  <% } %>
-                  <span class="badge badge-subtle"><%= plan.tier %></span>
-                </div>
+                <h3 class="sub-tier-heading"><%= plan.name %></h3>
+                <% if (isCurrentPlan) { %>
+                  <span class="badge badge-primary">Current</span>
+                <% } %>
               </div>
 
-              <div class="text-primary font-bold mb-2" style="font-size: 1.5rem;">
-                <%= formatKES(plan.price) %>
+              <%
+                const planCardKesLbl = fmtSubPrice(plan.price, 'KES');
+                const planCardUsdVal = (plan.priceUsd && plan.priceUsd > 0)
+                  ? plan.priceUsd
+                  : Math.max(1, Math.round((Number(plan.price || 0) / subRate) * 100) / 100);
+                const planCardUsdLbl = fmtSubPrice(planCardUsdVal, 'USD');
+              %>
+              <div class="text-primary font-bold mb-2 sub-tier-price">
+                <span data-price-kes="<%= planCardKesLbl %>" data-price-usd="<%= planCardUsdLbl %>"><%= subIsUsd ? planCardUsdLbl : planCardKesLbl %></span>
                 <span class="text-xs font-normal text-muted">/ <%= plan.frequency ? plan.frequency.toLowerCase() : 'period' %></span>
               </div>
 
@@ -358,22 +648,30 @@
                 <p class="text-xs text-secondary mb-4"><%= plan.description %></p>
               <% } %>
 
-              <div class="form-stack text-sm" style="gap: 8px; border-top: 1px solid var(--border-color); padding-top: 12px;">
+              <div class="form-stack text-sm sub-meta-list">
                 <div class="flex-align-center gap-2">
                   <i class="uil uil-check text-success"></i>
-                  <span>Up to <strong><%= plan.maxUsers %></strong> users</span>
+                  <span>Up to <strong><%= plan.maxUsers %></strong> <%= Number(plan.maxUsers) === 1 ? 'user' : 'users' %></span>
                 </div>
                 <div class="flex-align-center gap-2">
                   <i class="uil uil-check text-success"></i>
-                  <span>Up to <strong><%= plan.maxProjects %></strong> active projects</span>
+                  <span>Up to <strong><%= plan.maxProjects %></strong> active <%= Number(plan.maxProjects) === 1 ? 'project' : 'projects' %></span>
                 </div>
                 <div class="flex-align-center gap-2">
                   <i class="uil uil-check text-success"></i>
-                  <span><strong><%= plan.maxStorageMb %> MB</strong> file storage</span>
+                  <span><strong><%= fmtSubStorage(plan.maxStorageMb) %></strong> file storage</span>
                 </div>
                 <div class="flex-align-center gap-2">
                   <i class="uil uil-check text-success"></i>
-                  <span>KRA eTIMS invoicing &amp; M-Pesa portal</span>
+                  <span><strong><%= plan.freePlatformEmailsPerMonth ?? 50 %></strong> free platform emails / mo</span>
+                </div>
+                <div class="flex-align-center gap-2">
+                  <i class="uil uil-check text-success"></i>
+                  <span><strong><%= plan.freePlatformWhatsappPerMonth ?? 20 %></strong> free WhatsApp reminders / mo</span>
+                </div>
+                <div class="flex-align-center gap-2">
+                  <i class="uil uil-check text-success"></i>
+                  <span>Tax-compliant invoicing &amp; payment portal</span>
                 </div>
               </div>
             </div>
@@ -382,12 +680,12 @@
               <% if (isCurrentPlan) { %>
                 <a href="/subscription/pay" class="btn btn-block btn-secondary">
                   <i class="uil uil-sync"></i>
-                  <span>Renew / Extend</span>
+                  <span>Renew / extend</span>
                 </a>
               <% } else { %>
                 <form action="/subscription/change-plan" method="POST">
                   <input type="hidden" name="planId" value="<%= plan.id %>">
-                  <button type="submit" class="btn btn-block btn-primary">
+                  <button type="submit" class="btn btn-block btn-primary" data-loading-text="Switching plan...">
                     <span>Switch to <%= plan.name %></span>
                   </button>
                 </form>
@@ -402,7 +700,7 @@
   <!-- Subscription Billing & Invoices History Table -->
   <div class="card mb-6">
     <div class="card-header">
-      <h2 class="card-title">Billing History</h2>
+      <h2 class="card-title">Billing history</h2>
     </div>
     <div class="card-body-table">
       <% if (invoices && invoices.length > 0) { %>
@@ -413,7 +711,7 @@
                 <th>Invoice #</th>
                 <th>Plan</th>
                 <th>Period</th>
-                <th>Due Date</th>
+                <th>Due date</th>
                 <th>Amount</th>
                 <th>Status</th>
                 <th>Reference</th>
@@ -436,7 +734,7 @@
                       <%= new Date(inv.billing_period_end).toLocaleDateString() %>
                     </small>
                   </td>
-                  <td data-label="Due Date"><%= new Date(inv.due_date).toLocaleDateString() %></td>
+                  <td data-label="Due date"><%= new Date(inv.due_date).toLocaleDateString() %></td>
                   <td data-label="Amount">
                     <strong class="text-primary"><%= formatKES(inv.total_amount) %></strong>
                   </td>
@@ -461,10 +759,10 @@
                     <% if (inv.status === 'UNPAID') { %>
                       <a href="/subscription/pay" class="btn btn-sm btn-primary">
                         <i class="uil uil-credit-card"></i>
-                        <span>Pay Now</span>
+                        <span>Pay now</span>
                       </a>
                     <% } else { %>
-                      <button type="button" class="btn btn-sm btn-secondary" onclick="window.print()" title="Print Receipt">
+                      <button type="button" class="btn btn-sm btn-secondary" data-action="print" title="Print receipt">
                         <i class="uil uil-print"></i>
                         <span>Receipt</span>
                       </button>
@@ -490,10 +788,10 @@
     <div class="support-banner-body">
       <div class="flex-align-center gap-3">
         <div class="support-banner-icon">
-          <i class="uil uil-headset"></i>
+          <i class="uil uil-headphones-alt"></i>
         </div>
         <div>
-          <h4 class="support-banner-title">Billing &amp; Plan Support</h4>
+          <h4 class="support-banner-title">Billing &amp; plan support</h4>
           <p class="support-banner-desc">
             Contact support for custom storage quotas or invoice reconciliation.
           </p>
@@ -515,8 +813,8 @@
 <div id="modalCancelSubscription" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cancelSubTitle">
   <div class="modal">
     <div class="modal-header">
-      <h3 class="modal-title text-danger" id="cancelSubTitle">Cancel Subscription</h3>
-      <button type="button" class="modal-close" onclick="closeCancelModal()" aria-label="Close modal">
+      <h3 class="modal-title text-danger" id="cancelSubTitle">Cancel subscription</h3>
+      <button type="button" class="modal-close" data-close-cancel-modal="true" aria-label="Close modal">
         <i class="uil uil-times"></i>
       </button>
     </div>
@@ -538,42 +836,90 @@
         </div>
 
         <div class="form-group">
-          <label for="cancellationReason" class="form-label">Reason (Optional)</label>
+          <label for="cancellationReason" class="form-label">Reason (optional)</label>
           <textarea id="cancellationReason" name="reason" class="form-input" rows="2" placeholder="Optional feedback..."></textarea>
         </div>
       </div>
 
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeCancelModal()">Keep Subscription</button>
+        <button type="button" class="btn btn-secondary" data-close-cancel-modal="true">Keep Subscription</button>
         <button type="submit" class="btn btn-danger">
           <i class="uil uil-ban"></i>
-          <span>Confirm Cancellation</span>
+          <span>Confirm cancellation</span>
         </button>
       </div>
     </form>
   </div>
 </div>
 
-<script>
-  function openCancelModal() {
-    var modal = document.getElementById('modalCancelSubscription');
-    if (modal) {
-      modal.classList.add('active');
-      document.body.style.overflow = 'hidden';
-    }
-  }
-  function closeCancelModal() {
-    var modal = document.getElementById('modalCancelSubscription');
-    if (modal) {
-      modal.classList.remove('active');
-      document.body.style.overflow = '';
-    }
-  }
-  window.addEventListener('click', function(e) {
-    var modal = document.getElementById('modalCancelSubscription');
-    if (modal && e.target === modal) closeCancelModal();
-  });
-  document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') closeCancelModal();
-  });
-</script>
+<!-- ═══════════════════════════════════════════════════════════════════
+     Add New Payment Card Modal (Paystack Auto-Refunded Verification)
+     ═══════════════════════════════════════════════════════════════════ -->
+<div id="modalAddCard" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="addCardModalTitle">
+  <div class="modal modal-w-440">
+    <div class="modal-header">
+      <h3 class="modal-title" id="addCardModalTitle">Add payment card</h3>
+      <button type="button" class="modal-close" data-close-add-card-modal="true" aria-label="Close modal">
+        <i class="uil uil-times"></i>
+      </button>
+    </div>
+
+    <div class="modal-body form-stack">
+      <div class="notice-banner notice-banner-info">
+        <i class="uil uil-shield-check notice-banner-icon"></i>
+        <div class="notice-banner-content">
+          <strong class="notice-banner-title">Refundable Card Verification</strong>
+          <p class="notice-banner-text m-0">
+            Paystack places a small temporary verification charge of <strong><%= typeof paystackCurrency !== 'undefined' ? paystackCurrency : 'KES' %> <%= typeof cardVerificationAmount !== 'undefined' ? cardVerificationAmount : 50 %></strong> to tokenize your card securely, which is <strong>automatically refunded</strong> once verified.
+          </p>
+        </div>
+      </div>
+
+      <label class="form-check">
+        <input type="checkbox" id="addCardSetDefaultCheckbox" class="form-check-input" checked>
+        <span class="form-check-label text-sm">Set this card as my default automated billing card</span>
+      </label>
+
+      <div id="addCardErrorBox" class="text-xs text-danger hidden"></div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" data-close-add-card-modal="true">Cancel</button>
+      <button type="button" class="btn btn-primary" id="btnConfirmAddCard">
+        <i class="uil uil-lock"></i>
+        <span>Continue to Paystack</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     Remove Saved Card Confirmation Modal
+     ═══════════════════════════════════════════════════════════════════ -->
+<div id="modalRemoveCard" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="removeCardModalTitle">
+  <div class="modal modal-w-440">
+    <div class="modal-header">
+      <h3 class="modal-title text-danger" id="removeCardModalTitle">Remove saved card</h3>
+      <button type="button" class="modal-close" data-close-remove-card-modal="true" aria-label="Close modal">
+        <i class="uil uil-times"></i>
+      </button>
+    </div>
+
+    <form id="removeCardForm" action="" method="POST">
+      <div class="modal-body">
+        <p class="text-sm text-secondary m-0">
+          Are you sure you want to remove <strong id="removeCardLabelText">this card</strong>? It will no longer be charged for automated renewals.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-remove-card-modal="true">Keep Card</button>
+        <button type="submit" class="btn btn-danger">
+          <i class="uil uil-trash-alt"></i>
+          <span>Remove card</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/js/subscription-index.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

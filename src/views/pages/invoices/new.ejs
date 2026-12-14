@@ -8,20 +8,25 @@
     <div class="page-title-group">
       <a href="/invoices" class="btn btn-sm btn-secondary mb-2">
         <i class="uil uil-arrow-left"></i>
-        <span>Back to Invoices</span>
+        <span>Back to invoices</span>
       </a>
-      <h1 class="page-title">New Invoice</h1>
-      <p class="page-subtitle">Create a standalone invoice in seconds — no pre-created client or project required.</p>
+      <h1 class="page-title">New invoice</h1>
     </div>
   </div>
 
-  <% if (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) { %>
+  <%
+    const requiresSingleDocPay = Boolean(
+      (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) ||
+      (typeof isSubscriptionRestricted !== 'undefined' && isSubscriptionRestricted && (typeof payPerDocEnabled === 'undefined' || payPerDocEnabled))
+    );
+  %>
+  <% if (requiresSingleDocPay) { %>
     <div class="notice-banner notice-banner-info mb-4">
       <i class="uil uil-receipt notice-banner-icon"></i>
       <div class="notice-banner-content">
-        <strong class="notice-banner-title">Pay-Per-Document Mode (KES <%= typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10 %> / Invoice)</strong>
+        <strong class="notice-banner-title">Pay-Per-Document Invoice (KES <%= typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10 %> / Invoice)</strong>
         <p class="notice-banner-text">
-          Draft and preview your invoice for free. Pay KES <%= typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10 %> via M-Pesa when ready to download the PDF or share with your client. After payment, you can edit all contents except the automated invoice number.
+          Draft and preview at no cost. Pay KES <%= typeof payPerInvoicePrice !== 'undefined' ? payPerInvoicePrice : 10 %> via M-Pesa to unlock PDF download and client sharing. Contents remain editable after payment (automated invoice number stays locked).
         </p>
       </div>
     </div>
@@ -33,9 +38,9 @@
         <%- include('../../partials/doc-recipient-project-fields', {
           docNumberInputId: 'invoiceNumber',
           docNumberFieldName: 'invoiceNumber',
-          docNumberLabel: 'Invoice Number *',
+          docNumberLabel: 'Invoice number *',
           docNumberValue: invoiceNumber,
-          lockDocNumber: Boolean(typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode),
+          lockDocNumber: requiresSingleDocPay,
           selectedClientId: '',
           selectedProjectId: typeof preselectedProjectId !== 'undefined' ? preselectedProjectId : '',
           initialRecipientName: '',
@@ -47,23 +52,50 @@
           projects,
         }) %>
 
+        <%
+          const savedInvDefaultCur = (typeof tenantDefaultCurrency !== 'undefined' && tenantDefaultCurrency)
+            ? String(tenantDefaultCurrency).trim().toUpperCase()
+            : '';
+          const invDisplayCur = savedInvDefaultCur || 'KES';
+        %>
+
         <div class="form-row-2-1">
           <div class="form-group">
-            <label class="form-label" for="title">Invoice Subject</label>
+            <label class="form-label" for="title">Invoice subject</label>
             <input type="text" class="form-input" id="title" name="title" placeholder="e.g. Network Installation &amp; Configuration">
           </div>
           <div class="form-group">
-            <label class="form-label" for="dueDate">Due Date *</label>
+            <label class="form-label" for="dueDate">Due date *</label>
             <% const defaultDue = new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0]; %>
             <input type="date" class="form-input" id="dueDate" name="dueDate" value="<%= defaultDue %>" placeholder="Select due date" required>
           </div>
         </div>
 
+        <div class="surface-inset surface-inset-padded">
+          <%- include('../../partials/currency-select', {
+            selectId: 'documentCurrency',
+            fieldName: 'currency',
+            label: 'Invoice currency',
+            selectedCurrency: savedInvDefaultCur,
+            allowEmpty: !savedInvDefaultCur,
+            emptyLabel: '-- Select Currency (Search all world currencies) --',
+            required: true,
+            hintText: savedInvDefaultCur
+              ? ('Auto-loaded from workspace default (' + savedInvDefaultCur + '). You can switch currency for this invoice.')
+              : 'No workspace default currency is set yet. Search and pick any world currency below.',
+            showSaveDefaultOption: true,
+            saveDefaultChecked: !savedInvDefaultCur,
+            saveDefaultLabel: savedInvDefaultCur
+              ? 'Update workspace default currency to this selection'
+              : 'Save as workspace default currency for future invoices & quotations',
+          }) %>
+        </div>
+
         <div class="mt-4 mb-2 flex items-center justify-between">
-          <h3 class="font-semibold text-primary">Line Items</h3>
+          <h3 class="font-semibold text-primary">Line items</h3>
           <button type="button" class="btn btn-sm btn-secondary" id="btn-add-line-item">
             <i class="uil uil-plus"></i>
-            <span>Add Item</span>
+            <span>Add item</span>
           </button>
         </div>
 
@@ -71,7 +103,7 @@
           <div class="line-item-row">
             <div class="line-item-grid">
               <div class="form-group">
-                <label class="form-label">Item / Description *</label>
+                <label class="form-label">Item / description *</label>
                 <input type="text" class="form-input" name="itemDescriptions" required placeholder="e.g. Consulting services or hardware delivery">
               </div>
               <div class="form-group">
@@ -79,7 +111,7 @@
                 <input type="number" step="any" min="1" class="form-input" name="itemQuantities" value="1" required>
               </div>
               <div class="form-group">
-                <label class="form-label">Unit Price (KES) *</label>
+                <label class="form-label">Unit price (<span class="js-currency-code"><%= invDisplayCur %></span>) *</label>
                 <input type="number" step="0.01" min="0" class="form-input" name="itemUnitPrices" required placeholder="0.00">
               </div>
               <div class="line-item-remove-wrapper">
@@ -91,46 +123,47 @@
           </div>
         </div>
 
-        <!-- VAT Option Box -->
-        <% const defaultVatOn = typeof tenantVatRegistered !== 'undefined' ? tenantVatRegistered : true; %>
-        <div class="vat-option-box">
-          <div class="vat-option-main">
-            <input type="checkbox" id="includeVat" name="includeVat" value="true" class="form-check-input" <%= defaultVatOn ? 'checked' : '' %>>
-            <div>
-              <label for="includeVat" class="vat-option-title">Apply Kenya VAT (16%)</label>
-              <p class="vat-option-desc">Uncheck for tax-exempt or zero-rated invoices.</p>
-            </div>
-          </div>
-          <div id="vat-mode-badge">
-            <span class="badge <%= defaultVatOn ? 'badge-success' : 'badge-subtle' %>">
-              <%= defaultVatOn ? 'VAT Included (16%)' : 'No VAT (0% Exempt)' %>
-            </span>
-          </div>
-        </div>
+        <!-- Tax Classification & Pricing Mode -->
+        <%
+          const initTaxType = typeof defaultTaxType !== 'undefined' && defaultTaxType
+            ? defaultTaxType
+            : ((typeof tenantVatRegistered !== 'undefined' && tenantVatRegistered === false) ? 'NON_VAT' : 'VAT_16');
+          const initPricingMode = typeof defaultPricingMode !== 'undefined' && defaultPricingMode
+            ? defaultPricingMode
+            : 'EXCLUSIVE';
+          const initVatLabel = initTaxType === 'VAT_16'
+            ? (initPricingMode === 'INCLUSIVE' ? 'VAT (16% Included):' : 'VAT (16% Standard):')
+            : (initTaxType === 'NON_VAT' ? 'Non-VAT (0%):' : 'VAT (0% Exempt):');
+        %>
+        <%- include('../../partials/tax-config-fields', {
+          selectedTaxType: initTaxType,
+          selectedPricingMode: initPricingMode,
+          title: 'Invoice Tax & Pricing',
+        }) %>
 
         <!-- Real-Time Calculation Preview -->
         <div class="invoice-live-summary">
           <div class="live-summary-row">
-            <span>Subtotal (Net):</span>
-            <strong id="live-subtotal">KES 0.00</strong>
+            <span id="live-subtotal-label"><%= (initTaxType === 'VAT_16' && initPricingMode === 'INCLUSIVE') ? 'Subtotal (Base / Excl. Tax):' : 'Subtotal (Net):' %></span>
+            <strong id="live-subtotal"><%= invDisplayCur %> 0.00</strong>
           </div>
           <div class="live-summary-row" id="live-vat-row">
-            <span id="live-vat-label"><%= defaultVatOn ? 'VAT (16% Standard):' : 'VAT (0% Exempt / Zero-Rated):' %></span>
-            <strong id="live-vat">KES 0.00</strong>
+            <span id="live-vat-label"><%= initVatLabel %></span>
+            <strong id="live-vat"><%= invDisplayCur %> 0.00</strong>
           </div>
           <div class="live-summary-row live-summary-grand">
-            <span>Estimated Total:</span>
-            <strong class="text-primary-color" id="live-grand-total">KES 0.00</strong>
+            <span>Estimated total:</span>
+            <strong class="text-primary-color" id="live-grand-total"><%= invDisplayCur %> 0.00</strong>
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label" for="notes">Notes to Client</label>
+            <label class="form-label" for="notes">Notes to client</label>
             <textarea class="form-input" id="notes" name="notes" rows="2" placeholder="Bank payment instructions, M-Pesa Till number, or cheque details..."></textarea>
           </div>
           <div class="form-group">
-            <label class="form-label" for="terms">Payment Terms</label>
+            <label class="form-label" for="terms">Payment terms</label>
             <textarea class="form-input" id="terms" name="terms" rows="2">Payment is due within 30 days.</textarea>
           </div>
         </div>
@@ -139,7 +172,7 @@
           <a href="/invoices" class="btn btn-secondary">Cancel</a>
           <button type="submit" class="btn btn-primary" id="btn-save-invoice">
             <i class="uil uil-check"></i>
-            <span><%= (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) ? 'Continue to Preview & Unlock' : 'Create Invoice' %></span>
+            <span><%= (typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode) ? 'Continue to Preview & Unlock' : 'Create invoice' %></span>
           </button>
         </div>
       </form>

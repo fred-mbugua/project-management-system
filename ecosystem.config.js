@@ -64,7 +64,7 @@ const productionEnv = {
   R2_ACCESS_KEY_ID: '27d6d09e449edc080dfc6f8ff3e88c87',
   R2_SECRET_ACCESS_KEY: '08a22221fb5a32c88c3448eea0620e1ebc498a461c94bdb0c9f70af520de0c8e',
   R2_BUCKET_NAME: 'pm-erp-storage',
-  R2_PUBLIC_URL: 'https://pub-67f6a1e959214e8cba416fe393da3428.r2.dev',
+  R2_PUBLIC_URL: 'https://media-projects-app.freestylecodetechnologies.com',
 
   // Initial Super Admin (Used during npm run db:deploy:init / db:clean)
   SUPER_ADMIN_EMAIL: 'freestylecodetechnologies@gmail.com',

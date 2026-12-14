@@ -21,4 +21,8 @@ router.get('/free-quotation-generator', marketingController.freeQuotations);
 router.get('/free-project-management', marketingController.freeProjects);
 router.get('/pricing', marketingController.pricing);
 
+// Legal Pages (Public, Required for Google OAuth & Calendar Verification)
+router.get('/privacy-policy', marketingController.privacyPolicy);
+router.get('/terms-of-service', marketingController.termsOfService);
+
 export default router;

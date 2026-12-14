@@ -33,6 +33,15 @@ router.post('/plans/:id/toggle', adminController.togglePlanStatus);
 // Platform Payment Gateways Configuration
 router.get('/payment-settings', adminController.getPaymentSettings);
 router.post('/payment-settings', adminController.updatePaymentSettings);
+router.post('/payment-settings/register-c2b', adminController.registerPlatformC2b);
+
+// Platform Email (SMTP) & WhatsApp Business API Configuration
+router.get('/notifications', adminController.getNotificationSettings);
+router.post('/notifications', adminController.updateNotificationSettings);
+router.post('/notifications/test-email', adminController.testPlatformEmail);
+router.post('/notifications/test-whatsapp', adminController.testPlatformWhatsapp);
+// TODO(security): Enforce CSRF synchronizer token when global CSRF middleware is enabled
+router.post('/notifications/whatsapp-webhook/rotate', adminController.rotatePlatformWhatsappWebhook);
 
 // System Error Diagnostics
 router.get('/error-logs', auditController.errorLogs);

@@ -3,6 +3,7 @@
 // Multi-Tenant Project Management, Invoicing & ERP System
 // ══════════════════════════════════════════════════════════════════════
 
+import { EtimsService } from './services/etims.service';
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
@@ -32,15 +33,42 @@ import accountingRoutes from './routes/accounting.routes';
 import teamRoutes from './routes/team.routes';
 import maintenanceRoutes from './routes/maintenance.routes';
 import calendarRoutes from './routes/calendar.routes';
+import calendarController from './controllers/CalendarController';
 import settingsRoutes from './routes/settings.routes';
 import auditRoutes from './routes/audit.routes';
 import profileRoutes from './routes/profile.routes';
 import paymentPortalRoutes from './routes/paymentPortal.routes';
 import { handleDarajaDocUnlockCallback } from './services/docUnlock.service';
+import {
+  handleDarajaC2bValidation,
+  handleDarajaC2bConfirmation,
+  handleDarajaTenantStkCallback,
+} from './services/mpesaC2b.service';
+import {
+  handlePlatformC2bValidation,
+  handlePlatformC2bConfirmation,
+  handlePlatformSubscriptionStkCallback,
+} from './services/platformMpesaC2b.service';
+import PaystackBillingService from './services/paystackBilling.service';
+import {
+  handlePlatformWhatsappWebhookVerify,
+  handlePlatformWhatsappWebhookEvent,
+  handleTenantWhatsappWebhookVerify,
+  handleTenantWhatsappWebhookEvent,
+  whatsappWebhookVerifyRateLimiter,
+  whatsappWebhookEventRateLimiter,
+} from './services/whatsappWebhook.service';
 import subscriptionRoutes from './routes/subscription.routes';
 import marketingRoutes from './routes/marketing.routes';
 import { recurringBillingService } from './services/recurringBilling.service';
 import { subscriptionBillingService } from './services/subscriptionBilling.service';
+import { registerStaticAssetMiddleware } from './utils/staticAssets';
+import {
+  formatCurrency,
+  POPULAR_CURRENCIES,
+  OTHER_WORLD_CURRENCIES,
+} from './utils/currencies';
+import { pricingCurrencyMiddleware } from './utils/pricingCurrency';
 
 const app = express();
 const PgSession = connectPgSimple(session);
@@ -82,15 +110,15 @@ app.use(
         fontSrc: ["'self'", 'https://fonts.gstatic.com', 'https://unicons.iconscout.com'],
         scriptSrc: [
           "'self'",
-          "'unsafe-inline'",
           'https://cdn.jsdelivr.net',
           'https://www.paypal.com',
           'https://*.paypal.com',
           'https://*.paypalobjects.com',
+          'https://js.paystack.co',
           'https://static.cloudflareinsights.com',
           'https://*.cloudflareinsights.com',
         ],
-        scriptSrcAttr: ["'self'", "'unsafe-inline'"],
+        scriptSrcAttr: ["'none'"],
         imgSrc: ["'self'", 'data:', 'blob:', 'https:', 'https://*.paypalobjects.com', 'https://*.paypal.com'],
         connectSrc: [
           "'self'",
@@ -98,6 +126,8 @@ app.use(
           'https://*.paypal.com',
           'https://www.sandbox.paypal.com',
           'https://*.paypalobjects.com',
+          'https://api.paystack.co',
+          'https://checkout.paystack.com',
           'https://cloudflareinsights.com',
           'https://*.cloudflareinsights.com',
         ],
@@ -107,6 +137,8 @@ app.use(
           'https://*.paypal.com',
           'https://www.sandbox.paypal.com',
           'https://*.paypalobjects.com',
+          'https://checkout.paystack.com',
+          'https://standard.paystack.co',
         ],
         workerSrc: ["'self'"],
         manifestSrc: ["'self'"],
@@ -126,29 +158,31 @@ if (appConfig.nodeEnv === 'development') {
   app.use(morgan('dev'));
 }
 
-// Body parsing
-app.use(express.json({ limit: '10mb' }));
+// Body parsing (preserve rawBody buffer for HMAC webhook signature verification such as Paystack)
+app.use(
+  express.json({
+    limit: '10mb',
+    verify: (req: any, _res, buf) => {
+      if (buf && buf.length > 0) {
+        req.rawBody = buf;
+      }
+    },
+  })
+);
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Cookie parsing
 app.use(cookieParser(appConfig.sessionSecret));
 
-// PWA Service Worker & Manifest Route Handlers (Ensures no-cache and proper headers)
-app.get('/sw.js', (_req, res) => {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-  res.setHeader('Content-Type', 'application/javascript');
-  res.setHeader('Service-Worker-Allowed', '/');
-  res.sendFile(path.join(__dirname, '..', 'public', 'sw.js'));
-});
+// Geo-aware global pricing display currency (KES for Kenya, USD outside Kenya)
+app.use(pricingCurrencyMiddleware(appConfig.nodeEnv === 'production'));
 
-app.get('/manifest.json', (_req, res) => {
-  res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.setHeader('Content-Type', 'application/manifest+json');
-  res.sendFile(path.join(__dirname, '..', 'public', 'manifest.json'));
+// Static files & PWA assets (serves Webpack-obfuscated public/obfuscated/{js,css,sw.js} in production)
+registerStaticAssetMiddleware(app, {
+  publicDir: path.join(__dirname, '..', 'public'),
+  nodeEnv: appConfig.nodeEnv,
+  useObfuscatedOverride: process.env.USE_OBFUSCATED_ASSETS,
 });
-
-// Static files (Zero Inline Asset Constraint - all CSS/JS served from /public/)
-app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1d' }));
 
 // ──────────────────────────────────────────────
 // Session Configuration (PostgreSQL-backed)
@@ -194,6 +228,16 @@ app.use((req, res, next) => {
   res.locals.currentYear = new Date().getFullYear();
   res.locals.currentPath = req.path;
 
+  // Currency helpers available in all templates
+  res.locals.formatCurrency = formatCurrency;
+  // Turns enum values such as IN_PROGRESS or TENANT_ADMIN into "In progress" / "Tenant admin"
+  res.locals.humanize = (value: unknown): string => {
+    const text = String(value ?? '').replace(/_/g, ' ').trim().toLowerCase();
+    return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
+  };
+  res.locals.popularCurrencies = POPULAR_CURRENCIES;
+  res.locals.otherWorldCurrencies = OTHER_WORLD_CURRENCIES;
+
   // Defaults (overridden by auth/tenant middleware)
   res.locals.isAuthenticated = false;
   res.locals.currentUser = null;
@@ -211,7 +255,29 @@ app.use((req, res, next) => {
 app.use('/', marketingRoutes);
 app.use('/auth', authRoutes);
 app.use('/pay', paymentPortalRoutes);
+app.get('/calendar/feed/:token', calendarController.publicIcsFeed);
+app.post('/api/payments/doc-unlock/stk-callback', handleDarajaDocUnlockCallback);
 app.post('/api/payments/doc-unlock/mpesa-callback', handleDarajaDocUnlockCallback);
+app.post('/api/payments/stk/callback', handleDarajaTenantStkCallback);
+app.post('/api/payments/mpesa/callback', handleDarajaTenantStkCallback);
+// Safaricom-compliant C2B URLs (without reserved word "mpesa") + legacy aliases
+app.post('/api/payments/c2b/:webhookToken/validate', handleDarajaC2bValidation);
+app.post('/api/payments/c2b/:webhookToken/confirm', handleDarajaC2bConfirmation);
+app.post('/api/payments/mpesa/c2b/:webhookToken/validation', handleDarajaC2bValidation);
+app.post('/api/payments/mpesa/c2b/:webhookToken/confirmation', handleDarajaC2bConfirmation);
+app.post('/api/payments/subscription/stk-callback', handlePlatformSubscriptionStkCallback);
+app.post('/api/payments/subscription/mpesa-callback', handlePlatformSubscriptionStkCallback);
+app.post('/subscription/mpesa-callback', handlePlatformSubscriptionStkCallback);
+app.post('/api/payments/platform/c2b/:webhookToken/validate', handlePlatformC2bValidation);
+app.post('/api/payments/platform/c2b/:webhookToken/confirm', handlePlatformC2bConfirmation);
+app.post('/api/payments/platform/mpesa/c2b/:webhookToken/validation', handlePlatformC2bValidation);
+app.post('/api/payments/platform/mpesa/c2b/:webhookToken/confirmation', handlePlatformC2bConfirmation);
+app.post('/api/payments/platform/paystack/webhook', PaystackBillingService.handlePaystackWebhook);
+// Meta WhatsApp Business Cloud API Webhooks (Platform-level & Tenant-custom)
+app.get('/api/webhooks/whatsapp/platform/:webhookToken', whatsappWebhookVerifyRateLimiter, handlePlatformWhatsappWebhookVerify);
+app.post('/api/webhooks/whatsapp/platform/:webhookToken', whatsappWebhookEventRateLimiter, handlePlatformWhatsappWebhookEvent);
+app.get('/api/webhooks/whatsapp/tenant/:webhookToken', whatsappWebhookVerifyRateLimiter, handleTenantWhatsappWebhookVerify);
+app.post('/api/webhooks/whatsapp/tenant/:webhookToken', whatsappWebhookEventRateLimiter, handleTenantWhatsappWebhookEvent);
 
 // Protected routes
 app.use('/dashboard', dashboardRoutes);
@@ -274,6 +340,7 @@ app.listen(PORT, () => {
   });
   recurringBillingService.initCron();
   subscriptionBillingService.startScheduledChecker();
+  EtimsService.startScheduler();
 });
 
 export default app;

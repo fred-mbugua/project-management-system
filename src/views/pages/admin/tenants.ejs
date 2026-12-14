@@ -6,20 +6,19 @@
   <div class="page-header">
     <div class="page-title-group">
       <h1 class="page-title">Organizations</h1>
-      <p class="page-subtitle">Manage tenant workspaces, plans, and active access.</p>
     </div>
     <div class="page-actions">
       <!-- Scan & Enforce Expired Subscriptions -->
       <form action="/admin/tenants/scan-subscriptions" method="POST" class="inline-form">
-        <button type="submit" class="btn btn-secondary" title="Check all accounts for 3-day reminder notifications and expired subscription dates" onclick="return confirm('Run subscription expiration scan now?');">
+        <button type="submit" class="btn btn-secondary" title="Check all accounts for 3-day reminder notifications and expired subscription dates" data-confirm="Run subscription expiration scan now?" data-confirm-tone="primary">
           <i class="uil uil-sync"></i>
-          <span>Scan Expirations</span>
+          <span>Scan expirations</span>
         </button>
       </form>
 
       <a href="/admin/tenants/new" class="btn btn-primary" id="btn-add-tenant">
         <i class="uil uil-plus"></i>
-        <span>Add Organization</span>
+        <span>Add organization</span>
       </a>
     </div>
   </div>
@@ -65,14 +64,14 @@
           <table class="table">
             <thead>
               <tr>
-                <th>Company Name</th>
-                <th>Slug</th>
+                <th>Company name</th>
+                <th data-mobile="hide">Slug</th>
                 <th>Contact</th>
-                <th>Current Plan</th>
+                <th>Current plan</th>
                 <th>Users</th>
                 <th>Projects</th>
                 <th>Status</th>
-                <th>Created</th>
+                <th data-mobile="hide">Created</th>
                 <th class="text-right">Actions</th>
               </tr>
             </thead>
@@ -102,14 +101,11 @@
                   <td data-label="Plan">
                     <div>
                       <span class="badge badge-info"><%= t.plan_name || 'Standard' %></span>
-                      <% if (t.subscription_exempt) { %>
-                        <span class="badge badge-primary" title="Whitelisted from subscription fees">Fee Exempt</span>
-                      <% } %>
                     </div>
                     <% if (t.subscription_status) { %>
                       <% const isSubCanc = t.subscription_status === 'CANCELLED' || t.subscription_status === 'CANCELED'; %>
                       <small class="text-xs <%= isSubCanc ? 'text-warning' : 'text-muted' %> block mt-1">
-                        <%= t.subscription_status %>
+                        <%= humanize(t.subscription_status) %>
                       </small>
                     <% } %>
                   </td>
@@ -119,7 +115,7 @@
 
                   <td data-label="Status">
                     <% if (t.subscription_exempt) { %>
-                      <span class="badge badge-success">Whitelisted</span>
+                      <span class="badge badge-success" title="Exempt from subscription fees">Fee exempt</span>
                     <% } else if (t.is_active) { %>
                       <span class="badge badge-success">Active</span>
                     <% } else if (t.subscription_status === 'SUSPENDED') { %>
@@ -140,12 +136,12 @@
                     <div class="table-actions justify-end">
                       <form action="/admin/tenants/<%= t.id %>/toggle-whitelist" method="POST" class="inline-form">
                         <% if (t.subscription_exempt) { %>
-                          <button type="submit" class="btn btn-xs btn-primary" title="Revoke fee exemption" onclick="return confirm('Revoke subscription fee exemption for this organization?');">
+                          <button type="submit" class="btn btn-xs btn-primary" title="Revoke fee exemption" data-confirm="Revoke subscription fee exemption for this organization?">
                             <i class="uil uil-shield-slash"></i>
                             <span>Exempt</span>
                           </button>
                         <% } else { %>
-                          <button type="submit" class="btn btn-xs btn-outline-secondary" title="Exempt from monthly subscription fees" onclick="return confirm('Whitelist this organization from subscription fees?');">
+                          <button type="submit" class="btn btn-xs btn-outline-secondary" title="Exempt from monthly subscription fees" data-confirm="Whitelist this organization from subscription fees?" data-confirm-tone="primary">
                             <i class="uil uil-shield-check"></i>
                             <span>Whitelist</span>
                           </button>
@@ -164,14 +160,14 @@
                       </button>
 
                       <% if (t.is_active) { %>
-                        <form action="/admin/tenants/<%= t.id %>/suspend" method="POST" class="inline-form" onsubmit="return confirm('Suspend this organization? Users will be locked out until reactivated.');">
+                        <form action="/admin/tenants/<%= t.id %>/suspend" method="POST" class="inline-form" data-confirm="Suspend this organization? Users will be locked out until reactivated.">
                           <button type="submit" class="btn btn-xs btn-outline-warning" title="Suspend organization">
                             <i class="uil uil-pause"></i>
                             <span>Suspend</span>
                           </button>
                         </form>
                       <% } else { %>
-                        <form action="/admin/tenants/<%= t.id %>/activate" method="POST" class="inline-form" onsubmit="return confirm('Reactivate this organization?');">
+                        <form action="/admin/tenants/<%= t.id %>/activate" method="POST" class="inline-form" data-confirm="Reactivate this organization?" data-confirm-tone="primary">
                           <button type="submit" class="btn btn-xs btn-success" title="Activate organization">
                             <i class="uil uil-play"></i>
                             <span>Activate</span>
@@ -206,10 +202,10 @@
      Change Subscription Plan Modal
      ═══════════════════════════════════════════════════════════════════ -->
 <div id="modalChangePlan" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="changePlanModalTitle">
-  <div class="modal" style="max-width: 480px;">
+  <div class="modal modal-w-480">
     <div class="modal-header">
-      <h3 class="modal-title" id="changePlanModalTitle">Change Subscription Plan</h3>
-      <button type="button" class="modal-close" onclick="closeChangePlanModal()" aria-label="Close modal">
+      <h3 class="modal-title" id="changePlanModalTitle">Change subscription plan</h3>
+      <button type="button" class="modal-close" data-close-change-plan="true" aria-label="Close modal">
         <i class="uil uil-times"></i>
       </button>
     </div>
@@ -222,7 +218,7 @@
         </div>
 
         <div class="form-group">
-          <label for="selectPlanId" class="form-label">Subscription Plan *</label>
+          <label for="selectPlanId" class="form-label">Subscription plan *</label>
           <select id="selectPlanId" name="planId" class="form-select" required>
             <% if (typeof plans !== 'undefined' && plans) { %>
               <% plans.forEach(function(p) { %>
@@ -235,69 +231,24 @@
         </div>
 
         <div class="form-group">
-          <label for="extendMonths" class="form-label">Validity Duration *</label>
+          <label for="extendMonths" class="form-label">Validity duration *</label>
           <select id="extendMonths" name="extendMonths" class="form-select" required>
             <option value="1" selected>1 Month</option>
-            <option value="3">3 Months (Quarter)</option>
-            <option value="6">6 Months (Biannual)</option>
-            <option value="12">12 Months (1 Year)</option>
-            <option value="24">24 Months (2 Years)</option>
+            <option value="3">3 Months (quarter)</option>
+            <option value="6">6 Months (biannual)</option>
+            <option value="12">12 Months (1 year)</option>
+            <option value="24">24 Months (2 years)</option>
           </select>
           <small class="text-xs text-muted">Updates the active billing period immediately.</small>
         </div>
       </div>
 
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeChangePlanModal()">Cancel</button>
+        <button type="button" class="btn btn-secondary" data-close-change-plan="true">Cancel</button>
         <button type="submit" class="btn btn-primary">Save Plan</button>
       </div>
     </form>
   </div>
 </div>
 
-<script>
-  function openChangePlanModal(tenantId, tenantName, currentPlanId) {
-    var form = document.getElementById('changePlanForm');
-    form.action = '/admin/tenants/' + encodeURIComponent(tenantId) + '/subscription';
-    document.getElementById('targetTenantName').value = tenantName;
-    var planSelect = document.getElementById('selectPlanId');
-    if (currentPlanId && planSelect) {
-      planSelect.value = currentPlanId;
-      if (window.PlatformUI) window.PlatformUI.syncSelect(planSelect);
-    }
-    var modal = document.getElementById('modalChangePlan');
-    if (modal) {
-      modal.classList.add('active');
-      document.body.style.overflow = 'hidden';
-    }
-  }
-
-  function closeChangePlanModal() {
-    var modal = document.getElementById('modalChangePlan');
-    if (modal) {
-      modal.classList.remove('active');
-      document.body.style.overflow = '';
-    }
-  }
-
-  document.addEventListener('DOMContentLoaded', function() {
-    document.querySelectorAll('.btn-open-change-plan').forEach(function(btn) {
-      btn.addEventListener('click', function() {
-        openChangePlanModal(
-          btn.getAttribute('data-tenant-id') || '',
-          btn.getAttribute('data-tenant-name') || '',
-          btn.getAttribute('data-plan-id') || ''
-        );
-      });
-    });
-
-    window.addEventListener('click', function(e) {
-      var m = document.getElementById('modalChangePlan');
-      if (e.target === m) closeChangePlanModal();
-    });
-
-    document.addEventListener('keydown', function(e) {
-      if (e.key === 'Escape') closeChangePlanModal();
-    });
-  });
-</script>
+<script src="/js/admin-tenants.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

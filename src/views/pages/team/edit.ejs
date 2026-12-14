@@ -8,18 +8,17 @@
     <div class="page-title-group">
       <a href="/team" class="btn btn-sm btn-secondary mb-2">
         <i class="uil uil-arrow-left"></i>
-        <span>Back to Team</span>
+        <span>Back to team</span>
       </a>
       <h1 class="page-title">Edit <%= targetUser.firstName %> <%= targetUser.lastName %></h1>
-      <p class="page-subtitle">Update role, project scope, and module permissions.</p>
     </div>
   </div>
 
-  <form action="/team/<%= targetUser.id %>/edit" method="POST" class="form-stack max-w-4xl" id="team-edit-form">
+  <form action="/team/<%= targetUser.id %>/edit" method="POST" class="form-stack max-w-4xl" id="team-edit-form" data-role-presets="<%= JSON.stringify(defaultRolePermissions || {}) %>" data-confirm-reset-preset="true">
     <!-- Member Details Card -->
     <div class="card mb-6">
       <div class="card-header">
-        <h2 class="card-title">Member Details</h2>
+        <h2 class="card-title">Member details</h2>
         <div>
           <% if (targetUser.isActive) { %>
             <span class="badge badge-success">Active</span>
@@ -31,54 +30,54 @@
       <div class="card-body">
         <div class="form-row">
           <div class="form-group">
-            <label for="firstName" class="form-label">First Name *</label>
+            <label for="firstName" class="form-label">First name *</label>
             <input type="text" id="firstName" name="firstName" class="form-input" required value="<%= targetUser.firstName %>">
           </div>
           <div class="form-group">
-            <label for="lastName" class="form-label">Last Name *</label>
+            <label for="lastName" class="form-label">Last name *</label>
             <input type="text" id="lastName" name="lastName" class="form-input" required value="<%= targetUser.lastName %>">
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label for="email" class="form-label">Work Email</label>
+            <label for="email" class="form-label">Work email</label>
             <input type="email" id="email" class="form-input" value="<%= targetUser.email %>" disabled title="Work email is tied to login credentials">
             <span class="text-xs text-muted mt-1">Email address cannot be changed directly for security.</span>
           </div>
           <div class="form-group">
-            <label for="phone" class="form-label">Phone Number</label>
+            <label for="phone" class="form-label">Phone number</label>
             <input type="tel" id="phone" name="phone" class="form-input" placeholder="+254 700 000000" value="<%= targetUser.phone || '' %>">
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label for="role" class="form-label">Role Template / Preset *</label>
+            <label for="role" class="form-label">Role template / preset *</label>
             <select id="role" name="role" class="form-select" required>
               <% roles.forEach(function(r) { %>
-                <option value="<%= r %>" <%= targetUser.role === r ? 'selected' : '' %>><%= r.replace(/_/g, ' ') %></option>
+                <option value="<%= r %>" <%= targetUser.role === r ? 'selected' : '' %>><%= humanize(r) %></option>
               <% }); %>
             </select>
             <span class="text-xs text-muted mt-1">Changing the role can optionally populate baseline permissions below.</span>
           </div>
           <div class="form-group">
-            <label for="hourlyRate" class="form-label">Hourly Rate (KES)</label>
+            <label for="hourlyRate" class="form-label">Hourly rate (KES)</label>
             <input type="number" id="hourlyRate" name="hourlyRate" class="form-input" placeholder="e.g. 1500" step="any" min="0" value="<%= targetUser.hourlyRate || '' %>">
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label for="mpesaNumber" class="form-label">M-Pesa Disburse Number</label>
+            <label for="mpesaNumber" class="form-label">M-Pesa disburse number</label>
             <input type="text" id="mpesaNumber" name="mpesaNumber" class="form-input" placeholder="2547XXXXXXXX" value="<%= targetUser.mpesaNumber || '' %>">
           </div>
           <div class="form-group">
-            <label class="form-label">Account Status</label>
+            <label class="form-label">Account status</label>
             <div class="status-toggle-wrap mt-2">
               <label class="custom-checkbox-label" for="isActive">
                 <input type="checkbox" id="isActive" name="isActive" value="true" <%= targetUser.isActive ? 'checked' : '' %>>
-                <span>Allow user to log in (Active)</span>
+                <span>Allow user to log in (active)</span>
               </label>
             </div>
           </div>
@@ -89,7 +88,7 @@
     <!-- Project Visibility Scope Card -->
     <div class="card mb-6">
       <div class="card-header">
-        <h2 class="card-title">Project Scope</h2>
+        <h2 class="card-title">Project scope</h2>
       </div>
       <div class="card-body">
         <div class="scope-selector-grid">
@@ -125,10 +124,10 @@
     <!-- Module Permissions Matrix Card -->
     <div class="card mb-6">
       <div class="card-header">
-        <h2 class="card-title">Module Permissions</h2>
+        <h2 class="card-title">Module permissions</h2>
         <button type="button" class="btn btn-xs btn-outline-secondary" id="btn-reset-preset">
           <i class="uil uil-sync"></i>
-          <span>Re-apply Preset</span>
+          <span>Re-apply preset</span>
         </button>
       </div>
       <div class="card-body-table">
@@ -137,9 +136,9 @@
             <thead>
               <tr>
                 <th>Module</th>
-                <th class="text-center">No Access</th>
-                <th class="text-center">View Only</th>
-                <th class="text-center">Full Manage</th>
+                <th class="text-center">No access</th>
+                <th class="text-center">View only</th>
+                <th class="text-center">Full manage</th>
               </tr>
             </thead>
             <tbody>
@@ -152,17 +151,17 @@
                       <span class="module-desc text-xs text-muted"><%= m.description %></span>
                     </div>
                   </td>
-                  <td data-label="No Access" class="text-center">
+                  <td data-label="No access" class="text-center">
                     <label class="perm-option-label" for="perm-<%= m.key %>-none">
                       <input type="radio" name="permissions[<%= m.key %>]" id="perm-<%= m.key %>-none" value="none" <%= currentLevel === 'none' ? 'checked' : '' %> class="perm-radio perm-none">
                     </label>
                   </td>
-                  <td data-label="View Only" class="text-center">
+                  <td data-label="View only" class="text-center">
                     <label class="perm-option-label" for="perm-<%= m.key %>-view">
                       <input type="radio" name="permissions[<%= m.key %>]" id="perm-<%= m.key %>-view" value="view" <%= currentLevel === 'view' ? 'checked' : '' %> class="perm-radio perm-view">
                     </label>
                   </td>
-                  <td data-label="Full Manage" class="text-center">
+                  <td data-label="Full manage" class="text-center">
                     <label class="perm-option-label" for="perm-<%= m.key %>-manage">
                       <input type="radio" name="permissions[<%= m.key %>]" id="perm-<%= m.key %>-manage" value="manage" <%= currentLevel === 'manage' ? 'checked' : '' %> class="perm-radio perm-manage">
                     </label>
@@ -180,47 +179,10 @@
       <a href="/team" class="btn btn-secondary">Cancel</a>
       <button type="submit" class="btn btn-primary" id="btn-save-team-member">
         <i class="uil uil-check"></i>
-        <span>Save Changes</span>
+        <span>Save changes</span>
       </button>
     </div>
   </form>
 </div>
 
-<script type="application/json" id="role-presets-data"><%- JSON.stringify(defaultRolePermissions || {}) %></script>
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-  const rolePresetsData = document.getElementById('role-presets-data');
-  const rolePresets = rolePresetsData ? JSON.parse(rolePresetsData.textContent || '{}') : {};
-  const roleSelect = document.getElementById('role');
-  const btnReset = document.getElementById('btn-reset-preset');
-
-  function applyRolePreset(role) {
-    const preset = rolePresets[role];
-    if (!preset) return;
-
-    Object.keys(preset).forEach(function(mod) {
-      const level = preset[mod];
-      const radio = document.getElementById('perm-' + mod + '-' + level);
-      if (radio) {
-        radio.checked = true;
-      }
-    });
-
-    if (role === 'TEAM_MEMBER' || role === 'CLIENT_PORTAL') {
-      const assignedRadio = document.getElementById('scope-assigned');
-      if (assignedRadio) assignedRadio.checked = true;
-    } else {
-      const allRadio = document.getElementById('scope-all');
-      if (allRadio) allRadio.checked = true;
-    }
-  }
-
-  if (btnReset && roleSelect) {
-    btnReset.addEventListener('click', function() {
-      if (confirm('Overwrite current custom permissions with the default preset for ' + roleSelect.value + '?')) {
-        applyRolePreset(roleSelect.value);
-      }
-    });
-  }
-});
-</script>
+<script src="/js/team-permissions.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

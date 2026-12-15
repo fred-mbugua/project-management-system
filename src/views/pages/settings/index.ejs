@@ -1773,6 +1773,8 @@ Thank you for your business. Please contact our accounts desk if you have any qu
                       <span class="badge badge-success"><%= log.status === 'SIMULATED' ? 'Simulated' : 'Sent' %></span>
                     <% } else if (log.status === 'BLOCKED_QUOTA') { %>
                       <span class="badge badge-warning">Quota reached</span>
+                    <% } else if (log.status === 'SUPPRESSED') { %>
+                      <span class="badge badge-subtle" title="<%= log.errorMessage || '' %>">Unsubscribed</span>
                     <% } else { %>
                       <span class="badge badge-danger">Failed</span>
                     <% } %>

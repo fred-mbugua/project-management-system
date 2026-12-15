@@ -150,6 +150,62 @@
       </div>
     </div>
 
+    <!-- Email -->
+    <%
+      const ep = emailPrefs;
+      const emailRows = [
+        ['PLATFORM_UPDATES', 'Platform updates', 'Product news, offers, announcements and maintenance notices.', !ep.platformUpdates],
+        ['ACCOUNT', 'Account and billing emails', 'Subscription reminders and payment confirmations. If you turn this off, you will not be emailed before your subscription runs out.', !ep.account],
+        ['PROJECT_INVITES', 'Project invitations', 'Emails when someone invites you to collaborate on a project.', !ep.projectInvites],
+      ];
+    %>
+    <div class="card mb-6" id="email">
+      <div class="card-header">
+        <h2 class="card-title">Email</h2>
+      </div>
+      <div class="card-body notif-settings-list" data-email-prefs>
+        <p class="text-sm text-muted m-0 notif-email-intro">Emails sent to <strong><%= userEmail %></strong>. Every email also has an unsubscribe link at the bottom.</p>
+        <label class="notif-setting-row">
+          <span class="notif-setting-text">
+            <strong>All emails</strong>
+            <span>Turn off to stop every email to this address, including invoices and receipts that organizations send you through this platform.</span>
+          </span>
+          <span class="notif-switch">
+            <input type="checkbox" data-email-all <%= ep.all ? '' : 'checked' %>>
+            <span class="notif-switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+        <% emailRows.forEach(function (r) { %>
+          <label class="notif-setting-row<%= ep.all ? ' is-muted' : '' %>" data-email-row>
+            <span class="notif-setting-text">
+              <strong><%= r[1] %></strong>
+              <span><%= r[2] %></span>
+            </span>
+            <span class="notif-switch">
+              <input type="checkbox" data-email-stream="<%= r[0] %>" <%= r[3] ? 'checked' : '' %>>
+              <span class="notif-switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+        <% }); %>
+        <% if (ep.orgs.length) { %>
+          <div class="notif-setting-row notif-setting-row-stack<%= ep.all ? ' is-muted' : '' %>" data-email-row>
+            <span class="notif-setting-text">
+              <strong>Organizations you stopped emails from</strong>
+              <span>You do not get invoices, receipts or reminders from these organizations.</span>
+            </span>
+            <ul class="notif-email-orgs">
+              <% ep.orgs.forEach(function (o) { %>
+                <li>
+                  <span><%= o.name || 'Organization no longer active' %></span>
+                  <button type="button" class="btn btn-secondary btn-sm" data-email-org="<%= o.tenantId %>">Receive again</button>
+                </li>
+              <% }); %>
+            </ul>
+          </div>
+        <% } %>
+      </div>
+    </div>
+
     <!-- Per type -->
     <div class="card mb-6">
       <div class="card-header">

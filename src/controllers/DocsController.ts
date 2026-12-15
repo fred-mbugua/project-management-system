@@ -4,7 +4,7 @@
 // ══════════════════════════════════════════════════════════════════════
 
 import { Request, Response, NextFunction } from 'express';
-import { DocsService } from '../services/docs.service';
+import { DocsService, DocsVisibility } from '../services/docs.service';
 import { MarketingService } from '../services/marketing.service';
 import { DocCategory } from '../docs/types';
 
@@ -12,6 +12,33 @@ const SITE_NAME = 'PM & ERP SaaS';
 const HELP_NAME = 'Help Centre';
 
 type Crumb = { name: string; url: string };
+
+/** Restricted guides are shown only to signed-in platform admins. */
+export function docsVisibility(req: Request): DocsVisibility {
+  return { admin: req.user?.role === 'SUPER_ADMIN' };
+}
+
+/**
+ * Pages that may show restricted guides must never be stored by shared caches,
+ * and restricted pages must never be indexed.
+ */
+function markPrivate(res: Response): void {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+}
+
+/**
+ * Router middleware: works out who is reading and tells the views. Runs after optionalAuth.
+ */
+export function docsAudience(req: Request, res: Response, next: NextFunction): void {
+  const vis = docsVisibility(req);
+  res.locals.docsIsPlatformAdmin = Boolean(vis.admin);
+  // Admins load a separate, uncached index so a cached public copy is never reused for them, or theirs for others.
+  res.locals.docsIndexUrl = vis.admin ? '/docs/search-index.json?scope=admin' : '/docs/search-index.json';
+  res.vary('Cookie');
+  if (vis.admin) res.setHeader('Cache-Control', 'private, no-store');
+  next();
+}
 
 function breadcrumbSchema(base: string, crumbs: Crumb[]): Record<string, unknown> {
   return {
@@ -36,7 +63,8 @@ function publisher(base: string): Record<string, unknown> {
 }
 
 export class DocsController {
-  index = (_req: Request, res: Response): void => {
+  index = (req: Request, res: Response): void => {
+    const vis = docsVisibility(req);
     const base = MarketingService.getBaseUrl();
     const categories = DocsService.getCategories();
     const crumbs: Crumb[] = [
@@ -54,6 +82,7 @@ export class DocsController {
       canonicalUrl: `${base}/docs`,
       activePage: 'docs',
       categories,
+      adminCategories: vis.admin ? DocsService.getRestrictedCategories() : [],
       popular: DocsService.getPopularArticles(),
       articleCount: DocsService.getAllArticles().length,
       breadcrumbs: crumbs,
@@ -73,7 +102,8 @@ export class DocsController {
   };
 
   category = (req: Request, res: Response, next: NextFunction): void => {
-    const category = DocsService.getCategory(String(req.params.category));
+    const vis = docsVisibility(req);
+    const category = DocsService.getCategory(String(req.params.category), vis);
     if (!category) {
       next();
       return;
@@ -84,6 +114,8 @@ export class DocsController {
       { name: HELP_NAME, url: '/docs' },
       { name: category.title, url: category.url },
     ];
+    const restricted = Boolean(category.restricted);
+    if (restricted) markPrivate(res);
 
     res.render('pages/docs/category', {
       layout: 'layouts/public',
@@ -91,11 +123,13 @@ export class DocsController {
       metaDescription: category.description,
       metaKeywords: category.articles.flatMap((a) => a.keywords.slice(0, 2)).join(', '),
       canonicalUrl: `${base}${category.url}`,
+      robots: restricted ? 'noindex, nofollow' : undefined,
       activePage: 'docs',
       category,
-      categories: DocsService.getCategories(),
+      restricted,
+      categories: DocsService.getCategories(vis),
       breadcrumbs: crumbs,
-      structuredData: [
+      structuredData: restricted ? [] : [
         breadcrumbSchema(base, crumbs),
         {
           '@context': 'https://schema.org',
@@ -118,13 +152,16 @@ export class DocsController {
   };
 
   article = (req: Request, res: Response, next: NextFunction): void => {
-    const article = DocsService.getArticle(String(req.params.category), String(req.params.article));
+    const vis = docsVisibility(req);
+    const article = DocsService.getArticle(String(req.params.category), String(req.params.article), vis);
     if (!article) {
       next();
       return;
     }
+    const restricted = article.restricted;
+    if (restricted) markPrivate(res);
     const base = MarketingService.getBaseUrl();
-    const category = DocsService.getCategory(article.categorySlug) as DocCategory;
+    const category = DocsService.getCategory(article.categorySlug, vis) as DocCategory;
     const crumbs: Crumb[] = [
       { name: 'Home', url: '/' },
       { name: HELP_NAME, url: '/docs' },
@@ -155,7 +192,7 @@ export class DocsController {
         about: { '@type': 'SoftwareApplication', name: SITE_NAME, applicationCategory: 'BusinessApplication' },
       },
     ];
-    if (faq.length) {
+    if (faq.length && !restricted) {
       structuredData.push({
         '@context': 'https://schema.org',
         '@type': 'FAQPage',
@@ -173,16 +210,18 @@ export class DocsController {
       metaDescription: article.description,
       metaKeywords: article.keywords.join(', '),
       canonicalUrl: `${base}${article.url}`,
+      robots: restricted ? 'noindex, nofollow' : undefined,
       activePage: 'docs',
       ogType: 'article',
       articleModified: article.updated,
       article,
       category,
-      categories: DocsService.getCategories(),
-      related: DocsService.resolveRefs(article.related),
-      ...DocsService.getNeighbours(article),
+      restricted,
+      categories: DocsService.getCategories(vis),
+      related: DocsService.resolveRefs(article.related, vis),
+      ...DocsService.getNeighbours(article, vis),
       breadcrumbs: crumbs,
-      structuredData,
+      structuredData: restricted ? [] : structuredData,
     });
   };
 
@@ -190,7 +229,8 @@ export class DocsController {
     const raw = typeof req.query.q === 'string' ? req.query.q : '';
     const query = raw.trim().slice(0, 100);
     const base = MarketingService.getBaseUrl();
-    const results = query ? DocsService.search(query) : [];
+    const vis = docsVisibility(req);
+    const results = query ? DocsService.search(query, 25, vis) : [];
 
     res.render('pages/docs/search', {
       layout: 'layouts/public',
@@ -201,7 +241,7 @@ export class DocsController {
       activePage: 'docs',
       query,
       results,
-      categories: DocsService.getCategories(),
+      categories: DocsService.getCategories(vis),
       popular: DocsService.getPopularArticles(),
       breadcrumbs: [
         { name: 'Home', url: '/' },
@@ -211,9 +251,17 @@ export class DocsController {
     });
   };
 
-  searchIndex = (_req: Request, res: Response): void => {
-    res.setHeader('Cache-Control', 'public, max-age=3600');
+  searchIndex = (req: Request, res: Response): void => {
+    const vis = docsVisibility(req);
     res.setHeader('X-Robots-Tag', 'noindex');
+    if (vis.admin && req.query.scope === 'admin') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.json(DocsService.getSearchIndex(vis));
+      return;
+    }
+    // The public index is identical for everyone (admins included), so it can be cached.
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.removeHeader('Vary');
     res.json(DocsService.getSearchIndex());
   };
 }

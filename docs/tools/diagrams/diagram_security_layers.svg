@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 390" width="920" height="390" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif">
+  <rect x="0" y="0" width="920" height="390" rx="8" fill="#F8FAFC" stroke="#CBD5E0" stroke-width="1.5"/>
+  <text x="24" y="29" font-size="14" font-weight="700" fill="#0F2942">Six-Layer Defense-in-Depth Security Architecture</text>
+  <line x1="24" y1="39" x2="896" y2="39" stroke="#E2E8F0" stroke-width="1"/>
+
+  <!-- Layer 1 -->
+  <rect x="24" y="52" width="872" height="48" rx="6" fill="#0F2942"/>
+  <rect x="34" y="62" width="136" height="28" rx="4" fill="#1E4E79"/>
+  <text x="102" y="80" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">L1: Edge &amp; Proxy</text>
+  <text x="186" y="72" font-size="9.2" font-weight="700" fill="#FFFFFF">Cloudflare Edge + Hardened Nginx Reverse Proxy</text>
+  <text x="186" y="88" font-size="8.6" fill="#CBD5E0">TLS 1.2/1.3 | CF Real-IP Restore | Edge 150 req/10s | Nginx 20 req/s &amp; 20 auth/min | 60 conn cap | Webhooks exempt</text>
+
+  <!-- Layer 2 -->
+  <rect x="24" y="108" width="872" height="48" rx="6" fill="#EBF4FF" stroke="#2B6CB0" stroke-width="1.3"/>
+  <rect x="34" y="118" width="136" height="28" rx="4" fill="#2B6CB0"/>
+  <text x="102" y="136" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">L2: HTTP &amp; Browser</text>
+  <text x="186" y="128" font-size="9.2" font-weight="700" fill="#0F2942">Helmet CSP, Tokenless CSRF Guard &amp; Cluster Rate Limiting</text>
+  <text x="186" y="144" font-size="8.6" fill="#2D3748">Strict CSP (scriptSrcAttr: none) | Fetch Metadata Sec-Fetch-Site + Origin CSRF | UNLOGGED PG rate_limit_buckets (SHA-256 keys)</text>
+
+  <!-- Layer 3 -->
+  <rect x="24" y="164" width="872" height="48" rx="6" fill="#FFFFFF" stroke="#1E4E79" stroke-width="1.3"/>
+  <rect x="34" y="174" width="136" height="28" rx="4" fill="#1E4E79"/>
+  <text x="102" y="192" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">L3: Identity &amp; Auth</text>
+  <text x="186" y="184" font-size="9.2" font-weight="700" fill="#0F2942">Session Hardening, Password Hashing &amp; OAuth 2.0 PKCE</text>
+  <text x="186" y="200" font-size="8.6" fill="#2D3748">bcrypt cost-12 + dummy hash timing guard | session.regenerate() | HttpOnly Secure SameSite=Lax | Google PKCE S256 + timingSafeEqual</text>
+
+  <!-- Layer 4 -->
+  <rect x="24" y="220" width="872" height="48" rx="6" fill="#FFF7ED" stroke="#C85206" stroke-width="1.3"/>
+  <rect x="34" y="230" width="136" height="28" rx="4" fill="#C85206"/>
+  <text x="102" y="248" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">L4: AuthZ &amp; Tenant</text>
+  <text x="186" y="240" font-size="9.2" font-weight="700" fill="#8A3606">Multi-Tenant Row Isolation, 6-Role RBAC &amp; Input Validation</text>
+  <text x="186" y="256" font-size="8.6" fill="#2D3748">Strict tenant_id scoping | 11-module none/view/manage matrix | ALL vs ASSIGNED project scope | Zod body/query/params | Multer MIME caps</text>
+
+  <!-- Layer 5 -->
+  <rect x="24" y="276" width="872" height="48" rx="6" fill="#E6F7F0" stroke="#1B6E4B" stroke-width="1.3"/>
+  <rect x="34" y="286" width="136" height="28" rx="4" fill="#1B6E4B"/>
+  <text x="102" y="304" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">L5: Crypto &amp; Sandbox</text>
+  <text x="186" y="296" font-size="9.2" font-weight="700" fill="#1B6E4B">Envelope Encryption, Webhook HMAC, SSRF Block &amp; Offline PDF</text>
+  <text x="186" y="312" font-size="8.6" fill="#2D3748">AES-256-GCM (enc:v1, 96-bit IV, 128-bit tag) | HMAC-SHA512/256 webhooks | DNS/CIDR SSRF guard | Chrome JS-off + net-blocked</text>
+
+  <!-- Layer 6 -->
+  <rect x="24" y="332" width="872" height="46" rx="6" fill="#F1F5F9" stroke="#64748B" stroke-width="1.3"/>
+  <rect x="34" y="341" width="136" height="28" rx="4" fill="#475569"/>
+  <text x="102" y="359" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">L6: Data &amp; Governance</text>
+  <text x="186" y="351" font-size="9.2" font-weight="700" fill="#0F2942">Parameterized SQL, Obfuscated Assets, Boot Checks &amp; Audit Trail</text>
+  <text x="186" y="367" font-size="8.6" fill="#2D3748">Models-only $1..$n SQL | Zero-inline-JS/CSS + DOM textContent | Fail-closed /obfuscated/ | STRICT_SECURITY_CHECKS | audit_logs</text>
+</svg>

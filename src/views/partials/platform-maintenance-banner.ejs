@@ -1,0 +1,68 @@
+<%#
+  Platform maintenance banner (main and auth layouts).
+  - active window: always shown; says editing is paused when the admin halted edits
+  - upcoming window inside its advance-notice period: dismissible notice
+  The description HTML is sanitised when the admin saves it.
+%>
+<%
+  const pm = typeof platformMaintenance !== 'undefined' ? platformMaintenance : null;
+  const pmAdmin = typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'SUPER_ADMIN';
+  const pmV = typeof assetVersion !== 'undefined' ? assetVersion : '4.0';
+  const pmWin = pm ? (pm.active || pm.upcoming) : null;
+%>
+<% if (pmWin) { %>
+  <%
+    const isActive = Boolean(pm.active);
+    const locked = isActive && pm.lockdown;
+    const tone = locked ? 'notice-banner-danger' : isActive ? 'notice-banner-warning' : 'notice-banner-info';
+    const endsAt = locked && pm.lockdownEndsAt ? pm.lockdownEndsAt : pmWin.endsAt;
+    const hasDetails = pmWin.descriptionHtml && pmWin.descriptionHtml.replace(/<[^>]*>/g, '').trim().length > 0;
+  %>
+  <link rel="stylesheet" href="/css/platform-maintenance.css?v=<%= pmV %>">
+  <div class="notice-banner <%= tone %> platform-maintenance-banner mb-5"
+       id="platformMaintenanceBanner"
+       role="<%= isActive ? 'alert' : 'status' %>"
+       data-maintenance-id="<%= pmWin.id %>"
+       data-maintenance-state="<%= isActive ? 'active' : 'upcoming' %>"
+       data-starts-at="<%= new Date(pmWin.startsAt).toISOString() %>"
+       data-ends-at="<%= new Date(endsAt).toISOString() %>"
+       data-lock="<%= locked && !pmAdmin ? '1' : '0' %>">
+    <i class="uil <%= locked ? 'uil-lock' : 'uil-wrench' %> notice-banner-icon" aria-hidden="true"></i>
+    <div class="notice-banner-content">
+      <strong class="notice-banner-title">
+        <% if (isActive) { %>Maintenance in progress: <% } else { %>Scheduled maintenance: <% } %><%= pmWin.title %>
+      </strong>
+      <p class="notice-banner-text">
+        <% if (isActive) { %>
+          Expected to finish by <strong data-local-time="<%= new Date(endsAt).toISOString() %>"><%= formatUtc(endsAt) %></strong>.
+          <% if (locked && pmAdmin) { %>
+            Editing is paused for all users. You can still make changes as a platform admin.
+          <% } else if (locked) { %>
+            Creating, editing and deleting are paused until then. You can still view your data.
+          <% } else { %>
+            Some pages may be briefly slower or unavailable.
+          <% } %>
+        <% } else { %>
+          Starts <strong data-local-time="<%= new Date(pmWin.startsAt).toISOString() %>"><%= formatUtc(pmWin.startsAt) %></strong>
+          and lasts about <%= formatMaintenanceDuration(pmWin.startsAt, pmWin.endsAt) %>.
+          <% if (pmWin.lockWrites) { %>Creating and editing records will be paused during this time, so save your work before it starts.<% } %>
+        <% } %>
+      </p>
+      <% if (hasDetails) { %>
+        <details class="platform-maintenance-details">
+          <summary>Details</summary>
+          <div class="platform-maintenance-description"><%- pmWin.descriptionHtml %></div>
+        </details>
+      <% } %>
+    </div>
+    <div class="platform-maintenance-actions">
+      <% if (pmAdmin) { %>
+        <a href="/admin/maintenance" class="btn btn-sm btn-secondary"><i class="uil uil-setting"></i><span>Manage</span></a>
+      <% } %>
+      <% if (!isActive) { %>
+        <button type="button" class="btn btn-sm btn-ghost" data-dismiss-maintenance aria-label="Dismiss maintenance notice"><i class="uil uil-times"></i></button>
+      <% } %>
+    </div>
+  </div>
+  <script src="/js/platform-maintenance.js?v=<%= pmV %>"></script>
+<% } %>

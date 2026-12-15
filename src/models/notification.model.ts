@@ -7,7 +7,7 @@ import { query } from '../config/database';
 
 export type NotificationChannel = 'EMAIL' | 'WHATSAPP';
 export type NotificationProviderMode = 'PLATFORM' | 'TENANT_CUSTOM';
-export type NotificationStatus = 'SENT' | 'FAILED' | 'BLOCKED_QUOTA' | 'SIMULATED';
+export type NotificationStatus = 'SENT' | 'FAILED' | 'BLOCKED_QUOTA' | 'SIMULATED' | 'SUPPRESSED';
 export type WhatsAppDeliveryStatus = 'SENT' | 'DELIVERED' | 'READ' | 'FAILED';
 
 export interface NotificationUsageLogInput {

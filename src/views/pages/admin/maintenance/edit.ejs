@@ -1,0 +1,272 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Super Admin: Schedule / edit platform maintenance
+     ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const v = typeof assetVersion !== 'undefined' ? assetVersion : '4.0';
+  const w = maintenance;
+  const f = w.emailAudienceFilters || {};
+  const action = w.id ? `/admin/maintenance/${w.id}/edit` : '/admin/maintenance/new';
+  const utc = (d) => d ? new Date(d).toISOString().slice(0, 16) : '';
+  const started = w.state === 'ACTIVE';
+  const noticeOptions = [[0, 'No advance banner'], [1, '1 hour before'], [3, '3 hours before'], [6, '6 hours before'], [12, '12 hours before'], [24, '24 hours before'], [48, '2 days before'], [72, '3 days before'], [168, '1 week before']];
+%>
+<link rel="stylesheet" href="/css/messaging.css?v=<%= v %>">
+<link rel="stylesheet" href="/css/platform-maintenance.css?v=<%= v %>">
+
+<div class="broadcast-edit-page maintenance-edit-page">
+  <div class="page-header mb-6">
+    <div class="page-title-group">
+      <h1 class="page-title"><%= w.id ? 'Edit maintenance' : 'Schedule maintenance' %></h1>
+      <p class="text-sm text-muted m-0">
+        <% if (started) { %>
+          This maintenance is underway. Changes take effect for users within a few seconds.
+        <% } else { %>
+          Users see a banner while it runs. You can also pause editing and email users in advance.
+        <% } %>
+      </p>
+    </div>
+    <div class="page-actions">
+      <a href="/admin/maintenance" class="btn btn-secondary"><i class="uil uil-arrow-left"></i><span>All maintenance</span></a>
+    </div>
+  </div>
+
+  <%- include('_health') %>
+
+  <form action="<%= action %>" method="POST" id="maintenanceForm" class="broadcast-layout" data-email-sent="<%= w.emailSentAt ? '1' : '0' %>">
+    <!-- TODO(security): Enforce CSRF synchronizer token when global CSRF middleware is enabled -->
+    <input type="hidden" name="tzOffset" id="tzOffset" value="0">
+
+    <div class="broadcast-main form-stack">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">When</h2></div>
+        <div class="card-body form-stack">
+          <div class="form-group">
+            <label class="form-label" for="mTitle">Title *</label>
+            <input type="text" id="mTitle" name="title" class="form-input" maxlength="200" required value="<%= w.title %>" placeholder="e.g. Database upgrade">
+            <p class="form-hint">Shown in the banner and the email.</p>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="startsAtDate">Starts (your time zone) *</label>
+              <div class="fb-datetime-pair" data-datetime-pair>
+                <input type="hidden" id="startsAt" name="startsAt" data-dt-hidden data-utc-value="<%= utc(w.startsAt) %>">
+                <input type="hidden" id="startsAtUtc" name="startsAtUtc" value="<%= w.startsAt ? new Date(w.startsAt).toISOString() : '' %>">
+                <input type="date" class="form-input" id="startsAtDate" data-dt-date placeholder="Start date" <%= started ? 'disabled' : '' %>>
+                <input type="time" class="form-input" id="startsAtTime" data-dt-time placeholder="Time" <%= started ? 'disabled' : '' %>>
+              </div>
+              <% if (started) { %><p class="form-hint">Already started. Use "End now" or change the end time.</p><% } %>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="endsAtDate">Ends (your time zone) *</label>
+              <div class="fb-datetime-pair" data-datetime-pair>
+                <input type="hidden" id="endsAt" name="endsAt" data-dt-hidden data-utc-value="<%= utc(w.endsAt) %>">
+                <input type="hidden" id="endsAtUtc" name="endsAtUtc" value="<%= w.endsAt ? new Date(w.endsAt).toISOString() : '' %>">
+                <input type="date" class="form-input" id="endsAtDate" data-dt-date placeholder="End date">
+                <input type="time" class="form-input" id="endsAtTime" data-dt-time placeholder="Time">
+              </div>
+            </div>
+          </div>
+          <p class="form-hint m-0 maint-window-summary" id="windowSummary" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Description</h2></div>
+        <div class="card-body">
+          <%- include('../../../partials/rich-editor', { target: 'descriptionHtml', label: 'Maintenance description', tokens: false }) %>
+          <textarea name="descriptionHtml" id="descriptionHtml" class="hidden"><%= w.descriptionHtml %></textarea>
+          <p class="form-hint mt-2">Explain what is changing and what users should expect. Shown under "Details" in the banner and in the email.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Email notice</h2></div>
+        <div class="card-body form-stack">
+          <label class="maint-check maint-toggle-card">
+            <input type="checkbox" name="emailEnabled" value="1" class="form-check-input" id="emailEnabled" <%= w.emailEnabled ? 'checked' : '' %>>
+            <span class="maint-check-text">
+              <span class="maint-check-title">Email users about this maintenance</span>
+              <span class="maint-check-hint">Sent when you save. It explains when the maintenance runs, in each recipient's own time zone, and whether editing is paused.</span>
+            </span>
+          </label>
+
+          <div id="emailOptions" class="form-stack <%= w.emailEnabled ? '' : 'hidden' %>">
+            <% if (w.emailSentAt) { %>
+              <div class="notice-banner notice-banner-info">
+                <i class="uil uil-envelope-check notice-banner-icon"></i>
+                <div class="notice-banner-content">
+                  <p class="notice-banner-text m-0">An email notice was sent <span data-local-time="<%= new Date(w.emailSentAt).toISOString() %>"><%= new Date(w.emailSentAt).toUTCString() %></span>.
+                  <% if (w.emailBroadcastId) { %><a href="/admin/broadcasts/<%= w.emailBroadcastId %>">View delivery report</a><% } %></p>
+                </div>
+              </div>
+              <label class="maint-check maint-check-plain">
+                <input type="checkbox" name="resendEmail" value="1" class="form-check-input">
+                <span class="maint-check-text"><span class="maint-check-title">Email the updated details again when I save</span></span>
+              </label>
+            <% } %>
+
+            <div class="maint-email-grid">
+              <div class="form-stack">
+                <div class="form-group">
+                  <label class="form-label" for="emailSubject">Subject</label>
+                  <input type="text" id="emailSubject" name="emailSubject" class="form-input" maxlength="250" value="<%= w.emailSubject || '' %>" placeholder="Scheduled maintenance: (title)">
+                  <p class="form-hint">Leave blank to use "Scheduled maintenance: " and the title.</p>
+                </div>
+
+                <fieldset class="maint-fieldset">
+                  <legend class="form-label">Send to</legend>
+                  <div class="maint-choices">
+                    <% audiences.forEach(function(a) { %>
+                      <label class="maint-check maint-choice">
+                        <input type="radio" name="audience" value="<%= a.value %>" class="form-check-input" <%= w.emailAudience === a.value ? 'checked' : '' %> data-audience-input>
+                        <span class="maint-check-text">
+                          <span class="maint-check-title"><%= a.label %></span>
+                          <span class="maint-check-hint"><%= a.description %></span>
+                        </span>
+                      </label>
+                    <% }); %>
+                  </div>
+                </fieldset>
+
+                <fieldset id="rolePicker" class="maint-fieldset <%= w.emailAudience === 'CUSTOM_ROLES' ? '' : 'hidden' %>">
+                  <legend class="form-label">Roles</legend>
+                  <div class="maint-role-picker">
+                    <% roles.forEach(function(r) { %>
+                      <label class="maint-check maint-check-plain">
+                        <input type="checkbox" name="roles" value="<%= r %>" class="form-check-input" <%= (f.roles || []).includes(r) ? 'checked' : '' %> data-audience-input>
+                        <span class="maint-check-text"><span class="maint-check-title"><%= humanize(r) %></span></span>
+                      </label>
+                    <% }); %>
+                  </div>
+                </fieldset>
+              </div>
+
+              <div class="form-stack">
+                <div class="form-group">
+                  <label class="form-label" for="billingMode">Organization billing</label>
+                  <select id="billingMode" name="billingMode" class="form-select" data-audience-input>
+                    <option value="ANY" <%= !f.billingMode || f.billingMode === 'ANY' ? 'selected' : '' %>>All organizations</option>
+                    <option value="SUBSCRIPTION" <%= f.billingMode === 'SUBSCRIPTION' ? 'selected' : '' %>>Subscription only</option>
+                    <option value="PAY_PER_DOC" <%= f.billingMode === 'PAY_PER_DOC' ? 'selected' : '' %>>Pay-per-document only</option>
+                  </select>
+                </div>
+
+                <% if (plans.length) { %>
+                  <fieldset class="form-group plan-chip-field">
+                    <legend class="form-label">Plans (optional)</legend>
+                    <div class="plan-chips" role="group" aria-describedby="planIdsHint">
+                      <% plans.forEach(function(p) { %>
+                        <label class="plan-chip">
+                          <input type="checkbox" name="planIds" value="<%= p.id %>" <%= (f.planIds || []).includes(p.id) ? 'checked' : '' %> data-audience-input>
+                          <span><i class="uil uil-check" aria-hidden="true"></i><%= p.name %></span>
+                        </label>
+                      <% }); %>
+                    </div>
+                    <p class="form-hint" id="planIdsHint">Leave all unselected to include every plan.</p>
+                  </fieldset>
+                <% } %>
+
+                <fieldset class="maint-fieldset">
+                  <legend class="form-label">Also include</legend>
+                  <div class="maint-check-list">
+                    <label class="maint-check maint-check-plain">
+                      <input type="checkbox" name="includeInactiveTenants" value="1" class="form-check-input" <%= f.includeInactiveTenants ? 'checked' : '' %> data-audience-input>
+                      <span class="maint-check-text"><span class="maint-check-title">Suspended and expired organizations</span></span>
+                    </label>
+                    <label class="maint-check maint-check-plain" id="clientPortalOpt">
+                      <input type="checkbox" name="includeClientPortal" value="1" class="form-check-input" <%= f.includeClientPortal ? 'checked' : '' %> data-audience-input>
+                      <span class="maint-check-text"><span class="maint-check-title">Client-portal users</span></span>
+                    </label>
+                    <label class="maint-check maint-check-plain">
+                      <input type="checkbox" name="ignoreUnsubscribes" value="1" class="form-check-input" <%= w.emailRespectUnsubscribes === false ? 'checked' : '' %> data-audience-input>
+                      <span class="maint-check-text">
+                        <span class="maint-check-title">Users who unsubscribed from platform updates</span>
+                        <span class="maint-check-hint">Use only for essential notices. People who unsubscribed from all emails are never emailed.</span>
+                      </span>
+                    </label>
+                  </div>
+                </fieldset>
+
+                <div class="maint-recipients">
+                  <div>
+                    <div class="text-xs text-muted">Recipients</div>
+                    <div class="text-xs text-muted" id="audienceUnsub"></div>
+                  </div>
+                  <div class="maint-recipients-count" id="audienceCount">…</div>
+                </div>
+
+                <div class="maint-email-actions">
+                  <button type="button" class="btn btn-secondary" id="btnPreview"><i class="uil uil-eye"></i><span>Preview email</span></button>
+                </div>
+                <div class="maint-test-row">
+                  <div class="form-group">
+                    <label class="form-label" for="testEmail">Send a test to</label>
+                    <input type="email" id="testEmail" class="form-input" value="<%= currentUser ? currentUser.email : '' %>">
+                  </div>
+                  <button type="button" class="btn btn-secondary" id="btnSendTest"><i class="uil uil-envelope-check"></i><span>Send test</span></button>
+                </div>
+                <div id="testResult" class="hidden"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="broadcast-side form-stack">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">During maintenance</h2></div>
+        <div class="card-body form-stack">
+          <label class="maint-check">
+            <input type="checkbox" name="lockWrites" value="1" class="form-check-input" id="lockWrites" <%= w.lockWrites ? 'checked' : '' %>>
+            <span class="maint-check-text">
+              <span class="maint-check-title">Halt all edits (read-only mode)</span>
+              <span class="maint-check-hint">Users can view data but can’t create, edit or delete. Platform admins and payment callbacks are not affected.</span>
+            </span>
+          </label>
+
+          <div class="form-group">
+            <label class="form-label" for="noticeHours">Advance-notice banner</label>
+            <select id="noticeHours" name="noticeHours" class="form-select">
+              <% noticeOptions.forEach(function(o) { %>
+                <option value="<%= o[0] %>" <%= Number(w.noticeHours) === o[0] ? 'selected' : '' %>><%= o[1] %></option>
+              <% }); %>
+            </select>
+            <p class="form-hint">A dismissible banner warns users before it starts. The maintenance banner itself always shows while it runs.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body maint-save">
+          <button type="submit" class="btn btn-primary" id="btnSave">
+            <i class="uil uil-schedule"></i><span><%= w.id ? 'Save changes' : 'Schedule maintenance' %></span>
+          </button>
+        </div>
+      </div>
+    </aside>
+  </form>
+</div>
+
+<!-- Email preview modal -->
+<div id="previewModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+  <div class="modal modal-w-760">
+    <div class="modal-header">
+      <h3 class="modal-title" id="previewTitle">Email preview</h3>
+      <div class="flex gap-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-preview-width="375">Mobile</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-preview-width="100%">Desktop</button>
+        <button type="button" class="modal-close" data-close-preview aria-label="Close"><i class="uil uil-times"></i></button>
+      </div>
+    </div>
+    <div class="modal-body broadcast-preview-body">
+      <p class="text-sm text-muted mb-2" id="previewSubject"></p>
+      <iframe id="previewFrame" title="Email preview" sandbox="" class="broadcast-preview-frame"></iframe>
+    </div>
+  </div>
+</div>
+
+<script src="/js/admin-platform-health.js?v=<%= v %>"></script>
+<script src="/js/rich-editor.js?v=<%= v %>"></script>
+<script src="/js/admin-platform-maintenance.js?v=<%= v %>"></script>

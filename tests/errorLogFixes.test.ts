@@ -268,6 +268,7 @@ describe('2. EmailService Timeout Resilience, Retries, Header Formatting & Templ
       .mockResolvedValueOnce({ messageId: '<ok@example.com>' });
 
     const sent = await service.sendEmail({
+      stream: 'TEST',
       to: 'client@example.com\r\nBcc: evil@example.com',
       subject: 'Test Reminder',
       html: '<p>Hello</p>',
@@ -288,6 +289,7 @@ describe('2. EmailService Timeout Resilience, Retries, Header Formatting & Templ
     mockSendMail.mockRejectedValueOnce(Object.assign(new Error('Invalid login'), { code: 'EAUTH', responseCode: 535 }));
 
     const sent = await service.sendEmail({
+      stream: 'TEST',
       to: 'client@example.com',
       subject: 'Test',
       html: '<p>Hi</p>',

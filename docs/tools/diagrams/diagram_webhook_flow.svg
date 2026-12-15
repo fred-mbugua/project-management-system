@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 340" width="920" height="340" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1E4E79"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="920" height="340" rx="8" fill="#F8FAFC" stroke="#CBD5E0" stroke-width="1.5"/>
+  <text x="24" y="30" font-size="14" font-weight="700" fill="#0F2942">External Webhook Authentication, Verification &amp; Reconciliation Flow</text>
+  <line x1="24" y1="40" x2="896" y2="40" stroke="#E2E8F0" stroke-width="1"/>
+
+  <!-- Column headers -->
+  <text x="115" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#4A5568">EXTERNAL PROVIDER</text>
+  <text x="365" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#4A5568">ENDPOINT &amp; VERIFICATION</text>
+  <text x="640" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#4A5568">RECONCILIATION &amp; SIDE EFFECTS</text>
+  <text x="845" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#4A5568">HTTP RESPONSE</text>
+
+  <!-- Row 1: Safaricom STK -->
+  <rect x="24" y="74" width="182" height="52" rx="5" fill="#0F2942"/>
+  <text x="115" y="96" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">Safaricom Daraja STK</text>
+  <text x="115" y="113" text-anchor="middle" font-size="9.5" fill="#CBD5E0">Tenant / Subscription / Unlock</text>
+  <line x1="206" y1="100" x2="232" y2="100" stroke="#1E4E79" stroke-width="1.8" marker-end="url(#arr)"/>
+  <rect x="236" y="74" width="258" height="52" rx="5" fill="#FFFFFF" stroke="#2B6CB0" stroke-width="1.3"/>
+  <text x="246" y="94" font-size="9.5" font-weight="700" fill="#0F2942">POST /api/payments/{stk|subscription|doc-unlock}/*</text>
+  <text x="246" y="112" font-size="9" fill="#4A5568">Matches PENDING CheckoutRequestID (+ live STK Query)</text>
+  <line x1="494" y1="100" x2="518" y2="100" stroke="#1E4E79" stroke-width="1.8" marker-end="url(#arr)"/>
+  <rect x="522" y="74" width="238" height="52" rx="5" fill="#EBF4FF" stroke="#1E4E79" stroke-width="1.2"/>
+  <text x="532" y="94" font-size="9.3" fill="#1A202C">Settles invoice, extends subscription,</text>
+  <text x="532" y="109" font-size="9.3" fill="#1A202C">or unlocks doc + queues receipt/notify</text>
+  <line x1="760" y1="100" x2="784" y2="100" stroke="#1E4E79" stroke-width="1.8" marker-end="url(#arr)"/>
+  <rect x="788" y="74" width="108" height="52" rx="5" fill="#E6F7F0" stroke="#1B6E4B" stroke-width="1.2"/>
+  <text x="842" y="96" text-anchor="middle" font-size="10" font-weight="700" fill="#1B6E4B">200 OK</text>
+  <text x="842" y="112" text-anchor="middle" font-size="8.8" fill="#1A202C">ResultCode: 0</text>
+
+  <!-- Row 2: Safaricom C2B -->
+  <rect x="24" y="140" width="182" height="52" rx="5" fill="#0F2942"/>
+  <text x="115" y="162" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">Safaricom Daraja C2B</text>
+  <text x="115" y="179" text-anchor="middle" font-size="9.5" fill="#CBD5E0">Paybill / Buy Goods Till</text>
+  <line x1="206" y1="166" x2="232" y2="166" stroke="#1E4E79" stroke-width="1.8" marker-end="url(#arr)"/>
+  <rect x="236" y="140" width="258" height="52" rx="5" fill="#FFFFFF" stroke="#2B6CB0" stroke-width="1.3"/>
+  <text x="246" y="160" font-size="9.5" font-weight="700" fill="#0F2942">POST /api/payments/[platform/]c2b/:token/*</text>
+  <text x="246" y="178" font-size="9" fill="#4A5568">192-bit webhookToken (timingSafeEqual) + c2bEnabled</text>
+  <line x1="494" y1="166" x2="518" y2="166" stroke="#1E4E79" stroke-width="1.8" marker-end="url(#arr)"/>
+  <rect x="522" y="140" width="238" height="52" rx="5" fill="#EBF4FF" stroke="#1E4E79" stroke-width="1.2"/>
+  <text x="532" y="160" font-size="9.3" fill="#1A202C">Idempotent ledger insert (TransID) +</text>
+  <text x="532" y="175" font-size="9.3" fill="#1A202C">auto-match BillRef / Till amount+phone</text>
+  <line x1="760" y1="166" x2="784" y2="166" stroke="#1E4E79" stroke-width="1.8" marker-end="url(#arr)"/>
+  <rect x="788" y="140" width="108" height="52" rx="5" fill="#E6F7F0" stroke="#1B6E4B" stroke-width="1.2"/>
+  <text x="842" y="162" text-anchor="middle" font-size="10" font-weight="700" fill="#1B6E4B">200 OK</text>
+  <text x="842" y="178" text-anchor="middle" font-size="8.5" fill="#1A202C">0 / C2B00012 / 16</text>
+
+  <!-- Row 3: Paystack -->
+  <rect x="24" y="206" width="182" height="52" rx="5" fill="#1E4E79"/>
+  <text x="115" y="228" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">Paystack Billing</text>
+  <text x="115" y="245" text-anchor="middle" font-size="9.5" fill="#CBD5E0">charge.success / charge.failed</text>
+  <line x1="206" y1="232" x2="232" y2="232" stroke="#1E4E79" stroke-width="1.8" marker-end="url(#arr)"/>
+  <rect x="236" y="206" width="258" height="52" rx="5" fill="#FFFFFF" stroke="#2B6CB0" stroke-width="1.3"/>
+  <text x="246" y="226" font-size="9.5" font-weight="700" fill="#0F2942">POST /api/payments/platform/paystack/webhook</text>
+  <text x="246" y="244" font-size="9" fill="#4A5568">HMAC-SHA512 (x-paystack-signature over rawBody)</text>
+  <line x1="494" y1="232" x2="518" y2="232" stroke="#1E4E79" stroke-width="1.8" marker-end="url(#arr)"/>
+  <rect x="522" y="206" width="238" height="52" rx="5" fill="#EBF4FF" stroke="#1E4E79" stroke-width="1.2"/>
+  <text x="532" y="226" font-size="9.3" fill="#1A202C">Server-side /transaction/verify, saves</text>
+  <text x="532" y="241" font-size="9.3" fill="#1A202C">card auth token, settles plan / refund</text>
+  <line x1="760" y1="232" x2="784" y2="232" stroke="#1E4E79" stroke-width="1.8" marker-end="url(#arr)"/>
+  <rect x="788" y="206" width="108" height="52" rx="5" fill="#E6F7F0" stroke="#1B6E4B" stroke-width="1.2"/>
+  <text x="842" y="228" text-anchor="middle" font-size="10" font-weight="700" fill="#1B6E4B">200 / 401</text>
+  <text x="842" y="244" text-anchor="middle" font-size="8.8" fill="#1A202C">received: true</text>
+
+  <!-- Row 4: Meta WhatsApp -->
+  <rect x="24" y="272" width="182" height="52" rx="5" fill="#1B6E4B"/>
+  <text x="115" y="294" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">Meta WhatsApp API</text>
+  <text x="115" y="311" text-anchor="middle" font-size="9.5" fill="#E6F7F0">Verify &amp; Delivery Statuses</text>
+  <line x1="206" y1="298" x2="232" y2="298" stroke="#1E4E79" stroke-width="1.8" marker-end="url(#arr)"/>
+  <rect x="236" y="272" width="258" height="52" rx="5" fill="#FFFFFF" stroke="#1B6E4B" stroke-width="1.3"/>
+  <text x="246" y="292" font-size="8.4" font-weight="700" fill="#0F2942">GET/POST /api/webhooks/whatsapp/{platform|tenant}/:token</text>
+  <text x="246" y="310" font-size="9" fill="#4A5568">URL token + Verify Token / X-Hub-Signature-256 + RL</text>
+  <line x1="494" y1="298" x2="518" y2="298" stroke="#1E4E79" stroke-width="1.8" marker-end="url(#arr)"/>
+  <rect x="522" y="272" width="238" height="52" rx="5" fill="#E6F7F0" stroke="#1B6E4B" stroke-width="1.2"/>
+  <text x="532" y="292" font-size="9.3" fill="#1A202C">Updates notification_usage_logs</text>
+  <text x="532" y="307" font-size="9.3" fill="#1A202C">(SENT, DELIVERED, READ, FAILED)</text>
+  <line x1="760" y1="298" x2="784" y2="298" stroke="#1E4E79" stroke-width="1.8" marker-end="url(#arr)"/>
+  <rect x="788" y="272" width="108" height="52" rx="5" fill="#E6F7F0" stroke="#1B6E4B" stroke-width="1.2"/>
+  <text x="842" y="294" text-anchor="middle" font-size="10" font-weight="700" fill="#1B6E4B">200 / 401 / 404</text>
+  <text x="842" y="310" text-anchor="middle" font-size="8.5" fill="#1A202C">challenge / JSON</text>
+</svg>

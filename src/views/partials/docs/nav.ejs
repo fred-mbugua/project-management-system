@@ -13,6 +13,7 @@
       <summary>
         <i class="uil uil-<%= cat.icon %>" aria-hidden="true"></i>
         <span><%= cat.title %></span>
+        <% if (cat.restricted) { %><i class="uil uil-lock docs-nav-lock" aria-label="Platform admins only" title="Platform admins only"></i><% } %>
       </summary>
       <ul>
         <li><a href="<%= cat.url %>" class="docs-nav-overview<%= (cat.slug === activeCategory && !activeArticleUrl) ? ' is-active' : '' %>">Overview</a></li>

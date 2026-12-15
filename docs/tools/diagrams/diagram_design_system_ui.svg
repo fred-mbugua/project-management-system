@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 460" width="920" height="460" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif">
+  <rect x="0" y="0" width="920" height="460" rx="8" fill="#FFFFFF" stroke="#D6D3D1" stroke-width="1.5"/>
+  <text x="24" y="29" font-size="14" font-weight="700" fill="#1C1B18">Typography Scale, Layout Shell Geometry &amp; Paper-and-Ink Component Anatomy</text>
+  <line x1="24" y1="39" x2="896" y2="39" stroke="#E7E5E4" stroke-width="1"/>
+
+  <!-- Left Column: Typography Specimen -->
+  <rect x="24" y="54" width="420" height="196" rx="8" fill="#FAFAF9" stroke="#E7E5E4" stroke-width="1.2"/>
+  <text x="38" y="75" font-size="10" font-weight="700" fill="#5C5850">Typography: IBM Plex Sans + IBM Plex Mono</text>
+  <line x1="38" y1="83" x2="430" y2="83" stroke="#E7E5E4"/>
+
+  <text x="38" y="109" font-size="22" font-weight="700" fill="#1C1B18">Page title (22px / 600)</text>
+  <text x="38" y="131" font-size="16" font-weight="600" fill="#1C1B18">Section heading (16px / 600)</text>
+  <text x="38" y="151" font-size="14" font-weight="600" fill="#1C1B18">Card title (15px / 600) -- sentence case</text>
+  <text x="38" y="170" font-size="12.5" fill="#3F3C36">Body copy (14px / 400, line-height 1.5, text-wrap: pretty)</text>
+  <text x="38" y="187" font-size="11" fill="#5C5850">Secondary label / table header (13px / 500, no uppercase)</text>
+  <text x="38" y="203" font-size="10" fill="#5C5850">Micro metadata &amp; status tag (12px / 500, radius 4px)</text>
+
+  <rect x="38" y="213" width="392" height="26" rx="5" fill="#F5F5F4" stroke="#E7E5E4"/>
+  <text x="48" y="230" font-family="DejaVu Sans Mono, monospace" font-size="10" fill="#1C1B18">IBM Plex Mono: KES 1,450,280.00 | INV-2026-0412 (tabular-nums)</text>
+
+  <!-- Right Column: Application Shell Blueprint -->
+  <rect x="462" y="54" width="434" height="196" rx="8" fill="#FAFAF9" stroke="#E7E5E4" stroke-width="1.2"/>
+  <text x="476" y="75" font-size="10" font-weight="700" fill="#5C5850">Application Shell Geometry (main.ejs)</text>
+  <line x1="476" y1="83" x2="882" y2="83" stroke="#E7E5E4"/>
+
+  <!-- Mini wireframe -->
+  <rect x="478" y="94" width="402" height="142" rx="6" fill="#FFFFFF" stroke="#D6D3D1" stroke-width="1.2"/>
+  <!-- Sidebar -->
+  <rect x="478" y="94" width="94" height="142" rx="6" fill="#FFFFFF" stroke="#E7E5E4"/>
+  <text x="525" y="112" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1C1B18">Sidebar</text>
+  <text x="525" y="124" text-anchor="middle" font-size="7.5" fill="#5C5850">260px fixed</text>
+  <rect x="486" y="132" width="78" height="16" rx="4" fill="#F2F1EF"/>
+  <circle cx="495" cy="140" r="3" fill="#C85206"/>
+  <text x="503" y="143" font-size="7.4" font-weight="700" fill="#1C1B18">Active link</text>
+  <text x="492" y="160" font-size="7.2" fill="#5C5850">Projects</text>
+  <text x="492" y="173" font-size="7.2" fill="#5C5850">Invoices</text>
+  <text x="492" y="186" font-size="7.2" fill="#5C5850">Clients</text>
+  <line x1="486" y1="210" x2="564" y2="210" stroke="#E7E5E4"/>
+  <text x="525" y="224" text-anchor="middle" font-size="7.2" fill="#5C5850">User + PWA</text>
+
+  <!-- Navbar -->
+  <rect x="572" y="94" width="308" height="28" fill="#FFFFFF" stroke="#E7E5E4"/>
+  <text x="582" y="111" font-size="7.8" fill="#5C5850">Top Navbar (60px): Search | Bell | Theme | User</text>
+
+  <!-- Main Content -->
+  <rect x="584" y="130" width="284" height="26" rx="5" fill="#FFFFFF" stroke="#E7E5E4"/>
+  <line x1="678" y1="130" x2="678" y2="156" stroke="#E7E5E4"/>
+  <line x1="773" y1="130" x2="773" y2="156" stroke="#E7E5E4"/>
+  <text x="631" y="146" text-anchor="middle" font-size="7.4" font-weight="700" fill="#1C1B18">KPI 1 (1px gap)</text>
+  <text x="725" y="146" text-anchor="middle" font-size="7.4" font-weight="700" fill="#1C1B18">KPI 2</text>
+  <text x="820" y="146" text-anchor="middle" font-size="7.4" font-weight="700" fill="#1C1B18">KPI 3</text>
+
+  <rect x="584" y="164" width="284" height="62" rx="5" fill="#FFFFFF" stroke="#E7E5E4"/>
+  <rect x="584" y="164" width="284" height="16" rx="4" fill="#F5F5F4"/>
+  <text x="594" y="175" font-size="7.4" font-weight="700" fill="#5C5850">Flat Card &amp; Table (max-width 1400px, shadow: none)</text>
+  <text x="594" y="194" font-size="7.4" fill="#3F3C36">Desktop: sticky right actions | Mobile (&lt;=768px): card list</text>
+  <text x="594" y="210" font-size="7.4" fill="#5C5850">Footer: hairline top border, transparent background</text>
+
+  <!-- Bottom Row: Rendered Components Specimen -->
+  <rect x="24" y="266" width="872" height="178" rx="8" fill="#FAFAF9" stroke="#E7E5E4" stroke-width="1.2"/>
+  <text x="38" y="287" font-size="10" font-weight="700" fill="#5C5850">Component Specimens: Buttons, Square-Cornered Status Tags, Hairline Inputs &amp; Radii/Elevation Rules</text>
+  <line x1="38" y1="295" x2="882" y2="295" stroke="#E7E5E4"/>
+
+  <!-- Buttons -->
+  <text x="38" y="314" font-size="8.5" font-weight="700" fill="#3F3C36">Buttons (min-height 36px, radius 8px, zero shadow)</text>
+  <g transform="translate(38, 322)">
+    <rect x="0" y="0" width="104" height="32" rx="8" fill="#C85206"/>
+    <text x="52" y="20" text-anchor="middle" font-size="9" font-weight="600" fill="#FFFFFF">Primary CTA</text>
+
+    <rect x="114" y="0" width="96" height="32" rx="8" fill="#FFFFFF" stroke="#D6D3D1"/>
+    <text x="162" y="20" text-anchor="middle" font-size="9" font-weight="600" fill="#1C1B18">Secondary</text>
+
+    <rect x="220" y="0" width="72" height="32" rx="8" fill="#F5F5F4"/>
+    <text x="256" y="20" text-anchor="middle" font-size="9" font-weight="600" fill="#3F3C36">Ghost</text>
+
+    <rect x="302" y="0" width="82" height="32" rx="8" fill="#2F7D4F"/>
+    <text x="343" y="20" text-anchor="middle" font-size="9" font-weight="600" fill="#FFFFFF">Success</text>
+
+    <rect x="394" y="0" width="76" height="32" rx="8" fill="#B4372B"/>
+    <text x="432" y="20" text-anchor="middle" font-size="9" font-weight="600" fill="#FFFFFF">Danger</text>
+
+    <rect x="480" y="0" width="110" height="32" rx="8" fill="#FFFFFF" stroke="#D6D3D1"/>
+    <text x="535" y="20" text-anchor="middle" font-size="9" font-weight="600" fill="#B4372B">Outline Danger</text>
+  </g>
+
+  <!-- Status Tags -->
+  <text x="650" y="314" font-size="8.5" font-weight="700" fill="#3F3C36">Status Tags (radius 4px, no dots)</text>
+  <g transform="translate(650, 324)">
+    <rect x="0" y="0" width="54" height="22" rx="4" fill="#E7F2EA"/>
+    <text x="27" y="14" text-anchor="middle" font-size="8.2" font-weight="600" fill="#1F5C38">Paid</text>
+
+    <rect x="60" y="0" width="64" height="22" rx="4" fill="#FAF0DC"/>
+    <text x="92" y="14" text-anchor="middle" font-size="8.2" font-weight="600" fill="#7A4A00">Pending</text>
+
+    <rect x="130" y="0" width="64" height="22" rx="4" fill="#FAE9E6"/>
+    <text x="162" y="14" text-anchor="middle" font-size="8.2" font-weight="600" fill="#8C2A20">Overdue</text>
+
+    <rect x="0" y="28" width="62" height="22" rx="4" fill="#FBEEE4"/>
+    <text x="31" y="42" text-anchor="middle" font-size="8.2" font-weight="600" fill="#8A3606">Primary</text>
+
+    <rect x="68" y="28" width="54" height="22" rx="4" fill="#EAF0F7"/>
+    <text x="95" y="42" text-anchor="middle" font-size="8.2" font-weight="600" fill="#2C4B72">Sent</text>
+
+    <rect x="128" y="28" width="66" height="22" rx="4" fill="#F5F5F4"/>
+    <text x="161" y="42" text-anchor="middle" font-size="8.2" font-weight="600" fill="#3F3C36">Draft</text>
+  </g>
+
+  <!-- Inputs & Focus Ring + Elevation Rules -->
+  <text x="38" y="376" font-size="8.5" font-weight="700" fill="#3F3C36">Form Inputs (38px height, 8px radius, 3px orange focus ring)</text>
+  <rect x="38" y="386" width="214" height="36" rx="8" fill="#FFFFFF" stroke="#D6D3D1"/>
+  <text x="50" y="408" font-size="8.8" fill="#A8A39A">Default input (#D6D3D1 border)</text>
+
+  <rect x="266" y="383" width="224" height="42" rx="10" fill="rgba(200, 82, 6, 0.22)"/>
+  <rect x="269" y="386" width="218" height="36" rx="8" fill="#FFFFFF" stroke="#C85206" stroke-width="1.5"/>
+  <text x="281" y="408" font-size="8.8" fill="#1C1B18">Focused input (--focus-ring)</text>
+
+  <!-- Elevation & Radius summary card -->
+  <rect x="512" y="386" width="370" height="44" rx="8" fill="#FFFFFF" stroke="#E7E5E4"/>
+  <text x="524" y="404" font-size="8.3" font-weight="700" fill="#1C1B18">Radii: sm 6px | base 8px | lg 10px | xl 12px | tag 4px</text>
+  <text x="524" y="420" font-size="8.1" fill="#5C5850">Elevation: Cards flat (none) | Popovers --shadow-lg | Modals --shadow-xl</text>
+</svg>

@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 400" width="920" height="400" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif">
+  <defs>
+    <marker id="arr-navy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1E4E79"/>
+    </marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#C85206"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1B6E4B"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="920" height="400" rx="8" fill="#F8FAFC" stroke="#CBD5E0" stroke-width="1.5"/>
+  <text x="24" y="29" font-size="14" font-weight="700" fill="#0F2942">Backend Layered Architecture, SQL Boundary &amp; Async Worker Pipeline</text>
+  <line x1="24" y1="39" x2="896" y2="39" stroke="#E2E8F0" stroke-width="1"/>
+
+  <!-- Top Row: Synchronous HTTP Pipeline (Left to Right) -->
+  <!-- Layer 1: Routes & Middleware -->
+  <rect x="24" y="56" width="174" height="196" rx="6" fill="#0F2942"/>
+  <text x="111" y="77" text-anchor="middle" font-size="10.8" font-weight="700" fill="#FFFFFF">1. HTTP &amp; Middleware</text>
+  <text x="111" y="92" text-anchor="middle" font-size="8.6" fill="#90CDF4">src/app.ts + src/middleware/</text>
+  <line x1="36" y1="100" x2="186" y2="100" stroke="#1E4E79" stroke-width="1"/>
+  <text x="36" y="117" font-size="8.8" fill="#E2E8F0">- Helmet CSP + CORS + Gzip</text>
+  <text x="36" y="133" font-size="8.8" fill="#E2E8F0">- JSON/rawBody + Cookies</text>
+  <text x="36" y="149" font-size="8.8" fill="#E2E8F0">- crossSiteRequestGuard</text>
+  <text x="36" y="165" font-size="8.8" fill="#E2E8F0">- Rate Limits + SEO Headers</text>
+  <text x="36" y="181" font-size="8.8" fill="#E2E8F0">- PG Sessions + Maintenance</text>
+  <text x="36" y="197" font-size="8.8" fill="#E2E8F0">- requireAuth / resolveTenant</text>
+  <text x="36" y="213" font-size="8.8" fill="#E2E8F0">- RBAC + Zod + Multer</text>
+  <text x="36" y="238" font-size="8.2" font-weight="700" fill="#90CDF4">22 Express Route Modules</text>
+
+  <line x1="198" y1="154" x2="222" y2="154" stroke="#1E4E79" stroke-width="2" marker-end="url(#arr-navy)"/>
+
+  <!-- Layer 2: Thin Controllers -->
+  <rect x="226" y="56" width="160" height="196" rx="6" fill="#EBF4FF" stroke="#2B6CB0" stroke-width="1.5"/>
+  <text x="306" y="77" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0F2942">2. Thin Controllers</text>
+  <text x="306" y="92" text-anchor="middle" font-size="8.6" fill="#2B6CB0">src/controllers/ (26)</text>
+  <line x1="238" y1="100" x2="374" y2="100" stroke="#CBD5E0" stroke-width="1"/>
+  <text x="238" y="118" font-size="8.8" fill="#1A202C">- Parse req params/body</text>
+  <text x="238" y="134" font-size="8.8" fill="#1A202C">- Extract tenantId &amp; user</text>
+  <text x="238" y="150" font-size="8.8" fill="#1A202C">- Delegate to Services</text>
+  <text x="238" y="166" font-size="8.8" fill="#1A202C">- Render EJS / JSON / PDF</text>
+  <text x="238" y="182" font-size="8.8" fill="#1A202C">- Flash + Redirect flows</text>
+  <rect x="238" y="198" width="136" height="42" rx="4" fill="#FFFFFF" stroke="#90CDF4" stroke-width="1"/>
+  <text x="306" y="214" text-anchor="middle" font-size="8.2" font-weight="700" fill="#9B1C1C">ZERO SQL ALLOWED</text>
+  <text x="306" y="229" text-anchor="middle" font-size="8" fill="#4A5568">Verified by Jest CI test</text>
+
+  <line x1="386" y1="154" x2="410" y2="154" stroke="#1E4E79" stroke-width="2" marker-end="url(#arr-navy)"/>
+
+  <!-- Layer 3: Domain Services -->
+  <rect x="414" y="56" width="182" height="196" rx="6" fill="#FFFFFF" stroke="#1E4E79" stroke-width="1.5"/>
+  <text x="505" y="77" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0F2942">3. Domain Services</text>
+  <text x="505" y="92" text-anchor="middle" font-size="8.6" fill="#1E4E79">src/services/ (50) + utils (18)</text>
+  <line x1="426" y1="100" x2="584" y2="100" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="426" y="118" font-size="8.8" fill="#1A202C">- Business rules &amp; workflows</text>
+  <text x="426" y="134" font-size="8.8" fill="#1A202C">- Tax, billing &amp; quota logic</text>
+  <text x="426" y="150" font-size="8.8" fill="#1A202C">- Provider adapters (SMS/Pay)</text>
+  <text x="426" y="166" font-size="8.8" fill="#1A202C">- AES-256-GCM secret crypto</text>
+  <text x="426" y="182" font-size="8.8" fill="#1A202C">- Enqueue async background</text>
+  <text x="434" y="195" font-size="8.8" fill="#1A202C">jobs via JobQueue.enqueue()</text>
+  <rect x="426" y="206" width="158" height="34" rx="4" fill="#FEF5E7" stroke="#D97706" stroke-width="1"/>
+  <text x="505" y="220" text-anchor="middle" font-size="8.2" font-weight="700" fill="#8A4B08">NO DIRECT DB IMPORTS</text>
+  <text x="505" y="232" text-anchor="middle" font-size="7.9" fill="#4A5568">Calls Models &amp; JobQueue only</text>
+
+  <line x1="596" y1="154" x2="620" y2="154" stroke="#1E4E79" stroke-width="2" marker-end="url(#arr-navy)"/>
+
+  <!-- Layer 4: SQL Models Boundary -->
+  <rect x="624" y="56" width="148" height="196" rx="6" fill="#E6F7F0" stroke="#1B6E4B" stroke-width="1.6"/>
+  <text x="698" y="77" text-anchor="middle" font-size="10.8" font-weight="700" fill="#1B6E4B">4. SQL Models</text>
+  <text x="698" y="92" text-anchor="middle" font-size="8.6" fill="#1B6E4B">src/models/ (32)</text>
+  <line x1="636" y1="100" x2="760" y2="100" stroke="#A7F3D0" stroke-width="1"/>
+  <text x="636" y="118" font-size="8.8" fill="#1A202C">- Exclusive SQL layer</text>
+  <text x="636" y="134" font-size="8.8" fill="#1A202C">- Parameterized $1..$n</text>
+  <text x="636" y="150" font-size="8.8" fill="#1A202C">- Strict tenant_id WHERE</text>
+  <text x="636" y="166" font-size="8.8" fill="#1A202C">- withTransaction() ops</text>
+  <text x="636" y="182" font-size="8.8" fill="#1A202C">- Safe SELECT retries</text>
+  <rect x="636" y="200" width="124" height="40" rx="4" fill="#FFFFFF" stroke="#1B6E4B" stroke-width="1"/>
+  <text x="698" y="216" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1B6E4B">EXCLUSIVE SQL ZONE</text>
+  <text x="698" y="230" text-anchor="middle" font-size="7.9" fill="#4A5568">Native pg.Pool client</text>
+
+  <line x1="772" y1="154" x2="796" y2="154" stroke="#1B6E4B" stroke-width="2" marker-end="url(#arr-green)"/>
+
+  <!-- Layer 5: PostgreSQL -->
+  <rect x="800" y="56" width="96" height="196" rx="6" fill="#0F2942"/>
+  <text x="848" y="84" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">PostgreSQL</text>
+  <text x="848" y="102" text-anchor="middle" font-size="8.4" fill="#90CDF4">Single Data Spine</text>
+  <line x1="810" y1="112" x2="886" y2="112" stroke="#1E4E79" stroke-width="1"/>
+  <text x="848" y="132" text-anchor="middle" font-size="8.4" fill="#E2E8F0">54+ Tables</text>
+  <text x="848" y="150" text-anchor="middle" font-size="8.4" fill="#E2E8F0">27 Migrations</text>
+  <text x="848" y="168" text-anchor="middle" font-size="8.4" fill="#E2E8F0">user_sessions</text>
+  <text x="848" y="186" text-anchor="middle" font-size="8.4" fill="#E2E8F0">background_jobs</text>
+  <text x="848" y="204" text-anchor="middle" font-size="8.4" fill="#E2E8F0">scheduled_runs</text>
+  <text x="848" y="222" text-anchor="middle" font-size="8.4" fill="#E2E8F0">rate_limit</text>
+  <text x="848" y="236" text-anchor="middle" font-size="8.4" fill="#90CDF4">LISTEN/NOTIFY</text>
+
+  <!-- Bottom Row: Async Queue & Worker Plane -->
+  <rect x="24" y="278" width="872" height="104" rx="6" fill="#FFFFFF" stroke="#C85206" stroke-width="1.5"/>
+  <rect x="24" y="278" width="872" height="24" rx="6" fill="#C85206"/>
+  <rect x="24" y="292" width="872" height="10" fill="#C85206"/>
+  <text x="38" y="294" font-size="10.2" font-weight="700" fill="#FFFFFF">Asynchronous Execution Plane (Zero-Redis PostgreSQL Job Queue &amp; Distributed Cron Scheduler)</text>
+
+  <rect x="38" y="312" width="248" height="58" rx="5" fill="#FFF7ED" stroke="#FED7AA" stroke-width="1"/>
+  <text x="50" y="329" font-size="9.2" font-weight="700" fill="#8A3606">src/queue/jobQueue.ts + jobTypes.ts</text>
+  <text x="50" y="344" font-size="8.5" fill="#1A202C">Transactional INSERT + pg_notify() wakeup</text>
+  <text x="50" y="358" font-size="8.5" fill="#4A5568">dedupe_key index, backoff +-20% jitter (15s-1h)</text>
+
+  <line x1="286" y1="341" x2="312" y2="341" stroke="#C85206" stroke-width="1.8" marker-end="url(#arr-orange)"/>
+
+  <rect x="316" y="312" width="286" height="58" rx="5" fill="#EBF4FF" stroke="#90CDF4" stroke-width="1"/>
+  <text x="328" y="329" font-size="9.2" font-weight="700" fill="#0F2942">src/workers/jobRunner.ts (6 Bounded Queues)</text>
+  <text x="328" y="344" font-size="8.5" fill="#1A202C">email(5) | messaging(3) | notifications(10) | sms(5)</text>
+  <text x="328" y="358" font-size="8.5" fill="#4A5568">scheduled(2) | broadcast(1) -- FOR UPDATE SKIP LOCKED</text>
+
+  <line x1="602" y1="341" x2="628" y2="341" stroke="#C85206" stroke-width="1.8" marker-end="url(#arr-orange)"/>
+
+  <rect x="632" y="312" width="250" height="58" rx="5" fill="#E6F7F0" stroke="#A7F3D0" stroke-width="1"/>
+  <text x="644" y="329" font-size="9.2" font-weight="700" fill="#1B6E4B">src/workers/scheduler.ts (9 Crons)</text>
+  <text x="644" y="344" font-size="8.5" fill="#1A202C">Claims (task, minute_slot) in scheduled_job_runs</text>
+  <text x="644" y="358" font-size="8.5" fill="#4A5568">30s heartbeats, 120s stale lock reaper, 25s drain</text>
+
+  <!-- Vertical connectors between Sync and Async -->
+  <path d="M 505 252 L 505 274" fill="none" stroke="#C85206" stroke-width="1.8" stroke-dasharray="4,3" marker-end="url(#arr-orange)"/>
+  <path d="M 848 252 L 848 274" fill="none" stroke="#1B6E4B" stroke-width="1.8" stroke-dasharray="4,3" marker-end="url(#arr-green)"/>
+</svg>

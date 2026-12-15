@@ -327,6 +327,7 @@ async function settleSubscriptionAndEmail(params: {
       });
       emailService.queueEmail(
         {
+          stream: 'ACCOUNT',
           to: ownerEmail,
           subject: `Payment Confirmed: Subscription Activated for ${params.invoice.tenant_name}`,
           html: emailHtml,

@@ -29,6 +29,7 @@ import {
 import { emailService } from './email.service';
 import { isPlausibleEmail } from '../utils/emailAddress';
 import logger from '../utils/logger';
+import { replaceTimeTokens } from '../utils/zonedTime';
 
 const bLogger = logger.child('BroadcastService');
 
@@ -107,9 +108,15 @@ function baseUrl(): string {
   return (process.env.APP_URL || appConfig.appUrl || 'http://localhost:3000').replace(/\/$/, '');
 }
 
-/** Replace personalisation tokens with HTML-escaped values. */
-export function personalize(html: string, vars: { firstName?: string | null; email?: string; organization?: string | null }): string {
-  return html
+/**
+ * Replace personalisation tokens with HTML-escaped values. {{time:ISO}} becomes that moment in the
+ * recipient's time zone (from their notification preferences), or in UTC when it is unknown.
+ */
+export function personalize(
+  html: string,
+  vars: { firstName?: string | null; email?: string; organization?: string | null; timeZone?: string | null }
+): string {
+  return replaceTimeTokens(html, vars.timeZone, escapeHtml)
     .replace(/\{\{\s*first_name\s*\}\}/gi, escapeHtml(vars.firstName || 'there'))
     .replace(/\{\{\s*email\s*\}\}/gi, escapeHtml(vars.email || ''))
     .replace(/\{\{\s*organization\s*\}\}/gi, escapeHtml(vars.organization || 'your organization'));
@@ -129,7 +136,7 @@ const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(BROADCAST_CATE
 /** Wrap campaign content in the platform's email layout. */
 export function renderBroadcastEmail(params: {
   broadcast: Pick<BroadcastRow, 'subject' | 'preheader' | 'category' | 'htmlBody'>;
-  recipient?: { token?: string; firstName?: string | null; email?: string; organization?: string | null } | null;
+  recipient?: { token?: string; firstName?: string | null; email?: string; organization?: string | null; timeZone?: string | null } | null;
   forPreview?: boolean;
 }): string {
   const { broadcast, recipient } = params;
@@ -138,6 +145,7 @@ export function renderBroadcastEmail(params: {
     firstName: recipient?.firstName,
     email: recipient?.email,
     organization: recipient?.organization,
+    timeZone: recipient?.timeZone,
   });
   // CTA buttons inserted by the editor carry data-button; give them email-safe inline styling.
   body = body.replace(/<a\b([^>]*?)data-button="1"([^>]*)>/gi, (_m, a, b) => {
@@ -342,6 +350,7 @@ export class BroadcastService {
       text: htmlToText(html),
       fromName: params.broadcast.fromName || undefined,
       replyTo: params.broadcast.replyTo || undefined,
+      stream: 'TEST',
     });
     if (!res.ok) return { ok: false, message: `Test email failed: ${res.error || 'unknown error'}` };
     return { ok: true, message: res.simulated ? `SMTP is not configured: the test to ${to} was only logged.` : `Test email sent to ${to}.` };
@@ -368,29 +377,44 @@ export class BroadcastService {
 
     const batch = await BroadcastModel.claimBatch(broadcastId, BATCH_SIZE);
     if (batch.length) {
-      const orgNames = await BroadcastModel.findTenantNames(batch.map((r) => r.tenant_id).filter(Boolean));
+      const [orgNames, timeZones] = await Promise.all([
+        BroadcastModel.findTenantNames(batch.map((r) => r.tenant_id).filter(Boolean)),
+        BroadcastModel.findUserTimeZones(batch.map((r) => r.user_id).filter(Boolean)),
+      ]);
       for (const r of batch) {
         const html = renderBroadcastEmail({
           broadcast: b,
-          recipient: { token: r.token, firstName: r.first_name, email: r.email, organization: orgNames.get(r.tenant_id) || null },
+          recipient: {
+            token: r.token,
+            firstName: r.first_name,
+            email: r.email,
+            organization: orgNames.get(r.tenant_id) || null,
+            timeZone: timeZones.get(r.user_id) || null,
+          },
         });
         const unsubscribeUrl = `${baseUrl()}/e/u/${r.token}`;
         try {
           const res = await emailService.deliverPlatformEmail({
             to: r.email,
-            subject: personalize(b.subject, { firstName: r.first_name, email: r.email, organization: orgNames.get(r.tenant_id) })
+            subject: personalize(b.subject, { firstName: r.first_name, email: r.email, organization: orgNames.get(r.tenant_id), timeZone: timeZones.get(r.user_id) })
               .replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>'),
             html,
             text: `${htmlToText(html)}\n\nUnsubscribe: ${unsubscribeUrl}`,
             fromName: b.fromName || undefined,
             replyTo: b.replyTo || undefined,
+            stream: 'PLATFORM_UPDATES',
+            // Essential notices may reach people who left platform updates, never people who left all email.
+            essential: !b.respectUnsubscribes,
             headers: {
               'List-Unsubscribe': `<${unsubscribeUrl}>`,
               'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
               'X-Broadcast-Id': b.id,
             },
           });
-          if (res.ok) {
+          if (res.suppressed) {
+            // Unsubscribed after the audience was built.
+            await BroadcastModel.markRecipient(r.id, 'CANCELLED', 'Unsubscribed before this email was sent');
+          } else if (res.ok) {
             await BroadcastModel.markRecipient(r.id, 'SENT');
           } else if (res.transient && r.attempts < MAX_ATTEMPTS_PER_RECIPIENT) {
             await BroadcastModel.markRecipient(r.id, 'PENDING', res.error);

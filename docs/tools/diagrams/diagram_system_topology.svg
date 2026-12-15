@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 355" width="920" height="355" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1E4E79"/>
+    </marker>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#8A4B08"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="920" height="355" rx="8" fill="#F8FAFC" stroke="#CBD5E0" stroke-width="1.5"/>
+  <text x="24" y="30" font-size="14" font-weight="700" fill="#0F2942">Production Deployment, Process Topology &amp; Data Architecture</text>
+  <line x1="24" y1="40" x2="896" y2="40" stroke="#E2E8F0" stroke-width="1"/>
+
+  <!-- Edge -->
+  <rect x="24" y="64" width="132" height="106" rx="6" fill="#0F2942"/>
+  <text x="90" y="92" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">Cloudflare Edge</text>
+  <text x="90" y="112" text-anchor="middle" font-size="9.5" fill="#CBD5E0">TLS Termination</text>
+  <text x="90" y="128" text-anchor="middle" font-size="9.5" fill="#CBD5E0">CF-IPCountry Geo</text>
+  <text x="90" y="144" text-anchor="middle" font-size="9.5" fill="#CBD5E0">Edge Rate Limits</text>
+  <text x="90" y="160" text-anchor="middle" font-size="9" fill="#90CDF4">(Webhooks exempt)</text>
+
+  <line x1="156" y1="117" x2="184" y2="117" stroke="#1E4E79" stroke-width="2" marker-end="url(#a1)"/>
+
+  <!-- Nginx -->
+  <rect x="188" y="64" width="144" height="106" rx="6" fill="#EBF4FF" stroke="#2B6CB0" stroke-width="1.5"/>
+  <text x="260" y="90" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0F2942">Nginx Proxy</text>
+  <text x="260" y="110" text-anchor="middle" font-size="9.5" fill="#2D3748">HTTP/2, 50 MB max</text>
+  <text x="260" y="126" text-anchor="middle" font-size="9.5" fill="#2D3748">Real IP Restore</text>
+  <text x="260" y="142" text-anchor="middle" font-size="9.5" fill="#2D3748">20 req/s, Auth 20/m</text>
+  <text x="260" y="158" text-anchor="middle" font-size="9" fill="#4A5568">Keepalive 64 -> :3002</text>
+
+  <line x1="332" y1="117" x2="362" y2="117" stroke="#1E4E79" stroke-width="2" marker-end="url(#a1)"/>
+
+  <!-- PM2 App Server Box -->
+  <rect x="366" y="54" width="234" height="278" rx="6" fill="#FFFFFF" stroke="#0F2942" stroke-width="1.5"/>
+  <rect x="366" y="54" width="234" height="24" rx="6" fill="#0F2942"/>
+  <rect x="366" y="68" width="234" height="10" fill="#0F2942"/>
+  <text x="483" y="70" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">PM2 Process Manager</text>
+
+  <!-- Web Cluster -->
+  <rect x="380" y="90" width="206" height="96" rx="5" fill="#EBF4FF" stroke="#2B6CB0" stroke-width="1.3"/>
+  <text x="483" y="109" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0F2942">pm-erp-saas (Cluster Mode)</text>
+  <text x="390" y="127" font-size="9.2" fill="#1A202C">dist/app.js x WEB_INSTANCES (2+)</text>
+  <text x="390" y="142" font-size="9.2" fill="#1A202C">START_EMBEDDED_WORKER=false</text>
+  <text x="390" y="157" font-size="9.2" fill="#1A202C">Express 5 + EJS + Obfuscated Assets</text>
+  <text x="390" y="172" font-size="9.2" fill="#4A5568">Pool: WEB_DB_POOL_MAX (15) | 1G RAM</text>
+
+  <!-- Worker Fork -->
+  <rect x="380" y="202" width="206" height="116" rx="5" fill="#E6F7F0" stroke="#1B6E4B" stroke-width="1.3"/>
+  <text x="483" y="221" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1B6E4B">pm-erp-worker (Fork Mode)</text>
+  <text x="390" y="239" font-size="9.2" fill="#1A202C">dist/worker.js (6 Queues + 9 Crons)</text>
+  <text x="390" y="254" font-size="9.2" fill="#1A202C">email, messaging, notifications,</text>
+  <text x="390" y="269" font-size="9.2" fill="#1A202C">scheduled, sms, broadcast</text>
+  <text x="390" y="284" font-size="9.2" fill="#1A202C">Headless Chrome PDF + PDFKit</text>
+  <text x="390" y="299" font-size="9.2" fill="#4A5568">Pool: WORKER_DB_POOL_MAX (10) | 1.5G</text>
+
+  <!-- PgBouncer -->
+  <rect x="638" y="64" width="118" height="90" rx="6" fill="#FEF5E7" stroke="#8A4B08" stroke-width="1.5"/>
+  <text x="697" y="88" text-anchor="middle" font-size="11" font-weight="700" fill="#8A4B08">PgBouncer</text>
+  <text x="697" y="106" text-anchor="middle" font-size="9.2" fill="#1A202C">127.0.0.1:6432</text>
+  <text x="697" y="121" text-anchor="middle" font-size="9.2" fill="#1A202C">Transaction Pool</text>
+  <text x="697" y="136" text-anchor="middle" font-size="9.2" fill="#4A5568">Max 60 DB conns</text>
+
+  <!-- PostgreSQL -->
+  <rect x="782" y="64" width="116" height="148" rx="6" fill="#0F2942"/>
+  <text x="840" y="90" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">PostgreSQL</text>
+  <text x="840" y="108" text-anchor="middle" font-size="9.5" fill="#90CDF4">Port 5432</text>
+  <text x="840" y="128" text-anchor="middle" font-size="9" fill="#CBD5E0">39 App Tables</text>
+  <text x="840" y="143" text-anchor="middle" font-size="9" fill="#CBD5E0">user_sessions</text>
+  <text x="840" y="158" text-anchor="middle" font-size="9" fill="#CBD5E0">background_jobs</text>
+  <text x="840" y="173" text-anchor="middle" font-size="9" fill="#CBD5E0">rate_limit_buckets</text>
+  <text x="840" y="188" text-anchor="middle" font-size="9" fill="#CBD5E0">LISTEN / NOTIFY</text>
+
+  <!-- Arrows PM2 -> PgBouncer -> Postgres -->
+  <line x1="600" y1="112" x2="634" y2="112" stroke="#1E4E79" stroke-width="1.8" marker-end="url(#a1)"/>
+  <line x1="756" y1="112" x2="778" y2="112" stroke="#1E4E79" stroke-width="1.8" marker-end="url(#a1)"/>
+
+  <!-- Direct LISTEN arrow from worker to Postgres -->
+  <path d="M 600 226 L 764 226 L 764 186 L 778 186" fill="none" stroke="#8A4B08" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#a2)"/>
+  <text x="682" y="206" text-anchor="middle" font-size="8.6" font-weight="700" fill="#8A4B08">DATABASE_DIRECT_URL</text>
+  <text x="682" y="218" text-anchor="middle" font-size="8.4" fill="#8A4B08">(:5432 Direct LISTEN)</text>
+
+  <!-- Cloudflare R2 + External APIs -->
+  <rect x="638" y="246" width="260" height="86" rx="6" fill="#FFFFFF" stroke="#1E4E79" stroke-width="1.5"/>
+  <text x="768" y="266" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0F2942">Object Storage &amp; External Providers</text>
+  <text x="650" y="284" font-size="9.2" fill="#1A202C">- Cloudflare R2 (S3 API) + local uploads fallback</text>
+  <text x="650" y="299" font-size="9.2" fill="#1A202C">- Safaricom Daraja, Paystack, PayPal, KRA eTIMS</text>
+  <text x="650" y="314" font-size="9.2" fill="#1A202C">- SMTP, Meta WhatsApp, 6 SMS Gateways, FCM Push</text>
+  <line x1="600" y1="286" x2="634" y2="286" stroke="#1E4E79" stroke-width="1.8" marker-end="url(#a1)"/>
+
+  <!-- Security legend bottom left -->
+  <rect x="24" y="196" width="308" height="136" rx="6" fill="#FFFFFF" stroke="#CBD5E0" stroke-width="1.2"/>
+  <text x="38" y="218" font-size="10.5" font-weight="700" fill="#0F2942">Key Operational Guarantees</text>
+  <text x="38" y="238" font-size="9.2" fill="#1A202C">- Zero Redis dependency: PostgreSQL handles</text>
+  <text x="46" y="252" font-size="9.2" fill="#1A202C">sessions, job queues, crons, and rate limits.</text>
+  <text x="38" y="270" font-size="9.2" fill="#1A202C">- AES-256-GCM encrypts all tenant/platform</text>
+  <text x="46" y="284" font-size="9.2" fill="#1A202C">gateway, SMTP, WhatsApp, SMS, and eTIMS keys.</text>
+  <text x="38" y="302" font-size="9.2" fill="#1A202C">- Graceful shutdown (30s) drains HTTP requests</text>
+  <text x="46" y="316" font-size="9.2" fill="#1A202C">and in-flight background worker jobs cleanly.</text>
+</svg>

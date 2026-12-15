@@ -1,0 +1,214 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 510" width="920" height="510" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif">
+  <rect x="0" y="0" width="920" height="510" rx="8" fill="#FFFFFF" stroke="#D6D3D1" stroke-width="1.5"/>
+  <text x="24" y="29" font-size="14" font-weight="700" fill="#1C1B18">Paper &amp; Ink Color System: Brand Ramp, Warm Neutrals, Semantic &amp; Dark Theme Tokens</text>
+  <line x1="24" y1="39" x2="896" y2="39" stroke="#E7E5E4" stroke-width="1"/>
+
+  <!-- Section 1: Brand Orange Ramp (Light & Dark) -->
+  <text x="24" y="60" font-size="10.2" font-weight="700" fill="#3F3C36">1. Primary Brand Accent -- Brand Orange (--primary-50 to --primary-900; Dark CTA #B4581F)</text>
+  <!-- Light Orange Ramp: 10 swatches -->
+  <g transform="translate(24, 68)">
+    <rect x="0" y="0" width="84" height="38" rx="5" fill="#FFF7ED" stroke="#E7E5E4"/>
+    <text x="42" y="23" text-anchor="middle" font-size="8.2" font-weight="700" fill="#74310A">50</text>
+    <text x="42" y="50" text-anchor="middle" font-size="7.8" fill="#5C5850">#FFF7ED</text>
+
+    <rect x="88" y="0" width="84" height="38" rx="5" fill="#FFEDD5" stroke="#E7E5E4"/>
+    <text x="130" y="23" text-anchor="middle" font-size="8.2" font-weight="700" fill="#74310A">100</text>
+    <text x="130" y="50" text-anchor="middle" font-size="7.8" fill="#5C5850">#FFEDD5</text>
+
+    <rect x="176" y="0" width="84" height="38" rx="5" fill="#FED7AA"/>
+    <text x="218" y="23" text-anchor="middle" font-size="8.2" font-weight="700" fill="#74310A">200</text>
+    <text x="218" y="50" text-anchor="middle" font-size="7.8" fill="#5C5850">#FED7AA</text>
+
+    <rect x="264" y="0" width="84" height="38" rx="5" fill="#FDBA74"/>
+    <text x="306" y="23" text-anchor="middle" font-size="8.2" font-weight="700" fill="#74310A">300</text>
+    <text x="306" y="50" text-anchor="middle" font-size="7.8" fill="#5C5850">#FDBA74</text>
+
+    <rect x="352" y="0" width="84" height="38" rx="5" fill="#FB923C"/>
+    <text x="394" y="23" text-anchor="middle" font-size="8.2" font-weight="700" fill="#1C1B18">400</text>
+    <text x="394" y="50" text-anchor="middle" font-size="7.8" fill="#5C5850">#FB923C</text>
+
+    <rect x="440" y="0" width="84" height="38" rx="5" fill="#D95B06"/>
+    <text x="482" y="23" text-anchor="middle" font-size="8.2" font-weight="700" fill="#FFFFFF">500</text>
+    <text x="482" y="50" text-anchor="middle" font-size="7.8" fill="#5C5850">#D95B06</text>
+
+    <rect x="528" y="0" width="84" height="38" rx="5" fill="#C85206" stroke="#1C1B18" stroke-width="1.8"/>
+    <text x="570" y="19" text-anchor="middle" font-size="8.2" font-weight="700" fill="#FFFFFF">600 (CTA)</text>
+    <text x="570" y="31" text-anchor="middle" font-size="7.2" fill="#FFF7ED">WCAG AA</text>
+    <text x="570" y="50" text-anchor="middle" font-size="7.8" font-weight="700" fill="#1C1B18">#C85206</text>
+
+    <rect x="616" y="0" width="84" height="38" rx="5" fill="#A84304"/>
+    <text x="658" y="23" text-anchor="middle" font-size="8.2" font-weight="700" fill="#FFFFFF">700 (Link)</text>
+    <text x="658" y="50" text-anchor="middle" font-size="7.8" fill="#5C5850">#A84304</text>
+
+    <rect x="704" y="0" width="84" height="38" rx="5" fill="#8A3606"/>
+    <text x="746" y="23" text-anchor="middle" font-size="8.2" font-weight="700" fill="#FFFFFF">800</text>
+    <text x="746" y="50" text-anchor="middle" font-size="7.8" fill="#5C5850">#8A3606</text>
+
+    <rect x="792" y="0" width="80" height="38" rx="5" fill="#74310A"/>
+    <text x="832" y="23" text-anchor="middle" font-size="8.2" font-weight="700" fill="#FFFFFF">900</text>
+    <text x="832" y="50" text-anchor="middle" font-size="7.8" fill="#5C5850">#74310A</text>
+  </g>
+
+  <!-- Section 2: Warm Stone Neutrals (Light Mode Paper & Ink) -->
+  <text x="24" y="142" font-size="10.2" font-weight="700" fill="#3F3C36">2. Warm Stone Neutrals -- Paper &amp; Ink Scale (Light Mode --slate-50 to --slate-950)</text>
+  <g transform="translate(24, 150)">
+    <rect x="0" y="0" width="76" height="36" rx="5" fill="#FFFFFF" stroke="#D6D3D1"/>
+    <text x="38" y="22" text-anchor="middle" font-size="7.8" font-weight="700" fill="#1C1B18">bg-primary</text>
+    <text x="38" y="48" text-anchor="middle" font-size="7.5" fill="#5C5850">#FFFFFF</text>
+
+    <rect x="80" y="0" width="76" height="36" rx="5" fill="#FAFAF9" stroke="#E7E5E4"/>
+    <text x="118" y="22" text-anchor="middle" font-size="7.8" font-weight="700" fill="#1C1B18">50</text>
+    <text x="118" y="48" text-anchor="middle" font-size="7.5" fill="#5C5850">#FAFAF9</text>
+
+    <rect x="160" y="0" width="76" height="36" rx="5" fill="#F5F5F4" stroke="#E7E5E4"/>
+    <text x="198" y="22" text-anchor="middle" font-size="7.8" font-weight="700" fill="#1C1B18">100 / tert</text>
+    <text x="198" y="48" text-anchor="middle" font-size="7.5" fill="#5C5850">#F5F5F4</text>
+
+    <rect x="240" y="0" width="76" height="36" rx="5" fill="#E6E3DE"/>
+    <text x="278" y="22" text-anchor="middle" font-size="7.8" font-weight="700" fill="#1C1B18">200</text>
+    <text x="278" y="48" text-anchor="middle" font-size="7.5" fill="#5C5850">#E6E3DE</text>
+
+    <rect x="320" y="0" width="76" height="36" rx="5" fill="#D4D0C9"/>
+    <text x="358" y="22" text-anchor="middle" font-size="7.8" font-weight="700" fill="#1C1B18">300</text>
+    <text x="358" y="48" text-anchor="middle" font-size="7.5" fill="#5C5850">#D4D0C9</text>
+
+    <rect x="400" y="0" width="76" height="36" rx="5" fill="#A8A39A"/>
+    <text x="438" y="22" text-anchor="middle" font-size="7.8" font-weight="700" fill="#1C1B18">400</text>
+    <text x="438" y="48" text-anchor="middle" font-size="7.5" fill="#5C5850">#A8A39A</text>
+
+    <rect x="480" y="0" width="76" height="36" rx="5" fill="#7A756C"/>
+    <text x="518" y="22" text-anchor="middle" font-size="7.8" font-weight="700" fill="#FFFFFF">500</text>
+    <text x="518" y="48" text-anchor="middle" font-size="7.5" fill="#5C5850">#7A756C</text>
+
+    <rect x="560" y="0" width="76" height="36" rx="5" fill="#5C5850"/>
+    <text x="598" y="22" text-anchor="middle" font-size="7.8" font-weight="700" fill="#FFFFFF">600 / mute</text>
+    <text x="598" y="48" text-anchor="middle" font-size="7.5" fill="#5C5850">#5C5850</text>
+
+    <rect x="640" y="0" width="76" height="36" rx="5" fill="#3F3C36"/>
+    <text x="678" y="22" text-anchor="middle" font-size="7.8" font-weight="700" fill="#FFFFFF">700 / sec</text>
+    <text x="678" y="48" text-anchor="middle" font-size="7.5" fill="#5C5850">#3F3C36</text>
+
+    <rect x="720" y="0" width="76" height="36" rx="5" fill="#1C1B18"/>
+    <text x="758" y="22" text-anchor="middle" font-size="7.8" font-weight="700" fill="#FFFFFF">900 / ink</text>
+    <text x="758" y="48" text-anchor="middle" font-size="7.5" fill="#5C5850">#1C1B18</text>
+
+    <rect x="800" y="0" width="72" height="36" rx="5" fill="#12110F"/>
+    <text x="836" y="22" text-anchor="middle" font-size="7.8" font-weight="700" fill="#FFFFFF">950</text>
+    <text x="836" y="48" text-anchor="middle" font-size="7.5" fill="#5C5850">#12110F</text>
+  </g>
+
+  <!-- Section 3: Semantic Status Colors (Left) + Dark Mode Surface Preview (Right) -->
+  <text x="24" y="222" font-size="10.2" font-weight="700" fill="#3F3C36">3. Desaturated Semantic Status Tokens</text>
+  <g transform="translate(24, 232)">
+    <!-- Success -->
+    <rect x="0" y="0" width="208" height="34" rx="5" fill="#E7F2EA"/>
+    <rect x="6" y="6" width="22" height="22" rx="4" fill="#2F7D4F"/>
+    <text x="36" y="16" font-size="8.6" font-weight="700" fill="#1F5C38">Success / Paid</text>
+    <text x="36" y="28" font-size="7.8" fill="#1F5C38">#2F7D4F | bg #E7F2EA | dk #1F5C38</text>
+
+    <!-- Warning -->
+    <rect x="216" y="0" width="208" height="34" rx="5" fill="#FAF0DC"/>
+    <rect x="222" y="6" width="22" height="22" rx="4" fill="#A86700"/>
+    <text x="252" y="16" font-size="8.6" font-weight="700" fill="#7A4A00">Warning / Pending</text>
+    <text x="252" y="28" font-size="7.8" fill="#7A4A00">#A86700 | bg #FAF0DC | dk #7A4A00</text>
+
+    <!-- Error -->
+    <rect x="0" y="42" width="208" height="34" rx="5" fill="#FAE9E6"/>
+    <rect x="6" y="48" width="22" height="22" rx="4" fill="#B4372B"/>
+    <text x="36" y="58" font-size="8.6" font-weight="700" fill="#8C2A20">Error / Overdue</text>
+    <text x="36" y="70" font-size="7.8" fill="#8C2A20">#B4372B | bg #FAE9E6 | dk #8C2A20</text>
+
+    <!-- Info -->
+    <rect x="216" y="42" width="208" height="34" rx="5" fill="#EAF0F7"/>
+    <rect x="222" y="48" width="22" height="22" rx="4" fill="#3B6496"/>
+    <text x="252" y="58" font-size="8.6" font-weight="700" fill="#2C4B72">Info / Neutral Accent</text>
+    <text x="252" y="70" font-size="7.8" fill="#2C4B72">#3B6496 | bg #EAF0F7 | dk #2C4B72</text>
+  </g>
+
+  <!-- Dark Mode Panel (Right) -->
+  <text x="468" y="222" font-size="10.2" font-weight="700" fill="#3F3C36">4. Dark Theme Tokens ([data-theme="dark"])</text>
+  <rect x="468" y="232" width="428" height="128" rx="7" fill="#161513" stroke="#302E29" stroke-width="1.5"/>
+  <g transform="translate(480, 244)">
+    <rect x="0" y="0" width="94" height="36" rx="5" fill="#12110F" stroke="#302E29"/>
+    <text x="47" y="16" text-anchor="middle" font-size="7.8" font-weight="700" fill="#F2F0EB">Sidebar</text>
+    <text x="47" y="28" text-anchor="middle" font-size="7.4" fill="#B3AEA4">#12110F</text>
+
+    <rect x="102" y="0" width="94" height="36" rx="5" fill="#1E1D1A" stroke="#302E29"/>
+    <text x="149" y="16" text-anchor="middle" font-size="7.8" font-weight="700" fill="#F2F0EB">Surface / Card</text>
+    <text x="149" y="28" text-anchor="middle" font-size="7.4" fill="#B3AEA4">#1E1D1A</text>
+
+    <rect x="204" y="0" width="94" height="36" rx="5" fill="#24231F" stroke="#403D37"/>
+    <text x="251" y="16" text-anchor="middle" font-size="7.8" font-weight="700" fill="#F2F0EB">Tertiary</text>
+    <text x="251" y="28" text-anchor="middle" font-size="7.4" fill="#B3AEA4">#24231F</text>
+
+    <rect x="306" y="0" width="98" height="36" rx="5" fill="#B4581F"/>
+    <text x="355" y="16" text-anchor="middle" font-size="7.8" font-weight="700" fill="#FFFFFF">Dark CTA 600</text>
+    <text x="355" y="28" text-anchor="middle" font-size="7.4" fill="#FFF7ED">#B4581F (4.7:1)</text>
+
+    <!-- Text & Link chips on dark -->
+    <text x="0" y="56" font-size="8.6" font-weight="700" fill="#F2F0EB">Primary Text #F2F0EB</text>
+    <text x="140" y="56" font-size="8.6" fill="#D9D5CD">Secondary #D9D5CD</text>
+    <text x="275" y="56" font-size="8.6" fill="#B3AEA4">Muted #B3AEA4</text>
+
+    <text x="0" y="75" font-size="8.4" font-weight="700" fill="#F0A066">Dark Link #F0A066</text>
+    <text x="140" y="75" font-size="8.2" fill="#8CC7A2">Success #8CC7A2</text>
+    <text x="248" y="75" font-size="8.2" fill="#E3B66B">Warn #E3B66B</text>
+    <text x="336" y="75" font-size="8.2" fill="#EC9A90">Err #EC9A90</text>
+
+    <rect x="0" y="86" width="404" height="20" rx="4" fill="#1E1D1A" stroke="#302E29"/>
+    <text x="8" y="99" font-size="7.8" fill="#B3AEA4">Borders: #302E29 (default), #403D37 (strong) | Canvas: #161513 | Info: #A9C0DB</text>
+  </g>
+
+  <!-- Section 5: Gantt Status Tokens -->
+  <text x="24" y="334" font-size="10.2" font-weight="700" fill="#3F3C36">5. Gantt Status Tokens (--status-*)</text>
+  <g transform="translate(24, 344)">
+    <rect x="0" y="0" width="80" height="28" rx="4" fill="#7E9C88"/>
+    <text x="40" y="18" text-anchor="middle" font-size="7.8" font-weight="700" fill="#FFFFFF">Done #7E9C88</text>
+
+    <rect x="86" y="0" width="80" height="28" rx="4" fill="#C85206"/>
+    <text x="126" y="18" text-anchor="middle" font-size="7.8" font-weight="700" fill="#FFFFFF">Active #C85206</text>
+
+    <rect x="172" y="0" width="80" height="28" rx="4" fill="#6B5B95"/>
+    <text x="212" y="18" text-anchor="middle" font-size="7.8" font-weight="700" fill="#FFFFFF">Review #6B5B95</text>
+
+    <rect x="258" y="0" width="80" height="28" rx="4" fill="#6B675F"/>
+    <text x="298" y="18" text-anchor="middle" font-size="7.8" font-weight="700" fill="#FFFFFF">Todo #6B675F</text>
+
+    <rect x="344" y="0" width="80" height="28" rx="4" fill="#B4372B"/>
+    <text x="384" y="18" text-anchor="middle" font-size="7.8" font-weight="700" fill="#FFFFFF">Late #B4372B</text>
+  </g>
+
+  <!-- Chart Series & PDF Accent Swatches -->
+  <text x="24" y="396" font-size="10.2" font-weight="700" fill="#3F3C36">6. Analytics Chart Series (Light / Dark) &amp; 9 Client Document Accent Swatches (Invoices / Quotations)</text>
+  <g transform="translate(24, 406)">
+    <!-- 3 Chart Series -->
+    <rect x="0" y="0" width="136" height="32" rx="5" fill="#257DE0"/>
+    <text x="68" y="14" text-anchor="middle" font-size="8" font-weight="700" fill="#FFFFFF">Series 1 (Blue)</text>
+    <text x="68" y="26" text-anchor="middle" font-size="7.3" fill="#EBF4FF">#257DE0 / dk #338CED</text>
+
+    <rect x="144" y="0" width="136" height="32" rx="5" fill="#F47230"/>
+    <text x="212" y="14" text-anchor="middle" font-size="8" font-weight="700" fill="#FFFFFF">Series 2 (Orange)</text>
+    <text x="212" y="26" text-anchor="middle" font-size="7.3" fill="#FFF7ED">#F47230 / dk #E76624</text>
+
+    <rect x="288" y="0" width="136" height="32" rx="5" fill="#00B894"/>
+    <text x="356" y="14" text-anchor="middle" font-size="8" font-weight="700" fill="#FFFFFF">Series 3 (Aqua)</text>
+    <text x="356" y="26" text-anchor="middle" font-size="7.3" fill="#E6F7F0">#00B894 / dk #00A888</text>
+
+    <!-- 9 PDF Swatches -->
+    <g transform="translate(444, 0)">
+      <circle cx="16" cy="16" r="14" fill="#E8650A"/><text x="16" y="42" text-anchor="middle" font-size="7" fill="#5C5850">#E8650A</text>
+      <circle cx="64" cy="16" r="14" fill="#4F46E5"/><text x="64" y="42" text-anchor="middle" font-size="7" fill="#5C5850">#4F46E5</text>
+      <circle cx="112" cy="16" r="14" fill="#059669"/><text x="112" y="42" text-anchor="middle" font-size="7" fill="#5C5850">#059669</text>
+      <circle cx="160" cy="16" r="14" fill="#2563EB"/><text x="160" y="42" text-anchor="middle" font-size="7" fill="#5C5850">#2563EB</text>
+      <circle cx="208" cy="16" r="14" fill="#DC2626"/><text x="208" y="42" text-anchor="middle" font-size="7" fill="#5C5850">#DC2626</text>
+      <circle cx="256" cy="16" r="14" fill="#D97706"/><text x="256" y="42" text-anchor="middle" font-size="7" fill="#5C5850">#D97706</text>
+      <circle cx="304" cy="16" r="14" fill="#475569"/><text x="304" y="42" text-anchor="middle" font-size="7" fill="#5C5850">#475569</text>
+      <circle cx="352" cy="16" r="14" fill="#9333EA"/><text x="352" y="42" text-anchor="middle" font-size="7" fill="#5C5850">#9333EA</text>
+      <circle cx="400" cy="16" r="14" fill="#0891B2"/><text x="400" y="42" text-anchor="middle" font-size="7" fill="#5C5850">#0891B2</text>
+    </g>
+  </g>
+
+  <!-- Marketing & Auth strip -->
+  <rect x="24" y="464" width="872" height="32" rx="5" fill="#FBFAF8" stroke="#E7E4DF"/>
+  <text x="36" y="484" font-size="8.4" fill="#3F3C36"><tspan font-weight="700" fill="#16181D">Marketing Surface (landing.css):</tspan> Page #FBFAF8 | Surface #FFFFFF | Subtle #F4F2EF | Ink #16181D | Border #E7E4DF | <tspan font-weight="700" fill="#1C1B18">Auth Brand Panel:</tspan> #1C1B18</text>
+</svg>

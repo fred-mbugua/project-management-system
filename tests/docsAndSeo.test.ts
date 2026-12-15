@@ -9,8 +9,11 @@ import { CONTEXTUAL_HELP, DOC_CATEGORIES } from '../src/docs';
 import { isPrivatePath, seoHeaders } from '../src/middleware/seo';
 import { MarketingService } from '../src/services/marketing.service';
 
+const ADMIN = { admin: true };
+
 describe('Help centre registry', () => {
-  const articles = DocsService.getAllArticles();
+  // Every article, including restricted platform admin guides.
+  const articles = DocsService.getAllArticles(ADMIN);
 
   it('has unique category and article slugs', () => {
     const cats = DOC_CATEGORIES.map((c) => c.slug);
@@ -32,7 +35,7 @@ describe('Help centre registry', () => {
 
   it('only links to articles and categories that exist', () => {
     const known = new Set<string>(['/docs']);
-    DocsService.getCategories().forEach((c) => {
+    DocsService.getCategories(ADMIN).forEach((c) => {
       known.add(c.url);
       c.articles.forEach((a) => known.add(a.url));
     });
@@ -40,19 +43,62 @@ describe('Help centre registry', () => {
       for (const [, href] of a.html.matchAll(/href="(\/docs[^"#?]*)/g)) {
         expect({ article: a.url, href, ok: known.has(href) }).toEqual({ article: a.url, href, ok: true });
       }
-      expect(DocsService.resolveRefs(a.related)).toHaveLength((a.related || []).length);
+      expect(DocsService.resolveRefs(a.related, ADMIN)).toHaveLength((a.related || []).length);
     }
   });
 
   it('maps every contextual help entry to a real page', () => {
     for (const h of CONTEXTUAL_HELP) {
-      expect(DocsService.helpUrlForPath(h.prefix)).toBe(`/docs/${h.ref}`);
+      expect(DocsService.helpUrlForPath(h.prefix, ADMIN)).toBe(`/docs/${h.ref}`);
     }
     expect(DocsService.helpUrlForPath('/invoices/abc-123')).toBe('/docs/invoicing');
     expect(DocsService.helpUrlForPath('/invoices/new')).toBe('/docs/invoicing/create-an-invoice');
     expect(DocsService.helpUrlForPath('/settings/sms')).toBe('/docs/messaging/sms');
     expect(DocsService.helpUrlForPath('/invoicesx')).toBeNull();
     expect(DocsService.helpUrlForPath('/admin/tenants')).toBeNull();
+    expect(DocsService.helpUrlForPath('/admin/tenants', ADMIN)).toBe('/docs/platform-admin/manage-organizations');
+  });
+});
+
+describe('Restricted platform admin guides', () => {
+  const restricted = DocsService.getAllArticles(ADMIN).filter((a) => a.restricted);
+  const publicArticles = DocsService.getAllArticles();
+
+  it('exist, and cover every Platform menu page', () => {
+    expect(restricted.length).toBeGreaterThanOrEqual(8);
+    for (const p of ['/admin/tenants', '/admin/plans', '/admin/payment-settings', '/admin/notifications', '/admin/sms', '/admin/broadcasts', '/admin/maintenance', '/admin/analytics', '/admin/error-logs']) {
+      expect(DocsService.helpUrlForPath(p, ADMIN)).toMatch(/^\/docs\/platform-admin\//);
+    }
+  });
+
+  it('are hidden from everyone who is not a platform admin', () => {
+    expect(publicArticles.some((a) => a.restricted)).toBe(false);
+    expect(DocsService.getCategories().some((c) => c.restricted)).toBe(false);
+    expect(DocsService.getCategory('platform-admin')).toBeUndefined();
+    expect(DocsService.getArticle('platform-admin', 'overview')).toBeUndefined();
+    expect(DocsService.getArticle('platform-admin', 'overview', ADMIN)).toBeDefined();
+    expect(DocsService.getCategory('platform-admin', ADMIN)).toBeDefined();
+    expect(DocsService.search('broadcast maintenance tenants suspend').some((r) => r.url.includes('platform-admin'))).toBe(false);
+    expect(DocsService.search('suspend organization', 25, ADMIN).some((r) => r.url.includes('platform-admin'))).toBe(true);
+    expect(JSON.stringify(DocsService.getSearchIndex())).not.toContain('platform-admin');
+    expect(JSON.stringify(DocsService.getSearchIndex(ADMIN))).toContain('platform-admin');
+    expect(DocsService.getPopularArticles().some((a) => a.restricted)).toBe(false);
+  });
+
+  it('are never linked from public guides or their prev/next', () => {
+    for (const a of publicArticles) {
+      expect({ url: a.url, leaks: a.html.includes('/docs/platform-admin') }).toEqual({ url: a.url, leaks: false });
+      expect((a.related || []).some((r) => r.startsWith('platform-admin'))).toBe(false);
+      const { prev, next } = DocsService.getNeighbours(a, ADMIN);
+      expect(Boolean(prev?.restricted || next?.restricted)).toBe(false);
+    }
+    expect(DocsService.getNeighbours(restricted[1])).toEqual({});
+    expect(DocsService.getNeighbours(restricted[1], ADMIN).prev?.restricted).toBe(true);
+  });
+
+  it('are left out of the sitemap and robots.txt', () => {
+    expect(MarketingService.generateSitemapXml()).not.toContain('platform-admin');
+    expect(MarketingService.generateRobotsTxt()).not.toContain('platform-admin');
   });
 });
 

@@ -22,6 +22,7 @@ router.post('/:id/delete', notificationController.remove);
 // Preferences
 router.get('/preferences', notificationController.getPreferences);
 router.post('/preferences', notificationController.updatePreferences);
+router.post('/email-preferences', notificationController.updateEmailPreferences);
 
 // Firebase Cloud Messaging device registration
 router.get('/push-config', notificationController.pushConfig);

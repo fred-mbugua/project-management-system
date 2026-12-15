@@ -65,13 +65,29 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 }
 
-function buildRegistry(): { categories: DocCategory[]; articles: DocArticle[]; byUrl: Map<string, DocArticle> } {
-  const categories: DocCategory[] = [];
-  const articles: DocArticle[] = [];
+/** Who is reading. Restricted (platform admin) guides are included only when `admin` is true. */
+export interface DocsVisibility {
+  admin?: boolean;
+}
+
+interface Registry {
+  /** Every category and article, including restricted ones. */
+  allCategories: DocCategory[];
+  allArticles: DocArticle[];
+  /** Public view: what anonymous visitors, search engines and workspace users see. */
+  publicCategories: DocCategory[];
+  publicArticles: DocArticle[];
+  byUrl: Map<string, DocArticle>;
+}
+
+function buildRegistry(): Registry {
+  const allCategories: DocCategory[] = [];
+  const allArticles: DocArticle[] = [];
   const byUrl = new Map<string, DocArticle>();
 
   for (const cat of DOC_CATEGORIES) {
     const catUrl = `${DOCS_BASE}/${cat.slug}`;
+    const restricted = Boolean(cat.restricted);
     const built: DocArticle[] = cat.articles.map((src) => {
       const { html, toc } = addHeadingIds(src.body.trim());
       const plainText = htmlToText(html.replace(/<a class="doc-anchor"[^>]*>#<\/a>/g, ''));
@@ -86,72 +102,101 @@ function buildRegistry(): { categories: DocCategory[]; articles: DocArticle[]; b
         plainText,
         wordCount,
         readMinutes: Math.max(1, Math.round(wordCount / WORDS_PER_MINUTE)),
+        restricted,
       };
       byUrl.set(`${cat.slug}/${src.slug}`, article);
       return article;
     });
     const { articles: _omit, ...rest } = cat;
-    categories.push({ ...rest, url: catUrl, articles: built });
-    articles.push(...built);
+    allCategories.push({ ...rest, url: catUrl, articles: built });
+    allArticles.push(...built);
   }
-  return { categories, articles, byUrl };
+  return {
+    allCategories,
+    allArticles,
+    publicCategories: allCategories.filter((c) => !c.restricted),
+    publicArticles: allArticles.filter((a) => !a.restricted),
+    byUrl,
+  };
 }
 
 const registry = buildRegistry();
 
+function visibleArticles(vis: DocsVisibility = {}): DocArticle[] {
+  return vis.admin ? registry.allArticles : registry.publicArticles;
+}
+
+function canSee(article: DocArticle | undefined, vis: DocsVisibility = {}): article is DocArticle {
+  return Boolean(article) && (!(article as DocArticle).restricted || Boolean(vis.admin));
+}
+
 export class DocsService {
   static readonly basePath = DOCS_BASE;
 
-  static getCategories(): DocCategory[] {
-    return registry.categories;
+  /** Categories the reader may see. Public only unless `{ admin: true }`. */
+  static getCategories(vis: DocsVisibility = {}): DocCategory[] {
+    return vis.admin ? registry.allCategories : registry.publicCategories;
   }
 
-  static getAllArticles(): DocArticle[] {
-    return registry.articles;
+  /** Articles the reader may see. Public only unless `{ admin: true }`. */
+  static getAllArticles(vis: DocsVisibility = {}): DocArticle[] {
+    return visibleArticles(vis);
   }
 
-  static getCategory(slug: string): DocCategory | undefined {
-    return registry.categories.find((c) => c.slug === slug);
+  /** Restricted (platform admin) categories, for showing them apart to admins. */
+  static getRestrictedCategories(): DocCategory[] {
+    return registry.allCategories.filter((c) => c.restricted);
   }
 
-  static getArticle(categorySlug: string, articleSlug: string): DocArticle | undefined {
-    return registry.byUrl.get(`${categorySlug}/${articleSlug}`);
+  static getCategory(slug: string, vis: DocsVisibility = {}): DocCategory | undefined {
+    return DocsService.getCategories(vis).find((c) => c.slug === slug);
   }
 
-  static getPopularArticles(): DocArticle[] {
-    return registry.articles.filter((a) => a.popular);
+  static getArticle(categorySlug: string, articleSlug: string, vis: DocsVisibility = {}): DocArticle | undefined {
+    const article = registry.byUrl.get(`${categorySlug}/${articleSlug}`);
+    return canSee(article, vis) ? article : undefined;
   }
 
-  /** Resolves "category/slug" references to articles, skipping unknown ones. */
-  static resolveRefs(refs: string[] = []): DocArticle[] {
-    return refs.map((r) => registry.byUrl.get(r)).filter((a): a is DocArticle => Boolean(a));
+  static getPopularArticles(vis: DocsVisibility = {}): DocArticle[] {
+    return visibleArticles(vis).filter((a) => a.popular);
   }
 
-  static getNeighbours(article: DocArticle): { prev?: DocArticle; next?: DocArticle } {
-    const i = registry.articles.indexOf(article);
+  /** Resolves "category/slug" references to articles the reader may see, skipping the rest. */
+  static resolveRefs(refs: string[] = [], vis: DocsVisibility = {}): DocArticle[] {
+    return refs.map((r) => registry.byUrl.get(r)).filter((a): a is DocArticle => canSee(a, vis));
+  }
+
+  /** Previous / next article. Restricted guides only link among themselves, never into public pages' flow. */
+  static getNeighbours(article: DocArticle, vis: DocsVisibility = {}): { prev?: DocArticle; next?: DocArticle } {
+    const list = article.restricted ? registry.allArticles.filter((a) => a.restricted) : registry.publicArticles;
+    if (article.restricted && !vis.admin) return {};
+    const i = list.indexOf(article);
     return {
-      prev: i > 0 ? registry.articles[i - 1] : undefined,
-      next: i >= 0 && i < registry.articles.length - 1 ? registry.articles[i + 1] : undefined,
+      prev: i > 0 ? list[i - 1] : undefined,
+      next: i >= 0 && i < list.length - 1 ? list[i + 1] : undefined,
     };
   }
 
-  /** Latest "updated" date across all articles (for sitemap lastmod of index pages). */
-  static getLastUpdated(articles: DocArticle[] = registry.articles): string {
+  /** Latest "updated" date across public articles (for sitemap lastmod of index pages). */
+  static getLastUpdated(articles: DocArticle[] = registry.publicArticles): string {
     return articles.reduce((max, a) => (a.updated > max ? a.updated : max), '1970-01-01');
   }
 
-  /** Help page for an in-app path, e.g. "/invoices/123" → "/docs/invoicing". */
-  static helpUrlForPath(pathname: string): string | null {
+  /**
+   * Help page for an in-app path, e.g. "/invoices/123" → "/docs/invoicing".
+   * Restricted guides are returned only when `{ admin: true }`.
+   */
+  static helpUrlForPath(pathname: string, vis: DocsVisibility = {}): string | null {
     const hit = CONTEXTUAL_HELP.find((h) => pathname === h.prefix || pathname.startsWith(`${h.prefix}/`));
     if (!hit) return null;
-    const isArticle = hit.ref.includes('/');
-    const exists = isArticle ? registry.byUrl.has(hit.ref) : Boolean(DocsService.getCategory(hit.ref));
+    const [cat, slug] = hit.ref.split('/');
+    const exists = slug ? Boolean(DocsService.getArticle(cat, slug, vis)) : Boolean(DocsService.getCategory(cat, vis));
     return exists ? `${DOCS_BASE}/${hit.ref}` : null;
   }
 
   /** Compact index for instant search in the browser. */
-  static getSearchIndex(): Array<Record<string, string>> {
-    return registry.articles.map((a) => ({
+  static getSearchIndex(vis: DocsVisibility = {}): Array<Record<string, string>> {
+    return visibleArticles(vis).map((a) => ({
       t: a.title,
       u: a.url,
       d: a.description,
@@ -163,14 +208,14 @@ export class DocsService {
   }
 
   /** Server-side search, used without JavaScript and for /docs/search?q=. */
-  static search(query: string, limit = 25): DocSearchResult[] {
+  static search(query: string, limit = 25, vis: DocsVisibility = {}): DocSearchResult[] {
     const q = query.toLowerCase().trim().slice(0, 100);
     if (!q) return [];
     const terms = q.split(/\s+/).filter((t) => t.length > 1);
     if (!terms.length) return [];
 
     const results: DocSearchResult[] = [];
-    for (const a of registry.articles) {
+    for (const a of visibleArticles(vis)) {
       const title = a.title.toLowerCase();
       const keywords = a.keywords.join(' ').toLowerCase();
       const headings = a.toc.map((h) => h.text).join(' ').toLowerCase();

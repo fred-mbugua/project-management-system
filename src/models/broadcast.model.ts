@@ -226,26 +226,31 @@ export class BroadcastModel {
   static async countAudience(audience: BroadcastAudience, filters: AudienceFilters, respectUnsubscribes: boolean): Promise<{ total: number; unsubscribed: number }> {
     const params: any[] = [];
     const where = audienceWhere(audience, filters, params);
+    // Addresses that unsubscribed from ALL email are always left out, even for essential notices.
     const res = await query(
       `SELECT COUNT(DISTINCT lower(u.email))::int AS total,
-              COUNT(DISTINCT lower(u.email)) FILTER (WHERE eu.email IS NOT NULL)::int AS unsubscribed
+              COUNT(DISTINCT lower(u.email)) FILTER (WHERE es.email IS NOT NULL)::int AS opted_out_all,
+              COUNT(DISTINCT lower(u.email)) FILTER (WHERE es.email IS NULL AND eu.email IS NOT NULL)::int AS opted_out_updates
          ${AUDIENCE_FROM}
          LEFT JOIN email_unsubscribes eu ON eu.email = lower(u.email)
+         LEFT JOIN email_suppressions es ON es.email = lower(u.email) AND es.scope = 'ALL'
         WHERE ${where}`,
       params
     );
     const total = res.rows[0]?.total || 0;
-    const unsubscribed = res.rows[0]?.unsubscribed || 0;
-    return { total: respectUnsubscribes ? total - unsubscribed : total, unsubscribed: respectUnsubscribes ? unsubscribed : 0 };
+    const excluded = (res.rows[0]?.opted_out_all || 0) + (respectUnsubscribes ? res.rows[0]?.opted_out_updates || 0 : 0);
+    return { total: total - excluded, unsubscribed: excluded };
   }
 
   /** Expand the audience into recipient rows (idempotent). Returns totals for the campaign. */
   static async materializeRecipients(b: BroadcastRow): Promise<{ total: number; skipped: number }> {
     const params: any[] = [b.id];
     const where = audienceWhere(b.audience, b.audienceFilters, params);
-    const unsubFilter = b.respectUnsubscribes
-      ? `AND NOT EXISTS (SELECT 1 FROM email_unsubscribes eu WHERE eu.email = lower(u.email))`
-      : '';
+    // Unsubscribed from ALL email: always excluded. Unsubscribed from platform updates: excluded
+    // unless the admin marked this an essential notice.
+    const unsubFilter =
+      `AND NOT EXISTS (SELECT 1 FROM email_suppressions es WHERE es.email = lower(u.email) AND es.scope = 'ALL')` +
+      (b.respectUnsubscribes ? ` AND NOT EXISTS (SELECT 1 FROM email_unsubscribes eu WHERE eu.email = lower(u.email))` : '');
     await query(
       `INSERT INTO email_broadcast_recipients (broadcast_id, user_id, tenant_id, email, first_name, token)
        SELECT $1, x.id, x.tenant_id, x.email, x.first_name, replace(gen_random_uuid()::text, '-', '') || substr(replace(gen_random_uuid()::text, '-', ''), 1, 16)
@@ -285,7 +290,7 @@ export class BroadcastModel {
     return res.rows;
   }
 
-  static async markRecipient(id: string | number, status: 'SENT' | 'FAILED' | 'PENDING', error?: string | null): Promise<void> {
+  static async markRecipient(id: string | number, status: 'SENT' | 'FAILED' | 'PENDING' | 'CANCELLED', error?: string | null): Promise<void> {
     await query(
       `UPDATE email_broadcast_recipients
           SET status = $2, error_message = $3, locked_at = NULL,
@@ -532,6 +537,22 @@ export class BroadcastModel {
     if (!tenantIds.length) return map;
     const res = await query(`SELECT id, name FROM tenants WHERE id = ANY($1::text[])`, [Array.from(new Set(tenantIds))]);
     for (const row of res.rows) map.set(row.id, row.name);
+    return map;
+  }
+
+  /** Time zones users chose in their notification preferences (users without a saved choice are absent). */
+  static async findUserTimeZones(userIds: string[]): Promise<Map<string, string>> {
+    const map = new Map<string, string>();
+    if (!userIds.length) return map;
+    try {
+      const res = await query(
+        `SELECT user_id, timezone FROM user_notification_preferences WHERE user_id = ANY($1::text[]) AND COALESCE(timezone, '') <> ''`,
+        [Array.from(new Set(userIds))]
+      );
+      for (const row of res.rows) map.set(row.user_id, row.timezone);
+    } catch {
+      // Preferences table missing (older install): fall back to UTC in emails.
+    }
     return map;
   }
 

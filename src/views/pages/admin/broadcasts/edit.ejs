@@ -63,63 +63,7 @@
           <button type="button" class="btn btn-secondary btn-sm" id="btnPreview"><i class="uil uil-eye"></i><span>Preview email</span></button>
         </div>
         <div class="card-body">
-          <div class="rich-editor" data-rich-editor data-target="htmlBody">
-            <div class="rich-toolbar" role="toolbar" aria-label="Formatting">
-              <div class="rich-group">
-                <select class="form-select rich-block" data-cmd="formatBlock" data-no-search aria-label="Paragraph style">
-                  <option value="p">Paragraph</option>
-                  <option value="h1">Heading 1</option>
-                  <option value="h2">Heading 2</option>
-                  <option value="h3">Heading 3</option>
-                  <option value="blockquote">Quote</option>
-                  <option value="pre">Code block</option>
-                </select>
-              </div>
-              <div class="rich-group">
-                <button type="button" data-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold"><i class="uil uil-bold"></i></button>
-                <button type="button" data-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i class="uil uil-italic"></i></button>
-                <button type="button" data-cmd="underline" title="Underline (Ctrl+U)" aria-label="Underline"><i class="uil uil-underline"></i></button>
-                <button type="button" data-cmd="strikeThrough" title="Strikethrough" aria-label="Strikethrough"><i class="uil uil-text-strike-through"></i></button>
-                <label class="rich-color" title="Text colour"><i class="uil uil-font"></i><input type="color" data-cmd="foreColor" value="#1f2937" aria-label="Text colour"></label>
-                <label class="rich-color" title="Highlight"><i class="uil uil-brush-alt"></i><input type="color" data-cmd="hiliteColor" value="#fef08a" aria-label="Highlight colour"></label>
-              </div>
-              <div class="rich-group">
-                <button type="button" data-cmd="justifyLeft" title="Align left" aria-label="Align left"><i class="uil uil-align-left"></i></button>
-                <button type="button" data-cmd="justifyCenter" title="Center" aria-label="Center"><i class="uil uil-align-center"></i></button>
-                <button type="button" data-cmd="justifyRight" title="Align right" aria-label="Align right"><i class="uil uil-align-right"></i></button>
-              </div>
-              <div class="rich-group">
-                <button type="button" data-cmd="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list"><i class="uil uil-list-ul"></i></button>
-                <button type="button" data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list"><i class="uil uil-list-ol"></i></button>
-                <button type="button" data-cmd="outdent" title="Decrease indent" aria-label="Decrease indent"><i class="uil uil-left-indent"></i></button>
-                <button type="button" data-cmd="indent" title="Increase indent" aria-label="Increase indent"><i class="uil uil-right-indent-alt"></i></button>
-              </div>
-              <div class="rich-group">
-                <button type="button" data-action="link" title="Insert link (Ctrl+K)" aria-label="Insert link"><i class="uil uil-link"></i></button>
-                <button type="button" data-cmd="unlink" title="Remove link" aria-label="Remove link"><i class="uil uil-link-broken"></i></button>
-                <button type="button" data-action="button" title="Insert call-to-action button" aria-label="Insert button"><i class="uil uil-square-shape"></i></button>
-                <button type="button" data-action="image" title="Insert image from URL" aria-label="Insert image"><i class="uil uil-image"></i></button>
-                <button type="button" data-cmd="insertHorizontalRule" title="Divider" aria-label="Divider"><i class="uil uil-minus"></i></button>
-              </div>
-              <div class="rich-group">
-                <select class="form-select rich-token" data-action="token" data-no-search aria-label="Insert personalisation">
-                  <option value="">Personalise…</option>
-                  <option value="{{first_name}}">First name</option>
-                  <option value="{{organization}}">Organization</option>
-                  <option value="{{email}}">Email</option>
-                </select>
-              </div>
-              <div class="rich-group">
-                <button type="button" data-cmd="removeFormat" title="Clear formatting" aria-label="Clear formatting"><i class="uil uil-text-fields"></i></button>
-                <button type="button" data-cmd="undo" title="Undo" aria-label="Undo"><i class="uil uil-corner-up-left"></i></button>
-                <button type="button" data-cmd="redo" title="Redo" aria-label="Redo"><i class="uil uil-corner-up-right"></i></button>
-                <button type="button" data-action="source" title="Edit HTML" aria-label="Edit HTML" aria-pressed="false"><i class="uil uil-brackets-curly"></i></button>
-              </div>
-            </div>
-            <div class="rich-surface" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Email body"></div>
-            <textarea class="rich-source form-input font-mono text-xs hidden" rows="18" aria-label="Email HTML"></textarea>
-            <div class="rich-status text-xs text-muted"><span data-word-count>0 words</span></div>
-          </div>
+          <%- include('../../../partials/rich-editor', { target: 'htmlBody', label: 'Email body', tokens: true }) %>
           <textarea name="htmlBody" id="htmlBody" class="hidden"><%= b.htmlBody %></textarea>
           <p class="form-hint mt-2">Tokens <code>{{first_name}}</code>, <code>{{organization}}</code> and <code>{{email}}</code> are replaced for each recipient. An unsubscribe link is added automatically.</p>
         </div>
@@ -172,7 +116,7 @@
 
           <label class="form-check"><input type="checkbox" name="includeInactiveTenants" value="1" class="form-check-input" <%= f.includeInactiveTenants ? 'checked' : '' %> data-audience-input><span class="form-check-label text-sm">Include suspended / expired organizations</span></label>
           <label class="form-check" id="clientPortalOpt"><input type="checkbox" name="includeClientPortal" value="1" class="form-check-input" <%= f.includeClientPortal ? 'checked' : '' %> data-audience-input><span class="form-check-label text-sm">Include client-portal users</span></label>
-          <label class="form-check" id="ignoreUnsubOpt"><input type="checkbox" name="ignoreUnsubscribes" value="1" class="form-check-input" <%= b.respectUnsubscribes === false ? 'checked' : '' %> data-audience-input><span class="form-check-label text-sm">Essential service notice: also send to unsubscribed users</span></label>
+          <label class="form-check" id="ignoreUnsubOpt"><input type="checkbox" name="ignoreUnsubscribes" value="1" class="form-check-input" <%= b.respectUnsubscribes === false ? 'checked' : '' %> data-audience-input><span class="form-check-label text-sm">Essential service notice: also send to users who unsubscribed from platform updates (never to anyone who unsubscribed from all emails)</span></label>
           <p class="form-hint m-0" id="ignoreUnsubHint">Only for service notices and maintenance. Promotions, announcements and changelogs always respect unsubscribes.</p>
 
           <div class="audience-count surface-inset">

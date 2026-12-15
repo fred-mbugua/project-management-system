@@ -205,6 +205,10 @@
         <i class="uil uil-megaphone sidebar-icon"></i>
         <span>Email broadcasts</span>
       </a>
+      <a href="/admin/maintenance" class="sidebar-link<%= currentPath.startsWith('/admin/maintenance') ? ' active' : '' %>" id="nav-admin-maintenance">
+        <i class="uil uil-wrench sidebar-icon"></i>
+        <span>Platform maintenance</span>
+      </a>
       <a href="/admin/error-logs" class="sidebar-link<%= currentPath.startsWith('/admin/error-logs') ? ' active' : '' %>" id="nav-error-logs">
         <i class="uil uil-bug sidebar-icon"></i>
         <span>Error log</span>
@@ -241,9 +245,14 @@
     <div class="sidebar-support-note sidebar-help-note">
       <i class="uil uil-book-open"></i>
       <a href="/docs" target="_blank" rel="noopener" title="Search guides and workflows in the help centre">Help &amp; docs</a>
-      <% if (typeof docsHelpUrl !== 'undefined' && docsHelpUrl) { %>
+      <%
+        const pageGuideUrl = (typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'SUPER_ADMIN')
+          ? (typeof docsAdminHelpUrl !== 'undefined' ? docsAdminHelpUrl : null)
+          : (typeof docsHelpUrl !== 'undefined' ? docsHelpUrl : null);
+      %>
+      <% if (pageGuideUrl) { %>
         <span class="sidebar-help-sep" aria-hidden="true">&middot;</span>
-        <a href="<%= docsHelpUrl %>" target="_blank" rel="noopener" title="Open the guide for this page">Guide for this page</a>
+        <a href="<%= pageGuideUrl %>" target="_blank" rel="noopener" title="Open the guide for this page">Guide for this page</a>
       <% } %>
     </div>
 

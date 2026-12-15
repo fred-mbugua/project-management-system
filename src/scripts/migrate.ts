@@ -32,6 +32,8 @@ import { runAnalyticsMigration } from './migrate_analytics';
 import { runBackgroundJobsMigration } from './migrate_background_jobs';
 import { runProjectCollaborationMigration } from './migrate_project_collaboration';
 import { runSmsAndBroadcastsMigration } from './migrate_sms_and_broadcasts';
+import { runPlatformMaintenanceMigration } from './migrate_platform_maintenance';
+import { runEmailSuppressionsMigration } from './migrate_email_suppressions';
 
 const migrateLogger = logger.child('Migrate');
 
@@ -71,6 +73,9 @@ export async function runMigration(closePool: boolean = true): Promise<void> {
     await runBackgroundJobsMigration();
     await runProjectCollaborationMigration();
     await runSmsAndBroadcastsMigration();
+    // Needs email_broadcasts (above) for the email notice link
+    await runPlatformMaintenanceMigration();
+    await runEmailSuppressionsMigration();
 
     migrateLogger.info('✅ All database migrations completed successfully!');
   } catch (error: any) {

@@ -852,6 +852,7 @@ export class SubscriptionService {
 
       emailService.queueEmail(
         {
+          stream: 'ACCOUNT',
           to: ownerEmail,
           subject: `Payment Confirmed: Subscription Activated for ${tenantName}`,
           html: emailHtml,

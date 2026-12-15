@@ -11,6 +11,12 @@
     <header class="docs-page-head">
       <div class="docs-category-icon docs-category-icon-lg"><i class="uil uil-<%= category.icon %>" aria-hidden="true"></i></div>
       <h1 class="docs-title"><%= category.title %></h1>
+    <% if (typeof restricted !== 'undefined' && restricted) { %>
+      <p class="docs-restricted-note" role="note">
+        <i class="uil uil-lock" aria-hidden="true"></i>
+        Only platform admins can see this guide. It isn’t shown in public search or to workspace users.
+      </p>
+    <% } %>
       <p class="docs-lead"><%= category.description %></p>
     </header>
 

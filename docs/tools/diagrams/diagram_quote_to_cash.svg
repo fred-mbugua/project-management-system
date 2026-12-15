@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 270" width="920" height="270" font-family="Liberation Sans, DejaVu Sans, Arial, sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1E4E79"/>
+    </marker>
+    <marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1B6E4B"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="920" height="270" rx="8" fill="#F8FAFC" stroke="#CBD5E0" stroke-width="1.5"/>
+  <text x="24" y="30" font-size="14" font-weight="700" fill="#0F2942">Quote-to-Cash, Payment Portal, Automated Receipting &amp; KRA eTIMS Lifecycle</text>
+  <line x1="24" y1="40" x2="896" y2="40" stroke="#E2E8F0" stroke-width="1"/>
+
+  <!-- Stage 1: Quote -->
+  <rect x="24" y="64" width="148" height="90" rx="6" fill="#EBF4FF" stroke="#2B6CB0" stroke-width="1.5"/>
+  <text x="98" y="86" text-anchor="middle" font-size="11" font-weight="700" fill="#0F2942">1. Quotation / Retainer</text>
+  <text x="98" y="105" text-anchor="middle" font-size="9.2" fill="#1A202C">Client or Standalone</text>
+  <text x="98" y="120" text-anchor="middle" font-size="9.2" fill="#1A202C">160+ Currencies</text>
+  <text x="98" y="135" text-anchor="middle" font-size="9.2" fill="#1A202C">VAT 16 / Exempt / Non-VAT</text>
+  <text x="98" y="148" text-anchor="middle" font-size="8.8" fill="#4A5568">One-click Convert</text>
+
+  <line x1="172" y1="109" x2="198" y2="109" stroke="#1E4E79" stroke-width="2" marker-end="url(#ar)"/>
+
+  <!-- Stage 2: Invoice -->
+  <rect x="202" y="64" width="156" height="90" rx="6" fill="#0F2942"/>
+  <text x="280" y="86" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">2. Invoice Issued</text>
+  <text x="280" y="105" text-anchor="middle" font-size="9.2" fill="#CBD5E0">8 Branded Templates</text>
+  <text x="280" y="120" text-anchor="middle" font-size="9.2" fill="#CBD5E0">Public /pay/:token Link</text>
+  <text x="280" y="135" text-anchor="middle" font-size="9.2" fill="#CBD5E0">Email / WhatsApp / SMS</text>
+  <text x="280" y="148" text-anchor="middle" font-size="8.8" fill="#90CDF4">Optional Doc Unlock Gate</text>
+
+  <line x1="358" y1="109" x2="384" y2="109" stroke="#1E4E79" stroke-width="2" marker-end="url(#ar)"/>
+
+  <!-- Stage 3: Payment -->
+  <rect x="388" y="64" width="166" height="90" rx="6" fill="#FFFFFF" stroke="#1E4E79" stroke-width="1.5"/>
+  <text x="471" y="86" text-anchor="middle" font-size="11" font-weight="700" fill="#0F2942">3. Payment Settlement</text>
+  <text x="471" y="105" text-anchor="middle" font-size="9.2" fill="#1A202C">M-Pesa STK Push</text>
+  <text x="471" y="120" text-anchor="middle" font-size="9.2" fill="#1A202C">M-Pesa C2B Auto-Match</text>
+  <text x="471" y="135" text-anchor="middle" font-size="9.2" fill="#1A202C">Card / Manual + Proof</text>
+  <text x="471" y="148" text-anchor="middle" font-size="8.8" fill="#4A5568">Partial or Full Settlement</text>
+
+  <line x1="554" y1="109" x2="580" y2="109" stroke="#1B6E4B" stroke-width="2" marker-end="url(#arg)"/>
+
+  <!-- Stage 4: Receipting -->
+  <rect x="584" y="64" width="152" height="90" rx="6" fill="#E6F7F0" stroke="#1B6E4B" stroke-width="1.5"/>
+  <text x="660" y="86" text-anchor="middle" font-size="11" font-weight="700" fill="#1B6E4B">4. Automated Receipts</text>
+  <text x="660" y="105" text-anchor="middle" font-size="9.2" fill="#1A202C">Per-Payment REC-#</text>
+  <text x="660" y="120" text-anchor="middle" font-size="9.2" fill="#1A202C">Final Consolidated PDF</text>
+  <text x="660" y="135" text-anchor="middle" font-size="9.2" fill="#1A202C">Worker Queue Dispatch</text>
+  <text x="660" y="148" text-anchor="middle" font-size="8.8" fill="#4A5568">Email / WhatsApp / Push</text>
+
+  <line x1="736" y1="109" x2="762" y2="109" stroke="#1E4E79" stroke-width="2" marker-end="url(#ar)"/>
+
+  <!-- Stage 5: Accounting -->
+  <rect x="766" y="64" width="130" height="90" rx="6" fill="#FFFFFF" stroke="#0F2942" stroke-width="1.5"/>
+  <text x="831" y="86" text-anchor="middle" font-size="11" font-weight="700" fill="#0F2942">5. Ledger &amp; VAT</text>
+  <text x="831" y="105" text-anchor="middle" font-size="9.2" fill="#1A202C">Cash Collected</text>
+  <text x="831" y="120" text-anchor="middle" font-size="9.2" fill="#1A202C">Receivables Aging</text>
+  <text x="831" y="135" text-anchor="middle" font-size="9.2" fill="#1A202C">Output vs Input VAT</text>
+  <text x="831" y="148" text-anchor="middle" font-size="8.8" fill="#4A5568">Audit Trail Logged</text>
+
+  <!-- Parallel eTIMS track under Stage 2 -->
+  <path d="M 280 154 L 280 182" fill="none" stroke="#8A4B08" stroke-width="2" marker-end="url(#ar)"/>
+  <rect x="202" y="186" width="534" height="62" rx="6" fill="#FEF5E7" stroke="#8A4B08" stroke-width="1.5"/>
+  <text x="218" y="207" font-size="10.5" font-weight="700" fill="#8A4B08">KRA eTIMS OSCU Tax Compliance Track (When Tenant eTIMS Status = ACTIVE &amp; Currency = KES)</text>
+  <text x="218" y="224" font-size="9.2" fill="#1A202C">Auto-registers tax item -> Allocates monotonic invcNo -> Calls /saveTrnsSalesOsdc (cron retry every 5 min, max 6 attempts)</text>
+  <text x="218" y="239" font-size="9.2" fill="#4A5568">Stores KRA rcptSign &amp; verification URL -> Renders authentic KRA QR Code on Invoice PDF (strictly gated on SENT status)</text>
+</svg>

@@ -65,6 +65,7 @@
 
     <!-- Page Content -->
     <main class="main-content" id="main-content">
+      <%- include('../partials/platform-maintenance-banner') %>
       <%
         const showReadOnlyBar =
           typeof isAuthenticated !== 'undefined' &&

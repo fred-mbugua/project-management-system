@@ -12,6 +12,7 @@ import { requireSuperAdmin } from '../middleware/rbac';
 import { limiters } from '../middleware/rateLimit';
 import { queueController } from '../controllers/QueueController';
 import { adminMessagingController as msg } from '../controllers/AdminMessagingController';
+import { platformMaintenanceController as maint } from '../controllers/PlatformMaintenanceController';
 
 const router = Router();
 
@@ -69,6 +70,18 @@ router.post('/broadcasts/:id/edit', msg.broadcastSave);
 router.get('/broadcasts/:id/preview', msg.broadcastPreview);
 router.get('/broadcasts/:id/export', msg.broadcastExport);
 router.post('/broadcasts/:id/:action', msg.broadcastAction);
+
+// Scheduled platform maintenance (banner, optional edit lockdown, optional email notice)
+router.get('/maintenance', maint.index);
+router.get('/maintenance/health', maint.health);
+router.get('/maintenance/new', maint.showNew);
+router.post('/maintenance/new', maint.save);
+router.post('/maintenance/render-preview', maint.renderPreview);
+router.post('/maintenance/audience-count', maint.audienceCount);
+router.post('/maintenance/test', limiters.outboundMessaging, maint.sendTest);
+router.get('/maintenance/:id/edit', maint.showEdit);
+router.post('/maintenance/:id/edit', maint.save);
+router.post('/maintenance/:id/:action', maint.action);
 
 // Platform Analytics (traffic, tenant usage, billing & payment exports)
 router.get('/analytics', analyticsController.index);

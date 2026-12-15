@@ -31,6 +31,11 @@ export interface DocCategorySource {
   description: string;
   /** Unicons class without the "uil-" prefix, e.g. "receipt". */
   icon: string;
+  /**
+   * Set to "platform-admin" for guides only signed-in platform admins may read.
+   * Restricted categories are left out of the sitemap, public search and navigation.
+   */
+  restricted?: 'platform-admin';
   articles: DocArticleSource[];
 }
 
@@ -49,6 +54,8 @@ export interface DocArticle extends DocArticleSource {
   plainText: string;
   wordCount: number;
   readMinutes: number;
+  /** True when the article belongs to a restricted (platform admin) category. */
+  restricted: boolean;
 }
 
 export interface DocCategory extends Omit<DocCategorySource, 'articles'> {

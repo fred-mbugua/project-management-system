@@ -393,3 +393,8 @@
   .notif-setting-row:has(.notif-select) { flex-direction: column; align-items: stretch; }
   .notif-item-actions { opacity: 1; }
 }
+
+/* Email subscriptions card */
+.notif-email-intro { padding-top: 16px; }
+.notif-email-orgs { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.notif-email-orgs li { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--text-sm); }

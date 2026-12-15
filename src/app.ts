@@ -75,6 +75,8 @@ import {
 import { pricingCurrencyMiddleware } from './utils/pricingCurrency';
 import { analyticsTrackerMiddleware, handleConsent, flushAnalyticsBuffer } from './services/analyticsTracker.service';
 import { crossSiteRequestGuard } from './middleware/requestOrigin';
+import { platformMaintenance } from './middleware/platformMaintenance';
+import { PlatformMaintenanceService } from './services/platformMaintenance.service';
 import { limiters } from './middleware/rateLimit';
 import { runSecurityConfigChecks } from './config/securityChecks';
 import { ensureBackgroundJobsSchema } from './scripts/migrate_background_jobs';
@@ -261,6 +263,8 @@ app.use((req, res, next) => {
   res.locals.currentPath = req.path;
   // Help centre article for the current in-app page ("Guide for this page" in the sidebar)
   res.locals.docsHelpUrl = DocsService.helpUrlForPath(req.path);
+  // Platform admin guides are restricted; the sidebar shows this one only to platform admins.
+  res.locals.docsAdminHelpUrl = DocsService.helpUrlForPath(req.path, { admin: true });
 
   // Currency helpers available in all templates
   res.locals.formatCurrency = formatCurrency;
@@ -286,6 +290,10 @@ app.use((req, res, next) => {
 // ──────────────────────────────────────────────
 // Route Registration
 // ──────────────────────────────────────────────
+
+// Scheduled platform maintenance: banner state for templates, and (when the admin halts edits)
+// refuses create / edit / delete requests from everyone but platform admins.
+app.use(platformMaintenance);
 
 // Privacy-aware page view tracking (records after the response finishes)
 app.use(analyticsTrackerMiddleware);
@@ -342,6 +350,17 @@ app.use('/subscription', subscriptionRoutes);
 app.use('/audit-logs', auditRoutes);
 app.use('/notifications', notificationRoutes);
 app.use('/workspace', workspaceRouter);
+
+// Live maintenance state for open pages (lets a locked page unlock when the admin ends maintenance early)
+app.get('/platform-status', async (_req, res) => {
+  const live = await PlatformMaintenanceService.getLive();
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    maintenance: Boolean(live.active),
+    lockdown: live.lockdown,
+    lockdownEndsAt: live.lockdownEndsAt ? live.lockdownEndsAt.toISOString() : null,
+  });
+});
 
 // Health check
 app.get('/health', (_req, res) => {

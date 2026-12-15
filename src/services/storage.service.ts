@@ -3,7 +3,7 @@
 // S3-Compatible Storage for Logos, Attachments & Project Management
 // ══════════════════════════════════════════════════════════════════════
 
-import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
 import path from 'path';
 import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
@@ -368,6 +368,67 @@ class StorageService {
       // Ignore directory access error
     }
     return { totalBytes, fileCount };
+  }
+
+  /** Whether uploads go to Cloudflare R2 (otherwise the local public/uploads folder). */
+  get usesR2(): boolean {
+    return this.isR2Configured && Boolean(this.s3Client);
+  }
+
+  /**
+   * Total size and object count of the R2 bucket (admin health overview). Lists at most
+   * `maxPages` pages of 1,000 objects; `truncated` is true when the bucket is larger.
+   */
+  async getBucketUsage(maxPages = 50): Promise<{ bucket: string; objects: number; bytes: number; truncated: boolean; latencyMs: number }> {
+    if (!this.isR2Configured || !this.s3Client) throw new Error('Cloudflare R2 is not configured');
+    const started = Date.now();
+    let objects = 0;
+    let bytes = 0;
+    let token: string | undefined;
+    let pages = 0;
+    do {
+      const res = await this.s3Client.send(
+        new ListObjectsV2Command({ Bucket: appConfig.r2.bucketName, ContinuationToken: token, MaxKeys: 1000 })
+      );
+      for (const obj of res.Contents || []) {
+        objects += 1;
+        bytes += Number(obj.Size || 0);
+      }
+      token = res.IsTruncated ? res.NextContinuationToken : undefined;
+      pages += 1;
+    } while (token && pages < maxPages);
+    return { bucket: appConfig.r2.bucketName, objects, bytes, truncated: Boolean(token), latencyMs: Date.now() - started };
+  }
+
+  /** Size of the local uploads folder (used when R2 is not configured). Walks at most `maxFiles` files. */
+  getLocalUploadsUsage(maxFiles = 50_000): { path: string; files: number; bytes: number; truncated: boolean } {
+    const root = path.join(process.cwd(), 'public', 'uploads');
+    let files = 0;
+    let bytes = 0;
+    const stack = [root];
+    while (stack.length && files < maxFiles) {
+      const dir = stack.pop()!;
+      let entries: fs.Dirent[] = [];
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const e of entries) {
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) stack.push(full);
+        else if (e.isFile()) {
+          try {
+            bytes += fs.statSync(full).size;
+            files += 1;
+          } catch {
+            // file vanished
+          }
+        }
+        if (files >= maxFiles) break;
+      }
+    }
+    return { path: 'public/uploads', files, bytes, truncated: files >= maxFiles };
   }
 
   /**

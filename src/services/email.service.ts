@@ -12,6 +12,14 @@ import { decryptSecret } from '../utils/crypto';
 import logger from '../utils/logger';
 import crypto from 'crypto';
 import { JobQueue } from '../queue/jobQueue';
+import {
+  EmailPreferencesService,
+  EmailStream,
+  addUnsubscribeFooter,
+  addUnsubscribeText,
+  preferenceUrl,
+  unsubscribeHeaders,
+} from './emailPreferences.service';
 
 const emailLogger = logger.child('EmailService');
 
@@ -72,6 +80,18 @@ export interface SendEmailOptions {
   attachments?: EmailAttachment[];
   /** Extra headers (e.g. List-Unsubscribe for broadcasts). CR/LF are stripped from values. */
   headers?: Record<string, string>;
+  /**
+   * Which kind of email this is, so the recipient can unsubscribe from it. Every email gets an
+   * unsubscribe footer and List-Unsubscribe headers, and is not sent to an address that
+   * unsubscribed from this stream or from all email. TEST is only for test messages an admin
+   * sends to an address they typed in: no footer, no suppression check.
+   */
+  stream: EmailStream | 'TEST';
+  /**
+   * Essential notices (an admin overrode platform-update unsubscribes): only an "unsubscribe from
+   * all email" blocks the send. Never set for marketing.
+   */
+  essential?: boolean;
 }
 
 export interface SmtpTransportConfig {
@@ -85,7 +105,7 @@ export interface SmtpTransportConfig {
   replyTo?: string;
 }
 
-export interface SendTenantEmailOptions extends SendEmailOptions {
+export interface SendTenantEmailOptions extends Omit<SendEmailOptions, 'stream'> {
   tenantId: string;
   eventType?: 'RECURRING_INVOICE' | 'INVOICE_REMINDER' | 'PAYMENT_RECEIPT' | 'MANUAL_INVOICE' | 'TEST';
   entityType?: string | null;
@@ -95,6 +115,8 @@ export interface SendTenantEmailOptions extends SendEmailOptions {
 export interface TenantEmailSendResult {
   sent: boolean;
   simulated?: boolean;
+  /** The recipient unsubscribed from this organization's emails (or from all email). */
+  suppressed?: boolean;
   blockedByQuota?: boolean;
   providerMode: 'PLATFORM' | 'TENANT_CUSTOM';
   messageId?: string;
@@ -365,15 +387,65 @@ export class EmailService {
         text: options.text,
         fromName: options.fromName,
         replyTo: options.replyTo,
+        stream: options.stream,
       },
       dedupeKey ? { dedupeKey } : {}
     );
   }
 
   /** Send a platform email now and report whether a failure is worth retrying. */
+  /**
+   * Health check for the platform SMTP connection (admin health overview). Opens a connection and
+   * authenticates without sending anything. Never returns credentials.
+   */
+  async checkPlatformSmtp(timeoutMs = 8000): Promise<{ configured: boolean; enabled: boolean; ok: boolean; error?: string }> {
+    const smtp = await this.resolvePlatformSmtp();
+    if (!smtp.configured || !smtp.transporter) return { configured: false, enabled: smtp.enabled, ok: false };
+    try {
+      await Promise.race([
+        smtp.transporter.verify(),
+        new Promise((_r, reject) => setTimeout(() => reject(new Error(`No response within ${timeoutMs / 1000}s`)), timeoutMs)),
+      ]);
+      return { configured: true, enabled: smtp.enabled, ok: true };
+    } catch (err: any) {
+      return { configured: true, enabled: smtp.enabled, ok: false, error: String(err?.message || err).split('\n')[0].slice(0, 200) };
+    }
+  }
+
   async deliverPlatformEmail(
-    options: SendEmailOptions
-  ): Promise<{ ok: boolean; transient?: boolean; error?: string; simulated?: boolean }> {
+    // stream is optional only for jobs queued before it existed (treated as ACCOUNT)
+    options: Omit<SendEmailOptions, 'stream'> & { stream?: SendEmailOptions['stream'] }
+  ): Promise<{ ok: boolean; transient?: boolean; error?: string; simulated?: boolean; suppressed?: boolean }> {
+    // Emails queued before streams existed were all account/billing emails.
+    const stream = options.stream || 'ACCOUNT';
+    const recipient = extractEmailAddress(options.to);
+    let headers = options.headers;
+    let html = options.html;
+    let text = options.text || '';
+    if (stream !== 'TEST') {
+      let blocked: string | null;
+      try {
+        blocked = options.essential
+          ? ((await EmailPreferencesService.unsubscribedFromAll(recipient)) ? 'ALL' : null)
+          : await EmailPreferencesService.blockedBy(recipient, stream);
+      } catch (err: any) {
+        // Fail closed: never risk emailing someone who unsubscribed. The job queue retries.
+        return { ok: false, transient: true, error: `Could not check unsubscribe status: ${err?.message || err}` };
+      }
+      if (blocked) {
+        emailLogger.info('Email not sent: recipient unsubscribed', { to: recipient, stream, blockedBy: blocked, subject: options.subject });
+        return { ok: true, suppressed: true };
+      }
+      // Callers that manage their own unsubscribe link (email broadcasts) pass List-Unsubscribe.
+      const hasOwnLink = Object.keys(headers || {}).some((k) => k.toLowerCase() === 'list-unsubscribe');
+      if (!hasOwnLink) {
+        const url = preferenceUrl(recipient, stream);
+        html = addUnsubscribeFooter(html, url, stream);
+        text = addUnsubscribeText(text, url, stream);
+        headers = { ...(headers || {}), ...unsubscribeHeaders(url) };
+      }
+    }
+
     const platformSmtp = await this.resolvePlatformSmtp();
     const displayName = sanitizeHeaderValue(options.fromName || platformSmtp.fromName).replace(/"/g, '');
     const address = extractEmailAddress(platformSmtp.fromEmail);
@@ -398,12 +470,12 @@ export class EmailService {
       to,
       replyTo,
       subject,
-      text: options.text || '',
-      html: options.html,
+      text,
+      html,
       attachments: options.attachments,
-      headers: options.headers
+      headers: headers
         ? Object.fromEntries(
-            Object.entries(options.headers).map(([k, v]) => [sanitizeHeaderValue(k), sanitizeHeaderValue(String(v))])
+            Object.entries(headers).map(([k, v]) => [sanitizeHeaderValue(k), sanitizeHeaderValue(String(v))])
           )
         : undefined,
     });
@@ -427,6 +499,43 @@ export class EmailService {
 
     const providerMode: 'PLATFORM' | 'TENANT_CUSTOM' =
       tenant.emailProviderMode === 'TENANT_CUSTOM' ? 'TENANT_CUSTOM' : 'PLATFORM';
+
+    // Every organization email can be unsubscribed from (except test messages to an admin-typed address).
+    let html = options.html;
+    let text = options.text || '';
+    let headers: Record<string, string> | undefined;
+    if (eventType !== 'TEST') {
+      const recipient = extractEmailAddress(to);
+      let blocked: string | null;
+      try {
+        blocked = await EmailPreferencesService.blockedBy(recipient, 'ORG', options.tenantId);
+      } catch (err: any) {
+        return { sent: false, providerMode, error: `Could not check unsubscribe status: ${err?.message || err}` };
+      }
+      if (blocked) {
+        const errMsg =
+          blocked === 'ALL'
+            ? `${recipient} has unsubscribed from all emails, so this email was not sent.`
+            : `${recipient} has unsubscribed from emails from ${tenant.name}, so this email was not sent.`;
+        await NotificationModel.recordLog({
+          tenantId: options.tenantId,
+          channel: 'EMAIL',
+          providerMode,
+          eventType,
+          recipient: to,
+          entityType: options.entityType || null,
+          entityId: options.entityId || null,
+          status: 'SUPPRESSED',
+          errorMessage: errMsg,
+          usageMonth,
+        });
+        return { sent: false, suppressed: true, providerMode, error: errMsg };
+      }
+      const url = preferenceUrl(recipient, 'ORG', options.tenantId);
+      html = addUnsubscribeFooter(html, url, 'ORG', tenant.name);
+      text = addUnsubscribeText(text, url, 'ORG', tenant.name);
+      headers = unsubscribeHeaders(url);
+    }
 
     if (providerMode === 'TENANT_CUSTOM') {
       const host = (tenant.customSmtpHost || '').trim();
@@ -468,9 +577,10 @@ export class EmailService {
         to,
         replyTo,
         subject,
-        text: options.text || '',
-        html: options.html,
+        text,
+        html,
         attachments: options.attachments,
+        headers,
       });
 
       await NotificationModel.recordLog({
@@ -575,9 +685,10 @@ export class EmailService {
       to,
       replyTo,
       subject,
-      text: options.text || '',
-      html: options.html,
+      text,
+      html,
       attachments: options.attachments,
+      headers,
     });
 
     await NotificationModel.recordLog({

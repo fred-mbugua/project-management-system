@@ -271,6 +271,18 @@
 .docs-empty i { font-size: 2rem; color: var(--text-faint); display: block; margin-bottom: 8px; }
 
 /* ── Responsive ──────────────────────────────── */
+/* Restricted (platform admin) guides */
+.docs-restricted-note { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 5px 10px; border: 1px solid var(--border-light); border-radius: 999px; background: var(--bg-subtle); font-size: 0.8rem; color: var(--text-muted); }
+.docs-restricted-note i { color: var(--text-faint); }
+.docs-nav-group summary i.docs-nav-lock { margin-left: 2px; font-size: 0.85rem; color: var(--text-faint); }
+.docs-admin-section .docs-section-title i { color: var(--text-faint); font-size: 0.95em; }
+.docs-admin-links { list-style: none; display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 32px; }
+.docs-admin-links li { border-top: 1px solid var(--border-light); }
+.docs-admin-links a { display: flex; flex-direction: column; gap: 2px; padding: 14px 0; text-decoration: none; color: inherit; }
+.docs-admin-link-title { font-weight: 600; color: var(--ink); }
+.docs-admin-link-desc { font-size: 0.86rem; color: var(--text-muted); }
+.docs-admin-links a:hover .docs-admin-link-title { color: var(--primary-text); text-decoration: underline; }
+
 @media (max-width: 1180px) {
   .docs-layout-3col { grid-template-columns: 240px minmax(0, 1fr); }
   .docs-toc { display: none; }
@@ -293,6 +305,7 @@
   .docs-main { max-width: none; }
 }
 @media (max-width: 640px) {
+  .docs-admin-links { grid-template-columns: 1fr; }
   .docs-hero { padding: 32px 0 40px; }
   .docs-hero-title { font-size: 2rem; }
   .docs-title { font-size: 1.7rem; }

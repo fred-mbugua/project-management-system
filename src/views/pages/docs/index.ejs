@@ -42,6 +42,29 @@
   </div>
 </section>
 
+<% if (typeof adminCategories !== 'undefined' && adminCategories.length) { %>
+<section class="docs-section docs-admin-section" aria-labelledby="docsAdminTitle">
+  <div class="wrap">
+    <div class="docs-section-head">
+      <h2 class="docs-section-title" id="docsAdminTitle"><i class="uil uil-lock" aria-hidden="true"></i> Platform administration</h2>
+      <p class="docs-section-desc">Only platform admins can see these guides. They aren’t shown in public search or to workspace users.</p>
+    </div>
+    <% adminCategories.forEach(function (cat) { %>
+      <ul class="docs-admin-links">
+        <% cat.articles.forEach(function (a) { %>
+          <li>
+            <a href="<%= a.url %>">
+              <span class="docs-admin-link-title"><%= a.title %></span>
+              <span class="docs-admin-link-desc"><%= a.description %></span>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    <% }) %>
+  </div>
+</section>
+<% } %>
+
 <section class="docs-section docs-section-alt">
   <div class="wrap">
     <div class="docs-section-head">

@@ -12,6 +12,7 @@ import {
   isSnoozed,
 } from '../services/userNotification.service';
 import { getWebPushClientConfig, isPushServerConfigured } from '../services/push.service';
+import { EmailPreferencesService, EmailStream } from '../services/emailPreferences.service';
 import {
   UserNotificationModel,
   PushDeviceTokenModel,
@@ -55,9 +56,10 @@ export class NotificationController {
   showInbox = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const userId = req.user!.id;
-      const [prefs, devices] = await Promise.all([
+      const [prefs, devices, emailPrefs] = await Promise.all([
         UserNotificationService.getPreferences(userId),
         PushDeviceTokenModel.findByUser(userId),
+        EmailPreferencesService.status(req.user!.email),
       ]);
       res.render('pages/notifications/index', {
         title: 'Notifications',
@@ -71,6 +73,8 @@ export class NotificationController {
         pushServerReady: isPushServerConfigured(),
         webPushReady: !!getWebPushClientConfig(),
         activeTab: req.query.tab === 'settings' ? 'settings' : 'inbox',
+        emailPrefs,
+        userEmail: req.user!.email,
       });
     } catch (error) {
       ctrlLogger.error('Error rendering notifications page', { error: String(error) });
@@ -139,6 +143,39 @@ export class NotificationController {
   clearRead = async (req: Request, res: Response): Promise<void> => {
     const removed = await UserNotificationModel.deleteReadForUser(req.user!.id);
     res.json({ success: true, removed });
+  };
+
+  /**
+   * Email subscriptions for the signed-in user's address. Body: { all: bool } or
+   * { stream: 'PLATFORM_UPDATES' | 'ACCOUNT' | 'PROJECT_INVITES' | 'ORG', tenantId?, subscribed: bool }.
+   */
+  updateEmailPreferences = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const body = req.body || {};
+      const email = req.user!.email;
+      const subscribed = toBool(body.subscribed);
+      if (body.all !== undefined) {
+        const on = toBool(body.all);
+        if (on === undefined) {
+          res.status(400).json({ success: false, message: 'Choose on or off.' });
+          return;
+        }
+        await EmailPreferencesService.setAll(email, on, 'SETTINGS');
+      } else {
+        const stream = String(body.stream || '') as EmailStream;
+        const allowed: EmailStream[] = ['PLATFORM_UPDATES', 'ACCOUNT', 'PROJECT_INVITES', 'ORG'];
+        const tenantId = stream === 'ORG' ? String(body.tenantId || '') : null;
+        if (!allowed.includes(stream) || subscribed === undefined || (stream === 'ORG' && !tenantId)) {
+          res.status(400).json({ success: false, message: 'Unknown email setting.' });
+          return;
+        }
+        await EmailPreferencesService.setStream(email, stream, tenantId, subscribed, { userId: req.user!.id, source: 'SETTINGS' });
+      }
+      res.json({ success: true, emailPrefs: await EmailPreferencesService.status(email) });
+    } catch (error) {
+      ctrlLogger.error('Error updating email preferences', { error: String(error) });
+      res.status(500).json({ success: false, message: 'Could not save your email settings.' });
+    }
   };
 
   getPreferences = async (req: Request, res: Response): Promise<void> => {

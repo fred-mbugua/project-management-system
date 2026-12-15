@@ -16,6 +16,8 @@ export interface JobPayloads {
     text?: string;
     fromName?: string;
     replyTo?: string;
+    /** Unsubscribe stream (see EmailPreferencesService); missing on jobs queued before it existed. */
+    stream?: 'PLATFORM_UPDATES' | 'ACCOUNT' | 'PROJECT_INVITES' | 'ORG' | 'TEST';
   };
   /** Decide and send the automatic receipt(s) after a payment / mark-as-paid. */
   'receipt.auto': {

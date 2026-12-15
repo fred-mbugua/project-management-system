@@ -3,7 +3,7 @@
   const searchValue = typeof value !== 'undefined' ? value : '';
   const searchId = typeof inputId !== 'undefined' ? inputId : 'docsSearchInput';
 %>
-<form class="docs-search docs-search-<%= searchSize %>" action="/docs/search" method="get" role="search" data-docs-search>
+<form class="docs-search docs-search-<%= searchSize %>" action="/docs/search" method="get" role="search" data-docs-search data-index-url="<%= typeof docsIndexUrl !== 'undefined' && docsIndexUrl ? docsIndexUrl : '/docs/search-index.json' %>">
   <label class="sr-only" for="<%= searchId %>">Search the help centre</label>
   <i class="uil uil-search docs-search-icon" aria-hidden="true"></i>
   <input

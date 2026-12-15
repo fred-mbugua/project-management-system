@@ -116,6 +116,7 @@ async function sendSubscriptionPaidEmail(params: {
 
     emailService.queueEmail(
       {
+        stream: 'ACCOUNT',
         to: ownerEmail,
         subject: `Payment Confirmed: Subscription Activated for ${params.tenantName}`,
         html: emailHtml,

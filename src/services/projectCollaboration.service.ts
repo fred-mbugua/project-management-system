@@ -483,6 +483,7 @@ export class ProjectCollaborationService {
       html,
       fromName: invite.tenant_name,
       replyTo: invite.inviter_email || invite.tenant_email || undefined,
+      stream: 'PROJECT_INVITES',
     });
   }
 

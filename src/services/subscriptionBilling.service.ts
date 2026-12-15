@@ -126,6 +126,7 @@ export class SubscriptionBillingService {
             : `Reminder: Subscription for ${tenantName} expires in ${daysRemaining} days`;
 
           const sent = await emailService.sendEmail({
+            stream: 'ACCOUNT',
             to: recipientEmail,
             subject,
             html: emailHtml,
@@ -343,6 +344,7 @@ export class SubscriptionBillingService {
               : `Action Required: Subscription Expired for ${tenantName} - Invoice ${invoiceNumber}`;
 
             const sent = await emailService.sendEmail({
+              stream: 'ACCOUNT',
               to: recipientEmail,
               subject: emailSubject,
               html: emailHtml,

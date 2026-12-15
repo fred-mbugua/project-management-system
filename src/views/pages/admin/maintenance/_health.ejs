@@ -1,0 +1,68 @@
+<%#
+  Platform health overview (top of the maintenance pages).
+  The skeleton renders immediately; admin-platform-health.js fills it from
+  GET /admin/maintenance/health so slow provider checks never delay the page.
+%>
+<section class="health-panel card mb-6" id="healthPanel" data-endpoint="/admin/maintenance/health" aria-labelledby="healthTitle" aria-busy="true">
+  <div class="health-head">
+    <div class="health-head-title">
+      <h2 class="card-title" id="healthTitle">System health</h2>
+      <span class="health-pill" data-health-overall data-status="loading">
+<span data-health-overall-text>Checking…</span>
+      </span>
+    </div>
+    <div class="health-head-actions">
+      <span class="text-xs text-muted" data-health-checked aria-live="polite"></span>
+      <button type="button" class="btn btn-secondary btn-sm" data-health-refresh>
+        <i class="uil uil-sync" aria-hidden="true"></i><span>Refresh</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="health-tiles">
+    <% [
+      ['app', 'uil-server-network', 'Application'],
+      ['server', 'uil-processor', 'Server'],
+      ['database', 'uil-database', 'Database'],
+      ['queue', 'uil-layer-group', 'Background jobs'],
+      ['storage', 'uil-cloud-database-tree', 'Storage'],
+    ].forEach(function (t) { %>
+      <div class="health-tile" data-health-tile="<%= t[0] %>" data-status="loading">
+        <div class="health-tile-head">
+          <i class="uil <%= t[1] %>" aria-hidden="true"></i>
+          <span class="health-tile-name"><%= t[2] %></span>
+          <span class="health-tile-status" data-health-status-text>Checking…</span>
+        </div>
+        <div class="health-tile-main" data-health-main><span class="health-skeleton"></span></div>
+        <div class="health-tile-body" data-health-body>
+          <span class="health-skeleton"></span>
+          <span class="health-skeleton"></span>
+          <span class="health-skeleton is-short"></span>
+        </div>
+      </div>
+    <% }); %>
+  </div>
+
+  <div class="health-processes hidden" data-health-processes-wrap>
+    <h3 class="health-subtitle">Processes</h3>
+    <div class="table-responsive">
+      <table class="table health-proc-table">
+        <thead>
+          <tr><th scope="col">Process</th><th scope="col">Status</th><th scope="col" class="text-right">Memory</th><th scope="col" class="text-right">CPU</th><th scope="col" class="text-right">Uptime</th><th scope="col" class="text-right">Restarts</th></tr>
+        </thead>
+        <tbody data-health-processes></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="health-integrations">
+    <h3 class="health-subtitle">Integrations</h3>
+    <ul class="health-int-list" data-health-integrations>
+      <li class="health-int is-loading"><span class="health-skeleton"></span></li>
+      <li class="health-int is-loading"><span class="health-skeleton"></span></li>
+      <li class="health-int is-loading"><span class="health-skeleton"></span></li>
+    </ul>
+  </div>
+
+  <p class="health-error hidden" data-health-error role="alert"></p>
+</section>

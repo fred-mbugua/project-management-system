@@ -5,7 +5,7 @@ Brand assets for **PM & ERP SaaS** (Free Style Code Technologies).
 ## Folder Structure
 
 - `logos/` — Official app icons, Google Cloud OAuth logo, brand marks, and horizontal marketing lockups (PNG + SVG).
-- `materials/` — Space for banners, social graphics, pitch decks, and promotional materials.
+- `materials/` — Social media flyers, one dated folder per promotion (`YYYY-MM-DD_name`). See `materials/README.md` for the campaign calendar and how to regenerate.
 
 ## Google Cloud OAuth & Calendar Setup
 

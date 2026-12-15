@@ -15,6 +15,12 @@
     <header class="docs-page-head">
       <a href="<%= category.url %>" class="docs-eyebrow"><i class="uil uil-<%= category.icon %>" aria-hidden="true"></i> <%= category.title %></a>
       <h1 class="docs-title"><%= article.title %></h1>
+    <% if (typeof restricted !== 'undefined' && restricted) { %>
+      <p class="docs-restricted-note" role="note">
+        <i class="uil uil-lock" aria-hidden="true"></i>
+        Only platform admins can see this guide. It isn’t shown in public search or to workspace users.
+      </p>
+    <% } %>
       <p class="docs-lead"><%= article.description %></p>
       <div class="docs-meta">
         <span><i class="uil uil-clock" aria-hidden="true"></i> <%= article.readMinutes %> min read</span>

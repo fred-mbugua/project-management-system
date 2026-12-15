@@ -1,0 +1,137 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Super Admin: Platform maintenance windows
+     ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const v = typeof assetVersion !== 'undefined' ? assetVersion : '4.0';
+  const stateBadge = { UPCOMING: 'badge-info', ACTIVE: 'badge-warning', COMPLETED: 'badge-success', CANCELLED: 'badge-subtle' };
+  const iso = (d) => new Date(d).toISOString();
+%>
+<link rel="stylesheet" href="/css/platform-maintenance.css?v=<%= v %>">
+
+<div class="maintenance-admin-page">
+  <div class="page-header mb-6">
+    <div class="page-title-group">
+      <h1 class="page-title">Platform maintenance</h1>
+      <p class="text-sm text-muted m-0">Announce maintenance with a banner, pause editing and email users. Times are in your local time zone.</p>
+    </div>
+    <div class="page-actions">
+      <a href="/admin/maintenance/new" class="btn btn-primary"><i class="uil uil-plus"></i><span>Schedule maintenance</span></a>
+    </div>
+  </div>
+
+  <%- include('_health') %>
+
+  <div class="kpi-grid mb-6">
+    <div class="kpi-card"><div class="kpi-info">
+      <span class="kpi-label">Status now</span>
+      <span class="kpi-value text-lg"><%= live.active ? 'Maintenance underway' : 'Operating normally' %></span>
+      <span class="kpi-change text-xs">
+        <% if (live.active) { %>Until <span data-local-time="<%= iso(live.active.endsAt) %>"><%= formatUtc(live.active.endsAt) %></span><% } else { %>No maintenance running<% } %>
+      </span>
+    </div></div>
+    <div class="kpi-card"><div class="kpi-info">
+      <span class="kpi-label">Editing</span>
+      <span class="kpi-value text-lg"><%= live.lockdown ? 'Paused for users' : 'Open' %></span>
+      <span class="kpi-change text-xs"><%= live.lockdown ? 'Read-only for everyone except platform admins' : 'Users can create and edit records' %></span>
+    </div></div>
+    <div class="kpi-card"><div class="kpi-info">
+      <span class="kpi-label">Next announced</span>
+      <span class="kpi-value text-lg"><%= live.upcoming ? live.upcoming.title : 'None' %></span>
+      <span class="kpi-change text-xs">
+        <% if (live.upcoming) { %>Starts <span data-local-time="<%= iso(live.upcoming.startsAt) %>"><%= formatUtc(live.upcoming.startsAt) %></span><% } else { %>No advance banner showing<% } %>
+      </span>
+    </div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Maintenance windows</h2></div>
+    <div class="card-body-table">
+      <% if (windows.length) { %>
+        <div class="table-responsive"><table class="table">
+          <thead><tr><th>Maintenance</th><th>Status</th><th>When</th><th>Editing</th><th>Email</th><th class="text-right">Actions</th></tr></thead>
+          <tbody>
+            <% windows.forEach(function(w) { const open = w.state === 'UPCOMING' || w.state === 'ACTIVE'; %>
+              <tr class="<%= w.state === 'ACTIVE' ? 'maintenance-row-active' : '' %>">
+                <td data-label="Maintenance">
+                  <% if (open) { %><a href="/admin/maintenance/<%= w.id %>/edit" class="font-semibold"><%= w.title %></a><% } else { %><span class="font-semibold"><%= w.title %></span><% } %>
+                  <div class="text-xs text-muted"><%= formatDuration(w.startsAt, w.endsAt) %><% if (w.noticeHours && w.state === 'UPCOMING') { %> · banner <%= w.noticeHours %>h before<% } %></div>
+                </td>
+                <td data-label="Status"><span class="badge <%= stateBadge[w.state] %>"><%= humanize(w.state) %></span></td>
+                <td data-label="When" class="text-xs">
+                  <span data-local-time="<%= iso(w.startsAt) %>"><%= formatUtc(w.startsAt) %></span><br>
+                  <span class="text-muted">to</span> <span data-local-time="<%= iso(w.endsAt) %>"><%= formatUtc(w.endsAt) %></span>
+                </td>
+                <td data-label="Editing">
+                  <% if (w.lockWrites) { %><span class="badge badge-danger"><i class="uil uil-lock"></i> Halted</span><% } else { %><span class="text-xs text-muted">Allowed</span><% } %>
+                </td>
+                <td data-label="Email" class="text-xs">
+                  <% if (!w.emailEnabled) { %>
+                    <span class="text-muted">Off</span>
+                  <% } else if (w.broadcast) { %>
+                    <a href="/admin/broadcasts/<%= w.broadcast.id %>"><%= w.broadcast.sentCount.toLocaleString() %><% if (w.broadcast.totalRecipients) { %> / <%= w.broadcast.totalRecipients.toLocaleString() %><% } %> sent</a>
+                    <div class="text-muted"><%= humanize(w.broadcast.status) %></div>
+                  <% } else { %>
+                    <span class="text-warning">Not sent</span>
+                  <% } %>
+                </td>
+                <td data-label="Actions">
+                  <div class="maintenance-actions">
+                    <% if (open) { %>
+                      <a href="/admin/maintenance/<%= w.id %>/edit" class="btn btn-ghost btn-sm" title="Edit"><i class="uil uil-pen"></i><span class="sr-only">Edit</span></a>
+                    <% } %>
+                    <% if (w.state === 'UPCOMING') { %>
+                      <form method="POST" action="/admin/maintenance/<%= w.id %>/start" data-confirm="Start &quot;<%= w.title %>&quot; now?<%= w.lockWrites ? ' Editing will be paused for all users immediately.' : '' %>" data-confirm-tone="primary" data-confirm-ok="Start now">
+                        <button type="submit" class="btn btn-secondary btn-sm"><i class="uil uil-play"></i><span>Start now</span></button>
+                      </form>
+                    <% } %>
+                    <% if (w.state === 'ACTIVE') { %>
+                      <form method="POST" action="/admin/maintenance/<%= w.id %>/end" data-confirm="End &quot;<%= w.title %>&quot; now? The banner disappears<%= w.lockWrites ? ' and users can edit again' : '' %>." data-confirm-tone="primary" data-confirm-ok="End now">
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="uil uil-check-circle"></i><span>End now</span></button>
+                      </form>
+                    <% } %>
+                    <% if (open) { %>
+                      <form method="POST" action="/admin/maintenance/<%= w.id %>/extend" class="maintenance-extend">
+                        <label class="sr-only" for="extend-<%= w.id %>">Extend by</label>
+                        <select name="minutes" id="extend-<%= w.id %>" class="form-select form-select-sm">
+                          <option value="15">+15 min</option>
+                          <option value="30" selected>+30 min</option>
+                          <option value="60">+1 hour</option>
+                          <option value="120">+2 hours</option>
+                          <option value="240">+4 hours</option>
+                        </select>
+                        <button type="submit" class="btn btn-secondary btn-sm" title="Extend the end time"><i class="uil uil-clock-eight"></i><span>Extend</span></button>
+                      </form>
+                      <% if (w.emailEnabled) { %>
+                        <form method="POST" action="/admin/maintenance/<%= w.id %>/send-email" data-confirm="<%= w.emailSentAt ? 'Email the current details to the audience again?' : 'Email this maintenance notice to the audience now?' %>" data-confirm-tone="primary" data-confirm-ok="Send email">
+                          <button type="submit" class="btn btn-ghost btn-sm" title="<%= w.emailSentAt ? 'Resend email' : 'Send email' %>"><i class="uil uil-envelope-send"></i><span class="sr-only"><%= w.emailSentAt ? 'Resend email' : 'Send email' %></span></button>
+                        </form>
+                      <% } %>
+                      <form method="POST" action="/admin/maintenance/<%= w.id %>/cancel" data-confirm="Cancel &quot;<%= w.title %>&quot;? The banner is removed<%= w.lockWrites ? ' and editing is re-enabled' : '' %>. Users who were emailed are not notified automatically.">
+                        <button type="submit" class="btn btn-ghost btn-sm text-danger" title="Cancel"><i class="uil uil-times-circle"></i><span class="sr-only">Cancel</span></button>
+                      </form>
+                    <% } else { %>
+                      <form method="POST" action="/admin/maintenance/<%= w.id %>/delete" data-confirm="Remove &quot;<%= w.title %>&quot; from the history?">
+                        <button type="submit" class="btn btn-ghost btn-sm" title="Delete"><i class="uil uil-trash-alt"></i><span class="sr-only">Delete</span></button>
+                      </form>
+                    <% } %>
+                  </div>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table></div>
+        <%- include('../../../partials/pagination') %>
+      <% } else { %>
+        <div class="empty-state">
+          <div class="empty-state-icon"><i class="uil uil-wrench"></i></div>
+          <h4 class="empty-state-title">No maintenance scheduled</h4>
+          <p class="empty-state-text">Schedule a maintenance window to warn users, show a banner and optionally pause editing.</p>
+          <a href="/admin/maintenance/new" class="btn btn-primary mt-3"><i class="uil uil-plus"></i><span>Schedule maintenance</span></a>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<script src="/js/admin-platform-health.js?v=<%= v %>"></script>
+<script src="/js/admin-platform-maintenance.js?v=<%= v %>"></script>

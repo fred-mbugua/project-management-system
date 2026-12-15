@@ -5,7 +5,8 @@
 (function () {
   'use strict';
 
-  var INDEX_URL = '/docs/search-index.json';
+  var searchForm = document.querySelector('[data-docs-search][data-index-url]');
+  var INDEX_URL = (searchForm && searchForm.getAttribute('data-index-url')) || '/docs/search-index.json';
   var MAX_RESULTS = 8;
   var indexPromise = null;
 

@@ -112,6 +112,10 @@
       if (cmd) self.exec(cmd, null);
       else if (action) self.runAction(action, btn);
     });
+    // Remember the caret / selection inside the editor as it changes, so toolbar controls that
+    // take focus (searchable dropdowns, colour pickers) still apply to the text the user picked.
+    document.addEventListener('selectionchange', function () { self.saveSelection(); });
+
     this.toolbar.querySelectorAll('select[data-cmd], input[type="color"][data-cmd]').forEach(function (el) {
       el.addEventListener('focus', function () { self.saveSelection(); });
       el.addEventListener('change', function () {
@@ -120,6 +124,7 @@
         var value = el.value;
         if (cmd === 'formatBlock') value = '<' + value + '>';
         self.exec(cmd, value);
+        if (el._searchableSelect) el._searchableSelect.sync();
       });
     });
     var tokenSel = this.toolbar.querySelector('select[data-action="token"]');
@@ -130,6 +135,7 @@
         self.restoreSelection();
         self.exec('insertText', tokenSel.value);
         tokenSel.value = '';
+        if (tokenSel._searchableSelect) tokenSel._searchableSelect.sync();
       });
     }
 

@@ -358,4 +358,52 @@
         .catch(function (err) { btn.disabled = false; toast(err.message, 'error'); });
     });
   });
+
+  // ──────────────────────────────────────────────
+  // Email subscriptions
+  // ──────────────────────────────────────────────
+
+  var emailCard = page.querySelector('[data-email-prefs]');
+  if (emailCard) {
+    var allEl = emailCard.querySelector('[data-email-all]');
+    var syncEmailMuted = function () {
+      emailCard.querySelectorAll('[data-email-row]').forEach(function (row) { row.classList.toggle('is-muted', !allEl.checked); });
+    };
+    var saveEmail = function (patch, input, message) {
+      if (input) input.disabled = true;
+      return N.api('POST', '/notifications/email-preferences', patch)
+        .then(function () { toast(message, 'success'); return true; })
+        .catch(function (err) {
+          if (input) input.checked = !input.checked;
+          toast(err.message || 'Could not save your email settings.', 'error');
+          return false;
+        })
+        .then(function (ok) { if (input) input.disabled = false; syncEmailMuted(); return ok; });
+    };
+
+    allEl.addEventListener('change', function () {
+      saveEmail({ all: allEl.checked }, allEl, allEl.checked ? 'Emails are switched back on.' : 'You will not receive any more emails.');
+    });
+    emailCard.querySelectorAll('[data-email-stream]').forEach(function (input) {
+      input.addEventListener('change', function () {
+        var label = input.closest('.notif-setting-row').querySelector('strong').textContent;
+        saveEmail({ stream: input.getAttribute('data-email-stream'), subscribed: input.checked }, input,
+          (input.checked ? 'You will receive ' : 'You will no longer receive ') + label.toLowerCase() + '.');
+      });
+    });
+    emailCard.querySelectorAll('[data-email-org]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        btn.disabled = true;
+        N.api('POST', '/notifications/email-preferences', { stream: 'ORG', tenantId: btn.getAttribute('data-email-org'), subscribed: true })
+          .then(function () {
+            var li = btn.closest('li');
+            var list = li.parentNode;
+            li.remove();
+            if (!list.children.length) list.closest('.notif-setting-row').remove();
+            toast('You will receive emails from this organization again.', 'success');
+          })
+          .catch(function (err) { btn.disabled = false; toast(err.message, 'error'); });
+      });
+    });
+  }
 })();

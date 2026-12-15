@@ -123,6 +123,15 @@
           </div>
         </div>
 
+        <!-- Project costs flagged "Include in quotation" (filled by /js/quotation-costs.js) -->
+        <div class="surface-inset surface-inset-padded mt-4 hidden" id="quotable-costs" data-endpoint="/expenses/quotable">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-semibold text-primary">Project costs to quote</h3>
+            <span class="text-xs text-muted">Priced net of VAT, plus the markup set on each cost. Amounts are in your workspace currency.</span>
+          </div>
+          <div id="quotable-costs-list" class="form-stack"></div>
+        </div>
+
         <!-- Tax Classification & Pricing Mode -->
         <%
           const initQuoteTaxType = typeof defaultTaxType !== 'undefined' && defaultTaxType
@@ -179,3 +188,5 @@
     </div>
   </div>
 </div>
+
+<script src="/js/quotation-costs.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1.0' %>"></script>

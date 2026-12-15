@@ -2,6 +2,7 @@
 // Email suppression model - who asked not to receive which emails.
 // ALL / ACCOUNT / PROJECT_INVITES / ORG live in email_suppressions;
 // "platform updates" (broadcasts) live in email_unsubscribes.
+// email_consents records when someone actively subscribed to platform updates.
 // ══════════════════════════════════════════════════════════════════════
 import { query } from '../config/database';
 
@@ -62,6 +63,35 @@ export const EmailSuppressionModel = {
 
   async removePlatformUpdates(email: string): Promise<void> {
     await query(`DELETE FROM email_unsubscribes WHERE email = $1`, [norm(email)]);
+  },
+
+  /** Record that this address actively asked for platform updates (consent), and clear any opt-outs that would block them. */
+  async recordUpdatesConsent(email: string, userId: string | null, source: string): Promise<void> {
+    const e = norm(email);
+    await query(`DELETE FROM email_unsubscribes WHERE email = $1`, [e]);
+    await query(`DELETE FROM email_suppressions WHERE email = $1 AND scope = 'ALL'`, [e]);
+    await query(
+      `INSERT INTO email_consents (email, stream, user_id, source) VALUES ($1, 'PLATFORM_UPDATES', $2, $3)
+       ON CONFLICT (email, stream) DO UPDATE SET consented_at = NOW(), source = EXCLUDED.source, user_id = COALESCE(EXCLUDED.user_id, email_consents.user_id)`,
+      [e, userId, source]
+    );
+  },
+
+  /**
+   * Whether this address belongs to a platform user and currently receives platform updates.
+   * Used to decide whether an email shows "Unsubscribe" or a subtle "Get product updates" link.
+   */
+  async updatesStatus(email: string): Promise<{ isUser: boolean; subscribed: boolean }> {
+    const e = norm(email);
+    if (!e) return { isUser: false, subscribed: false };
+    const res = await query(
+      `SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = $1) AS is_user,
+              EXISTS (SELECT 1 FROM email_unsubscribes WHERE email = $1)
+                OR EXISTS (SELECT 1 FROM email_suppressions WHERE email = $1 AND scope = 'ALL') AS opted_out`,
+      [e]
+    );
+    const row = res.rows[0] || {};
+    return { isUser: Boolean(row.is_user), subscribed: !row.opted_out };
   },
 
   async status(email: string): Promise<SuppressionStatus> {

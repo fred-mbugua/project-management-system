@@ -1,10 +1,14 @@
 // ══════════════════════════════════════════════════════════════════════
 // Email preferences: unsubscribe links for every email the platform sends.
 //
-// Each email belongs to a stream. EmailService stamps every outgoing email
-// with a signed link to /e/p/<token> (plus RFC 8058 one-click headers) and
-// refuses to send to an address that unsubscribed from that stream or
-// from all email. Tokens are stateless (HMAC), so a link keeps working for
+// Each email belongs to a stream.
+//  - Optional emails (platform updates, project invitations) carry a signed
+//    unsubscribe link to /e/p/<token> (plus RFC 8058 one-click headers) and
+//    are not sent to an address that unsubscribed from that stream or from all.
+//  - Billing emails (ACCOUNT, ORG) and maintenance notices are mandatory:
+//    always sent, no unsubscribe link. Platform ones to users who don't get
+//    platform updates carry a subtle "Get product updates" link instead,
+//    which asks for consent before subscribing. Tokens are stateless (HMAC), so a link keeps working for
 // as long as the secret stays the same, and nobody can build a link for
 // someone else's address without it.
 // ══════════════════════════════════════════════════════════════════════
@@ -18,14 +22,22 @@ export const EMAIL_STREAMS: EmailStream[] = ['PLATFORM_UPDATES', 'ACCOUNT', 'PRO
 
 /** What each stream contains, phrased for the recipient. */
 export const STREAM_INFO: Record<EmailStream, { label: string; description: string }> = {
-  PLATFORM_UPDATES: { label: 'Platform updates', description: 'Product news, offers, announcements and maintenance notices.' },
-  ACCOUNT: { label: 'Account and billing emails', description: 'Subscription reminders and payment confirmations for your organization.' },
+  PLATFORM_UPDATES: { label: 'Product updates', description: 'Product news, offers, announcements and service notices.' },
+  ACCOUNT: { label: 'Billing emails', description: 'Subscription reminders, renewal invoices and payment confirmations.' },
   PROJECT_INVITES: { label: 'Project invitations', description: 'Invitations to collaborate on a project.' },
   ORG: { label: 'Emails from this organization', description: 'Invoices, receipts and payment reminders.' },
 };
 
 export interface PreferenceTokenData { email: string; stream: EmailStream; tenantId: string | null }
-export type PreferenceAction = 'stream' | 'all' | 'resubscribe-stream' | 'resubscribe-all';
+export type PreferenceAction = 'stream' | 'all' | 'resubscribe-stream' | 'resubscribe-all' | 'subscribe-updates' | 'unsubscribe-updates';
+
+/**
+ * Billing emails are always sent and can't be unsubscribed from: platform billing (ACCOUNT) and
+ * invoices, receipts and payment reminders organizations send their clients (ORG).
+ * Maintenance notices are mandatory too (EmailService `mandatory` option).
+ */
+export const MANDATORY_STREAMS: EmailStream[] = ['ACCOUNT', 'ORG'];
+export const isMandatoryStream = (stream: EmailStream | 'TEST'): boolean => (MANDATORY_STREAMS as string[]).includes(stream);
 
 function secret(): string {
   return process.env.EMAIL_LINK_SECRET || process.env.BROADCAST_LINK_SECRET || appConfig.sessionSecret;
@@ -78,6 +90,29 @@ function footerReason(stream: EmailStream, orgName?: string | null): string {
   return `You are receiving this email because you have an account on ${app}.`;
 }
 
+function insertBeforeBody(html: string, fragment: string): string {
+  const at = html.toLowerCase().lastIndexOf('</body>');
+  return at === -1 ? `${html}${fragment}` : `${html.slice(0, at)}${fragment}${html.slice(at)}`;
+}
+
+/**
+ * A subtle line inviting a user who doesn't get platform updates to subscribe.
+ * The link opens a page where they confirm (consent); nothing changes on click alone.
+ */
+export function addSubscribeFooter(html: string, url: string): string {
+  const footer =
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" data-email-subscribe="1"><tr>` +
+    `<td align="center" style="padding:12px 12px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#9ca3af">` +
+    `Want product news and offers from ${escapeHtml(appConfig.appName)}? ` +
+    `<a href="${escapeHtml(url)}" style="color:#9ca3af;text-decoration:underline">Get product updates</a>` +
+    `</td></tr></table>`;
+  return insertBeforeBody(html, footer);
+}
+
+export function addSubscribeText(text: string, url: string): string {
+  return `${String(text || '').trimEnd()}\n\n--\nWant product news and offers from ${appConfig.appName}? Get product updates: ${url}\n`;
+}
+
 /** Add the unsubscribe footer to an HTML email (before </body> when there is one). */
 export function addUnsubscribeFooter(html: string, url: string, stream: EmailStream, orgName?: string | null): string {
   const footer =
@@ -86,8 +121,7 @@ export function addUnsubscribeFooter(html: string, url: string, stream: EmailStr
     `${escapeHtml(footerReason(stream, orgName))}<br>` +
     `<a href="${escapeHtml(url)}" style="color:#6b7280;text-decoration:underline">Unsubscribe or choose which emails you get</a>` +
     `</td></tr></table>`;
-  const at = html.toLowerCase().lastIndexOf('</body>');
-  return at === -1 ? `${html}${footer}` : `${html.slice(0, at)}${footer}${html.slice(at)}`;
+  return insertBeforeBody(html, footer);
 }
 
 export function addUnsubscribeText(text: string, url: string, stream: EmailStream, orgName?: string | null): string {
@@ -101,7 +135,18 @@ function scopeOf(stream: EmailStream): SuppressionScope | 'PLATFORM_UPDATES' {
 export class EmailPreferencesService {
   /** The reason this address must not get this email, or null when sending is allowed. */
   static async blockedBy(email: string, stream: EmailStream, tenantId?: string | null): Promise<string | null> {
+    if (isMandatoryStream(stream)) return null;
     return EmailSuppressionModel.blockingScope(email, scopeOf(stream), tenantId);
+  }
+
+  /** Is this a platform user, and do they get platform updates? (decides subscribe vs. unsubscribe links) */
+  static updatesStatus(email: string): Promise<{ isUser: boolean; subscribed: boolean }> {
+    return EmailSuppressionModel.updatesStatus(email);
+  }
+
+  /** The user actively asked for platform updates: record consent and lift opt-outs. */
+  static subscribeToUpdates(email: string, opts: { userId?: string | null; source?: string } = {}): Promise<void> {
+    return EmailSuppressionModel.recordUpdatesConsent(email, opts.userId || null, opts.source || 'LINK');
   }
 
   /** True when the address stopped every email from the platform. */
@@ -119,8 +164,10 @@ export class EmailPreferencesService {
 
   /** Subscribe or unsubscribe one stream for an address. */
   static async setStream(email: string, stream: EmailStream, tenantId: string | null, subscribed: boolean, opts: { userId?: string | null; source?: string } = {}): Promise<void> {
+    // Billing emails can't be switched off.
+    if (isMandatoryStream(stream)) return;
     if (stream === 'PLATFORM_UPDATES') {
-      if (subscribed) await EmailSuppressionModel.removePlatformUpdates(email);
+      if (subscribed) await EmailSuppressionModel.recordUpdatesConsent(email, opts.userId || null, opts.source || 'LINK');
       else await EmailSuppressionModel.addPlatformUpdates(email, opts.userId || null);
       return;
     }
@@ -144,6 +191,10 @@ export class EmailPreferencesService {
         return this.setAll(data.email, false);
       case 'resubscribe-all':
         return this.setAll(data.email, true);
+      case 'subscribe-updates':
+        return this.subscribeToUpdates(data.email, { source: 'LINK' });
+      case 'unsubscribe-updates':
+        return this.setStream(data.email, 'PLATFORM_UPDATES', null, false);
     }
   }
 }

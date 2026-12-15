@@ -12,22 +12,40 @@ export const expensesAndAccounting: DocCategorySource = {
     {
       slug: 'record-expenses',
       title: 'Record expenses and supplier payments',
-      description: 'Record expenses with category, project, VAT, supplier and receipt number, and mark costs that are billable to a client.',
-      keywords: ['expense', 'cost', 'supplier', 'vendor', 'disbursement', 'receipt', 'etr', 'input vat', 'billable', 'overhead', 'spending'],
-      updated: UPDATED,
+      description: 'Record purchases, services, hires and asset costs, one-off or per period, track what is paid and add billable costs to quotations.',
+      keywords: ['expense', 'cost', 'supplier', 'vendor', 'disbursement', 'receipt', 'etr', 'input vat', 'billable', 'overhead', 'spending', 'rental', 'hire', 'ongoing cost', 'recurring expense', 'markup', 'unpaid expense'],
+      updated: '2026-12-15',
       appLink: { href: '/expenses', label: 'Open expenses' },
-      related: ['expenses-and-accounting/accounting-reports-and-vat', 'projects/project-billing-and-budget'],
+      related: ['expenses-and-accounting/accounting-reports-and-vat', 'projects/project-billing-and-budget', 'quotations/create-a-quotation', 'assets/add-an-asset'],
       body: `
 ${steps([
   `Open ${path('Expenses')} and use the ${ui('Record expense')} form.`,
-  'Enter a description and choose a category: materials, labour, transport, equipment, subcontractor, utilities, office, marketing, insurance, licences and permits, or miscellaneous.',
+  'Enter a description and choose a category, for example materials, labour, transport, equipment or subcontractor.',
   `Choose a project, or ${ui('General overhead')} for business-wide costs.`,
-  `Enter the ${ui('Gross amount')} and the ${ui('Input VAT')} on the supplier's receipt, if any.`,
-  'Add the vendor or supplier and the receipt or ETR number.',
-  `Tick ${ui('Billable to Client')} if you will recharge this cost.`,
+  `Choose the ${ui('Type of expense')}: Purchase, Service, Rental / hire, Asset usage or Other.`,
+  `Choose how it is ${ui('Charged')}: one-off, or per hour, day, week, month or year.`,
+  'Enter the amount and the input VAT on the supplier\'s receipt, if any.',
+  'Set the payment status, add the receipt or ETR number and the vendor, and choose the client billing options.',
   `Click ${ui('Record expense')}.`,
 ])}
-<p>The summary cards show <strong>total expenses</strong>, <strong>claimable input VAT</strong> and the number of records. Filter the list by date range and category.</p>
+
+<h2>One-off and per-period costs</h2>
+<p>For a one-off cost, enter the ${ui('Gross amount')} and the date incurred. For a cost charged per period, such as a generator hired per day, enter the rate, the quantity (for example 2 machines at the same rate), the VAT rate and the period from and to. The total is worked out for you.</p>
+
+<h2>Ongoing costs</h2>
+<p>For hires and subscriptions that run over time, tick ${ui('Post automatically each period')} under ${ui('Ongoing cost')}, and set a start date and, if known, an end date. One dated expense is posted for each completed period, so costs land in the right month.</p>
+<p>Manage these under ${ui('Ongoing costs')} on the Expenses page: edit one, use ${ui('Stop today')} to end it, or delete it. Once costs have been posted, the rate, basis and start date are fixed, but you can still change the end date and other details.</p>
+
+<h2>Paid and unpaid</h2>
+<p>Mark an expense ${ui('Paid')} with the date paid, or ${ui('Not paid yet')} for bills you still owe. Filter the list by type and by paid or unpaid.</p>
+
+<h2>Client billing</h2>
+<ul>
+  <li><strong>Billable to client</strong>: you will recharge this cost to the client.</li>
+  <li><strong>Include in quotation</strong>: the cost is offered when you create a quotation for the project.</li>
+  <li><strong>Markup for client (%)</strong>: added to the cost when it is quoted.</li>
+</ul>
+<p>The summary cards show <strong>total expenses</strong>, <strong>claimable input VAT</strong> and the number of records. Filter the list by date range, category, type and payment status.</p>
 ${tip('Recording input VAT here lets the Accounting page estimate your net VAT position automatically.')}
 `,
     },

@@ -4,6 +4,7 @@
      proposals, and the project's invoices (pay / download / receipts).
      Outside collaborators: read-only view + status of their own milestones.
      ═══════════════════════════════════════════════════════════════════ -->
+<% var equipList = (typeof clientEquipment !== 'undefined' && Array.isArray(clientEquipment)) ? clientEquipment : []; %>
 <%
   const isClient = accessKind === 'CLIENT';
   const taskList = Array.isArray(tasks) ? tasks : [];
@@ -66,6 +67,9 @@
     <button type="button" class="proj-tab is-active" role="tab" data-ws-tab="milestones"><span>Milestones</span><span class="proj-tab-count"><%= taskList.length %></span></button>
     <% if (isClient) { %>
       <button type="button" class="proj-tab" role="tab" data-ws-tab="billing"><span>Invoices &amp; payments</span><span class="proj-tab-count"><%= invoiceList.length %></span></button>
+      <% if (equipList.length) { %>
+      <button type="button" class="proj-tab" role="tab" data-ws-tab="equipment"><span>Your equipment</span><span class="proj-tab-count"><%= equipList.length %></span></button>
+      <% } %>
       <button type="button" class="proj-tab" role="tab" data-ws-tab="feedback"><span>Notes &amp; proposals</span><span class="proj-tab-count"><%= projectNotes.length + proposals.length %></span></button>
     <% } %>
     <button type="button" class="proj-tab" role="tab" data-ws-tab="documents"><span>Documents</span><span class="proj-tab-count"><%= docList.length %></span></button>
@@ -133,6 +137,31 @@
   </section>
 
   <% if (isClient) { %>
+    <% if (equipList.length) { %>
+    <!-- ── Equipment the client issued for this project ─── -->
+    <section class="card ws-panel" data-ws-panel="equipment">
+      <div class="card-header"><h2 class="card-title">Equipment you provided</h2></div>
+      <div class="card-body-table">
+        <div class="table-responsive">
+          <table class="table">
+            <thead><tr><th>Item</th><th>Tag / serial</th><th>Received</th><th>Expected back</th><th>Status</th></tr></thead>
+            <tbody>
+              <% equipList.forEach(function (e) { %>
+                <tr>
+                  <td data-label="Item"><strong><%= e.name %></strong><% if (e.modelName) { %><span class="text-xs text-muted block"><%= e.modelName %></span><% } %></td>
+                  <td data-label="Tag / serial"><%= e.assetTag || '—' %><% if (e.serialNumber) { %><span class="text-xs text-muted block">S/N <%= e.serialNumber %></span><% } %></td>
+                  <td data-label="Received"><%= e.receivedDate || '—' %><% if (e.receivedCondition) { %><span class="text-xs text-muted block"><%= e.receivedCondition %></span><% } %></td>
+                  <td data-label="Expected back"><%= e.expectedReturnDate || '—' %></td>
+                  <td data-label="Status"><%= e.status %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <% } %>
+
     <!-- ── Invoices & payments ──────────────────────────── -->
     <section class="card ws-panel" data-ws-panel="billing">
       <div class="card-header"><h2 class="card-title">Invoices &amp; payments</h2></div>

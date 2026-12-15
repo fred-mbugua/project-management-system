@@ -300,7 +300,7 @@ export class PlatformMaintenanceController {
         return;
       }
       const i = parsed.input;
-      const counts = await BroadcastModel.countAudience(i.emailAudience, i.emailAudienceFilters, i.emailRespectUnsubscribes);
+      const counts = await BroadcastModel.countAudience(i.emailAudience, i.emailAudienceFilters, i.emailRespectUnsubscribes, 'MAINTENANCE');
       res.json({ success: true, ...counts });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error?.message || 'Could not count the audience.' });

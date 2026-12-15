@@ -147,7 +147,8 @@ export class NotificationController {
 
   /**
    * Email subscriptions for the signed-in user's address. Body: { all: bool } or
-   * { stream: 'PLATFORM_UPDATES' | 'ACCOUNT' | 'PROJECT_INVITES' | 'ORG', tenantId?, subscribed: bool }.
+   * { stream: 'PLATFORM_UPDATES' | 'PROJECT_INVITES', subscribed: bool }. Billing streams (ACCOUNT, ORG)
+   * are always sent and can't be changed.
    */
   updateEmailPreferences = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -163,7 +164,7 @@ export class NotificationController {
         await EmailPreferencesService.setAll(email, on, 'SETTINGS');
       } else {
         const stream = String(body.stream || '') as EmailStream;
-        const allowed: EmailStream[] = ['PLATFORM_UPDATES', 'ACCOUNT', 'PROJECT_INVITES', 'ORG'];
+        const allowed: EmailStream[] = ['PLATFORM_UPDATES', 'PROJECT_INVITES'];
         const tenantId = stream === 'ORG' ? String(body.tenantId || '') : null;
         if (!allowed.includes(stream) || subscribed === undefined || (stream === 'ORG' && !tenantId)) {
           res.status(400).json({ success: false, message: 'Unknown email setting.' });

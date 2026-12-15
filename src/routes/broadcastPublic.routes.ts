@@ -49,8 +49,8 @@ hr{border:0;border-top:1px solid #e5e7eb;margin:24px 0}
 }
 
 function allEmailsForm(token: string): string {
-  return `<hr><p class="small">Want nothing at all from ${escapeHtml(appConfig.appName)}? This also stops account emails and invoices or receipts that organizations send you through ${escapeHtml(appConfig.appName)}.</p>
-    <form method="POST" action="/e/u/${escapeHtml(token)}/all"><button type="submit" class="secondary">Unsubscribe from all emails</button></form>`;
+  return `<hr><p class="small">Or stop all optional emails from ${escapeHtml(appConfig.appName)}, including project invitations. Billing emails and maintenance notices are always sent.</p>
+    <form method="POST" action="/e/u/${escapeHtml(token)}/all"><button type="submit" class="secondary">Unsubscribe from all optional emails</button></form>`;
 }
 
 router.get('/o/:file', async (req: Request, res: Response) => {
@@ -93,8 +93,8 @@ router.get('/u/:token', async (req: Request, res: Response) => {
     res.send(
       page(
         'Unsubscribed',
-        `<h1>You are unsubscribed</h1><p>${escapeHtml(recipient.email)} no longer receives platform updates and offers from ${escapeHtml(appConfig.appName)}.</p>
-         <form method="POST" action="/e/u/${escapeHtml(recipient.token)}/resubscribe"><button type="submit" class="link">Subscribe again</button></form>
+        `<h1>You are unsubscribed</h1><p>${escapeHtml(recipient.email)} no longer receives product updates and offers from ${escapeHtml(appConfig.appName)}.</p>
+         <form method="POST" action="/e/u/${escapeHtml(recipient.token)}/resubscribe"><button type="submit" class="link">Subscribe to product updates again</button></form>
          ${allEmailsForm(recipient.token)}`
       )
     );
@@ -103,8 +103,8 @@ router.get('/u/:token', async (req: Request, res: Response) => {
   res.send(
     page(
       'Unsubscribe',
-      `<h1>Unsubscribe from platform updates?</h1>
-       <p>${escapeHtml(recipient.email)} will stop receiving product news, offers and announcements from ${escapeHtml(appConfig.appName)}. Account and billing emails are not affected.</p>
+      `<h1>Unsubscribe from product updates?</h1>
+       <p>${escapeHtml(recipient.email)} will stop receiving product news, offers and announcements from ${escapeHtml(appConfig.appName)}. Billing emails and maintenance notices are always sent.</p>
        <form method="POST" action="/e/u/${escapeHtml(recipient.token)}"><button type="submit">Unsubscribe</button></form>
        ${allEmailsForm(recipient.token)}`
     )
@@ -127,7 +127,7 @@ router.post('/u/:token', async (req: Request, res: Response) => {
   res.send(
     page(
       'Unsubscribed',
-      `<h1>You have been unsubscribed</h1><p>${escapeHtml(recipient.email)} will no longer receive platform updates and offers.</p>
+      `<h1>You have been unsubscribed</h1><p>${escapeHtml(recipient.email)} will no longer receive product updates and offers.</p>
        <form method="POST" action="/e/u/${escapeHtml(recipient.token)}/resubscribe"><button type="submit" class="link">Unsubscribed by mistake? Subscribe again</button></form>
        ${allEmailsForm(recipient.token)}`
     )
@@ -141,9 +141,10 @@ router.post('/u/:token/resubscribe', async (req: Request, res: Response) => {
     res.status(404).send(page('Subscribe', '<h1>Link expired</h1>'));
     return;
   }
-  await BroadcastModel.resubscribe(recipient.email);
+  // An explicit "subscribe again" is consent: record it (this also lifts the opt-out).
+  await EmailPreferencesService.subscribeToUpdates(recipient.email, { userId: recipient.user_id || null, source: 'LINK' });
   await BroadcastModel.clearRecipientUnsubscribe(recipient.id);
-  res.send(page('Subscribed', `<h1>Welcome back</h1><p>${escapeHtml(recipient.email)} will receive platform updates again.</p>`));
+  res.send(page('Subscribed', `<h1>Welcome back</h1><p>${escapeHtml(recipient.email)} will receive product updates again. Every one of these emails has an unsubscribe link.</p>`));
 });
 
 router.post('/u/:token/all', async (req: Request, res: Response) => {
@@ -159,14 +160,14 @@ router.post('/u/:token/all', async (req: Request, res: Response) => {
 });
 
 function allDoneBody(email: string): string {
-  return `<h1>You have been unsubscribed from all emails</h1>
-    <p>${escapeHtml(email)} will not receive any more emails from ${escapeHtml(appConfig.appName)}, including invoices and receipts that organizations send through it.</p>
-    <p class="small">If you still need documents from an organization, ask them to share them another way.</p>`;
+  return `<h1>You have been unsubscribed from optional emails</h1>
+    <p>${escapeHtml(email)} will no longer receive product updates or project invitations from ${escapeHtml(appConfig.appName)}.</p>
+    <p class="small">Billing emails and maintenance notices are always sent.</p>`;
 }
 
 // ── Email preferences (every non-broadcast email links here) ──────────
 
-const ACTIONS: PreferenceAction[] = ['stream', 'all', 'resubscribe-stream', 'resubscribe-all'];
+const ACTIONS: PreferenceAction[] = ['stream', 'all', 'resubscribe-stream', 'resubscribe-all', 'subscribe-updates', 'unsubscribe-updates'];
 
 router.get('/p/:token', async (req: Request, res: Response) => {
   res.set('Cache-Control', 'no-store');
@@ -182,36 +183,41 @@ router.get('/p/:token', async (req: Request, res: Response) => {
     ]);
     const app = escapeHtml(appConfig.appName);
     const token = escapeHtml(String(req.params.token));
-    const streamLabel =
-      data.stream === 'ORG' ? `emails from ${escapeHtml(orgName || 'this organization')}` : escapeHtml(STREAM_INFO[data.stream].label.toLowerCase());
-    const streamOff =
-      data.stream === 'ORG'
-        ? status.orgs.some((o) => o.tenantId === data.tenantId)
-        : data.stream === 'ACCOUNT'
-          ? status.account
-          : data.stream === 'PROJECT_INVITES'
-            ? status.projectInvites
-            : status.platformUpdates;
+    const orgLabel = escapeHtml(orgName || 'this organization');
+    const updatesOn = !status.all && !status.platformUpdates;
     const done = String(req.query.done || '');
     const doneMsg: Record<string, string> = {
-      stream: `Done. You will no longer receive ${streamLabel}.`,
-      all: `Done. You will no longer receive any emails from ${app}.`,
-      'resubscribe-stream': `Done. You will receive ${streamLabel} again.`,
-      'resubscribe-all': `Done. Emails from ${app} are switched back on.`,
+      stream: data.stream === 'PROJECT_INVITES' ? 'Done. You will no longer receive project invitations.' : 'Done. You will no longer receive product updates.',
+      all: 'Done. You will no longer receive optional emails. Billing emails and maintenance notices are still sent.',
+      'resubscribe-stream': 'Done. You will receive project invitations again.',
+      'resubscribe-all': 'Done. Optional emails are switched back on.',
+      'subscribe-updates': 'Thanks. You are now subscribed to product updates. Every one of these emails has an unsubscribe link.',
+      'unsubscribe-updates': 'Done. You will no longer receive product updates.',
     };
     const form = (action: PreferenceAction, label: string, cls = '') =>
       `<form method="POST" action="/e/p/${token}"><input type="hidden" name="action" value="${action}"><button type="submit"${cls ? ` class="${cls}"` : ''}>${label}</button></form>`;
+    const updatesBlock = updatesOn
+      ? `<p>You receive product updates from ${app}: product news, offers, announcements and service notices.</p>${form('unsubscribe-updates', 'Unsubscribe from product updates')}`
+      : `<p>Get product updates from ${app}: product news, offers, announcements and service notices. You can unsubscribe at any time.</p>${form('subscribe-updates', 'Subscribe to product updates')}`;
 
     let body = `${doneMsg[done] ? `<p class="done" role="status">${doneMsg[done]}</p>` : ''}<h1>Email preferences</h1><p class="small">${escapeHtml(data.email)}</p>`;
-    if (status.all) {
-      body += `<p>You have unsubscribed from all emails from ${app}. Nothing is sent to this address, including invoices and receipts from organizations.</p>
-        ${form('resubscribe-all', 'Receive emails again')}`;
+    if (data.stream === 'ORG') {
+      // Links in invoices sent before billing emails became mandatory.
+      body += `<p>Invoices, receipts and payment reminders from ${orgLabel} are billing emails, so they are always sent. If you no longer do business with ${orgLabel}, contact them directly.</p>`;
+    } else if (data.stream === 'ACCOUNT') {
+      body += `<p>Billing emails (subscription reminders, renewal invoices and payment confirmations) are always sent, so your subscription never lapses without warning. Maintenance notices are always sent too.</p><hr>${updatesBlock}`;
+    } else if (data.stream === 'PLATFORM_UPDATES') {
+      body += updatesBlock;
+      body += `<hr><p class="small">Billing emails and maintenance notices are always sent.</p>`;
     } else {
-      body += streamOff
-        ? `<p>You no longer receive ${streamLabel}.</p>${form('resubscribe-stream', `Receive ${streamLabel} again`, 'link')}`
-        : `<p>Stop receiving ${streamLabel}?${data.stream === 'ORG' ? '' : ` ${escapeHtml(STREAM_INFO[data.stream].description)}`}</p>${form('stream', `Unsubscribe from ${streamLabel}`)}`;
-      body += `<hr><p class="small">Or stop every email from ${app}, including account emails and invoices or receipts that organizations send you through ${app}.</p>
-        ${form('all', 'Unsubscribe from all emails', 'secondary')}`;
+      // Project invitations
+      const invitesOff = status.all || status.projectInvites;
+      body += invitesOff
+        ? `<p>You no longer receive project invitations.</p>${status.all ? form('resubscribe-all', 'Receive optional emails again', 'link') : form('resubscribe-stream', 'Receive project invitations again', 'link')}`
+        : `<p>Stop receiving project invitations? ${escapeHtml(STREAM_INFO.PROJECT_INVITES.description)}</p>${form('stream', 'Unsubscribe from project invitations')}`;
+      if (!status.all) {
+        body += `<hr><p class="small">Or stop all optional emails from ${app}. Billing emails and maintenance notices are always sent.</p>${form('all', 'Unsubscribe from all optional emails', 'secondary')}`;
+      }
     }
     res.send(page('Email preferences', body));
   } catch (err: any) {

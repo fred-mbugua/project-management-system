@@ -6,7 +6,7 @@ import { Router } from 'express';
 import invoiceController from '../controllers/InvoiceController';
 import { requireAuth } from '../middleware/auth';
 import { resolveTenant } from '../middleware/tenant';
-import { uploadDocument } from '../middleware/upload';
+import { uploadDocument, verifyUpload } from '../middleware/upload';
 import { requireModuleAccess } from '../middleware/rbac';
 import { limiters } from '../middleware/rateLimit';
 
@@ -32,7 +32,7 @@ router.post('/:id/status', requireModuleAccess('invoices', 'manage'), invoiceCon
 router.get('/:id/edit', requireModuleAccess('invoices', 'manage'), invoiceController.showEdit);
 router.post('/:id/edit', requireModuleAccess('invoices', 'manage'), invoiceController.update);
 router.post('/:id/delete', requireModuleAccess('invoices', 'manage'), invoiceController.deleteInvoice);
-router.post('/:id/payments/manual', requireModuleAccess('invoices', 'manage'), uploadDocument.single('proofDocument'), invoiceController.recordManualPayment);
+router.post('/:id/payments/manual', requireModuleAccess('invoices', 'manage'), uploadDocument.single('proofDocument'), verifyUpload('document', (req) => `/invoices/${encodeURIComponent(String(req.params.id))}`), invoiceController.recordManualPayment);
 router.post('/:id/send-reminder', limiters.outboundMessaging, requireModuleAccess('invoices', 'manage'), invoiceController.sendReminder);
 router.post('/:id/etims/retry', requireModuleAccess('invoices', 'manage'), invoiceController.retryEtims);
 

@@ -102,6 +102,10 @@
         <i class="uil uil-folder sidebar-icon"></i>
         <span>Projects</span>
       </a>
+      <a href="/assets" class="sidebar-link<%= currentPath.startsWith('/assets') ? ' active' : '' %>" id="nav-assets">
+        <i class="uil uil-wrench sidebar-icon"></i>
+        <span>Assets</span>
+      </a>
       <% } %>
       <% if (canAccess('calendar')) { %>
       <a href="/calendar" class="sidebar-link<%= currentPath.startsWith('/calendar') ? ' active' : '' %>" id="nav-calendar">

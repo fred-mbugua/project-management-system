@@ -31,6 +31,7 @@ export const SCHEDULE: ScheduleEntry[] = [
   { job: 'cron.notificationHousekeeping', cron: '40 3 * * *', description: 'Purge old notifications & stale push tokens (03:40 daily)' },
   { job: 'cron.smsSweep', cron: '*/5 * * * *', description: 'Re-queue stuck SMS & release stale SMS billing reservations (every 5 minutes)' },
   { job: 'cron.broadcasts', cron: '* * * * *', description: 'Start scheduled email broadcasts & resume stalled ones (every minute)', runOnStart: true },
+  { job: 'cron.expensePlanAccrual', cron: '10 0 * * *', description: 'Post completed periods of ongoing expense plans (00:10 daily)', runOnStart: true },
   { job: 'cron.queueHousekeeping', cron: '20 4 * * *', description: 'Purge old failed jobs, scheduler slots & rate-limit buckets (04:20 daily)' },
 ];
 

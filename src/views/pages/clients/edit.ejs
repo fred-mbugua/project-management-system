@@ -94,4 +94,40 @@
       </form>
     </div>
   </div>
+  <!-- Equipment this client issued -->
+  <% const cAssets = typeof clientAssets !== 'undefined' ? clientAssets : []; const cMatches = typeof possibleAssetMatches !== 'undefined' ? possibleAssetMatches : []; %>
+  <div class="card mt-6">
+    <div class="card-header">
+      <h2 class="card-title">Equipment issued by this client</h2>
+      <a href="/assets/new?ownership=CLIENT&clientId=<%= encodeURIComponent(client.id) %>" class="btn btn-sm btn-secondary"><i class="uil uil-plus"></i><span>Add</span></a>
+    </div>
+    <div class="card-body">
+      <% if (cMatches.length) { %>
+        <div class="surface-inset surface-inset-padded mb-4">
+          <p class="text-sm mb-2"><strong><%= cMatches.length %> asset(s)</strong> were recorded for a client named like this one, but more than one client has that name. Tick the ones that belong to <%= client.name %>:</p>
+          <form action="/assets/link-client/<%= encodeURIComponent(client.id) %>" method="POST">
+            <% cMatches.forEach(function (a) { %>
+              <label class="form-check">
+                <input type="checkbox" name="assetIds" value="<%= a.id %>" class="form-check-input">
+                <span class="form-check-label"><%= a.name %><%= a.assetTag ? ' (' + a.assetTag + ')' : '' %>, recorded for "<%= a.pendingClientName %>"<%= a.receivedDate ? ' on ' + a.receivedDate : '' %></span>
+              </label>
+            <% }); %>
+            <button type="submit" class="btn btn-sm btn-primary mt-2">Link selected</button>
+          </form>
+        </div>
+      <% } %>
+      <% if (cAssets.length) { %>
+        <ul class="list-plain">
+          <% cAssets.forEach(function (a) { %>
+            <li class="py-1">
+              <a href="/assets/<%= a.id %>"><strong><%= a.name %></strong></a>
+              <span class="text-xs text-muted"><%= [a.assetTag, a.serialNumber ? 'S/N ' + a.serialNumber : null, a.projectCode, assetStatusLabels[a.status]].filter(Boolean).join(' · ') %></span>
+            </li>
+          <% }); %>
+        </ul>
+      <% } else if (!cMatches.length) { %>
+        <p class="text-sm text-muted">No equipment recorded from this client.</p>
+      <% } %>
+    </div>
+  </div>
 </div>

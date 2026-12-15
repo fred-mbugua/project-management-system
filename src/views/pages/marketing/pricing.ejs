@@ -38,15 +38,15 @@
 
 <section class="page-hero">
   <div class="wrap">
-    <h1 class="hero-title">Pay for a plan, or pay per document</h1>
+    <h1 class="hero-title">Pay for a plan, or pay per single document</h1>
     <p
       class="hero-desc"
-      data-copy-kes="Plans are billed monthly in KES and differ only in team size, active projects and storage. Every feature is in every plan. Each one starts with a 30-day trial."
-      data-copy-usd="Plans are billed monthly in USD and differ only in team size, active projects and storage. Every feature is in every plan. Each one starts with a 30-day trial."
+      data-copy-kes="Plans are billed monthly in KES and scale only by team seats, active projects and storage. Every feature is unlocked in every plan, starting with a 30-day free trial and no credit card required."
+      data-copy-usd="Plans are billed monthly in USD and scale only by team seats, active projects and storage. Every feature is unlocked in every plan, starting with a 30-day free trial and no credit card required."
     >
       <%= isUsd
-        ? 'Plans are billed monthly in USD and differ only in team size, active projects and storage. Every feature is in every plan. Each one starts with a 30-day trial.'
-        : 'Plans are billed monthly in KES and differ only in team size, active projects and storage. Every feature is in every plan. Each one starts with a 30-day trial.' %>
+        ? 'Plans are billed monthly in USD and scale only by team seats, active projects and storage. Every feature is unlocked in every plan, starting with a 30-day free trial and no credit card required.'
+        : 'Plans are billed monthly in KES and scale only by team seats, active projects and storage. Every feature is unlocked in every plan, starting with a 30-day free trial and no credit card required.' %>
     </p>
     <div class="pricing-currency-bar">
       <div class="currency-toggle" role="group" aria-label="Pricing display currency">
@@ -89,15 +89,15 @@
             <span class="plan-cycle">/ <%= (plan.frequency || 'monthly').toLowerCase() %></span>
           </div>
           <ul class="plan-features-list">
-            <li class="plan-feature-item"><i class="uil uil-check"></i><span><strong><%= plan.maxUsers %></strong> <%= plan.maxUsers === 1 ? 'team member' : 'team members' %></span></li>
-            <li class="plan-feature-item"><i class="uil uil-check"></i><span><strong><%= plan.maxProjects %></strong> active projects</span></li>
-            <li class="plan-feature-item"><i class="uil uil-check"></i><span><strong><%= fmtPricingStorage(plan.maxStorageMb) %></strong> file storage</span></li>
-            <li class="plan-feature-item"><i class="uil uil-check"></i><span><strong><%= plan.freePlatformEmailsPerMonth ?? 50 %></strong> platform emails and <strong><%= plan.freePlatformWhatsappPerMonth ?? 20 %></strong> WhatsApp messages a month</span></li>
-            <li class="plan-feature-item"><i class="uil uil-check"></i><span>Unlimited invoices and quotations</span></li>
-            <li class="plan-feature-item"><i class="uil uil-check"></i><span>Gantt charts and calendar sync</span></li>
+            <li class="plan-feature-item"><i class="uil uil-check" aria-hidden="true"></i><span><strong><%= plan.maxUsers %></strong> <%= plan.maxUsers === 1 ? 'team member' : 'team members' %></span></li>
+            <li class="plan-feature-item"><i class="uil uil-check" aria-hidden="true"></i><span><strong><%= plan.maxProjects %></strong> active projects with Gantt charts</span></li>
+            <li class="plan-feature-item"><i class="uil uil-check" aria-hidden="true"></i><span><strong><%= fmtPricingStorage(plan.maxStorageMb) %></strong> file storage</span></li>
+            <li class="plan-feature-item"><i class="uil uil-check" aria-hidden="true"></i><span><strong><%= plan.freePlatformEmailsPerMonth ?? 50 %></strong> platform emails and <strong><%= plan.freePlatformWhatsappPerMonth ?? 20 %></strong> WhatsApp messages / mo</span></li>
+            <li class="plan-feature-item"><i class="uil uil-check" aria-hidden="true"></i><span>Unlimited invoices and quotations (all 8 templates)</span></li>
+            <li class="plan-feature-item"><i class="uil uil-check" aria-hidden="true"></i><span>160 currencies, payment links and calendar sync</span></li>
           </ul>
-          <a href="/auth/register?plan=<%= plan.id %>" class="btn-plan <%= isPopular ? 'btn-plan-primary' : 'btn-plan-outline' %>" id="btn-pricing-<%= plan.tier.toLowerCase() %>">
-            Start 30-day trial
+          <a href="/auth/register?plan=<%= plan.id %>" class="btn-plan <%= isPopular ? 'btn-plan-primary' : 'btn-plan-outline' %>" id="btn-pricing-<%= plan.tier.toLowerCase() %>" data-loading-link="Opening…">
+            <span>Start 30-day free trial</span>
           </a>
         </div>
       <% }); %>
@@ -105,9 +105,9 @@
   </div>
   <p
     class="pricing-foot"
-    data-copy-kes="Pay by M-Pesa, card or PayPal. Change or cancel your plan from workspace settings."
-    data-copy-usd="Pay by card, PayPal or M-Pesa. Change or cancel your plan from workspace settings."
-  ><%= isUsd ? 'Pay by card, PayPal or M-Pesa. Change or cancel your plan from workspace settings.' : 'Pay by M-Pesa, card or PayPal. Change or cancel your plan from workspace settings.' %></p>
+    data-copy-kes="Pay by M-Pesa, card or PayPal. Change or cancel your plan anytime from workspace settings — zero due today."
+    data-copy-usd="Pay by card, PayPal or M-Pesa. Change or cancel your plan anytime from workspace settings — zero due today."
+  ><%= isUsd ? 'Pay by card, PayPal or M-Pesa. Change or cancel your plan anytime from workspace settings — zero due today.' : 'Pay by M-Pesa, card or PayPal. Change or cancel your plan anytime from workspace settings — zero due today.' %></p>
 </section>
 
 <% if (ppd && ppd.enabled) { %>
@@ -123,17 +123,17 @@
       <div>
         <h2>Pay per document</h2>
         <p>
-          No subscription. Create one invoice or one quotation, pay for it on demand, and download or share it.
-          You get the same templates, colours and currencies as subscribers, and the document stays in your
-          history.
+          No subscription required. Create one invoice or quotation, pay for that PDF on demand, and keep it
+          in your searchable history. Includes all 8 templates, custom colours and all 160 currencies.
         </p>
       </div>
       <div class="ppd-prices">
-        <div class="ppd-price"><span>One invoice</span><strong data-price-kes="<%= ppdInvKes %>" data-price-usd="<%= ppdInvUsd %>"><%= isUsd ? ppdInvUsd : ppdInvKes %></strong></div>
-        <div class="ppd-price"><span>One quotation</span><strong data-price-kes="<%= ppdQuoKes %>" data-price-usd="<%= ppdQuoUsd %>"><%= isUsd ? ppdQuoUsd : ppdQuoKes %></strong></div>
+        <div class="ppd-price"><span>One invoice PDF</span><strong data-price-kes="<%= ppdInvKes %>" data-price-usd="<%= ppdInvUsd %>"><%= isUsd ? ppdInvUsd : ppdInvKes %></strong></div>
+        <div class="ppd-price"><span>One quotation PDF</span><strong data-price-kes="<%= ppdQuoKes %>" data-price-usd="<%= ppdQuoUsd %>"><%= isUsd ? ppdQuoUsd : ppdQuoKes %></strong></div>
         <% if (ppd.freeEmails || ppd.freeWhatsapp) { %>
-          <span class="ppd-note">Includes <%= ppd.freeEmails %> platform emails and <%= ppd.freeWhatsapp %> WhatsApp messages a month.</span>
+          <span class="ppd-note">Includes <%= ppd.freeEmails %> platform emails and <%= ppd.freeWhatsapp %> WhatsApp messages per month.</span>
         <% } %>
+        <a href="/auth/register?plan=pay_per_doc" class="btn-hero-secondary mk-justify-center" data-loading-link="Opening…"><span>Start with pay-per-document</span></a>
       </div>
     </div>
   </div>
@@ -144,6 +144,7 @@
   <div class="wrap">
     <div class="section-header">
       <h2 class="section-title">Compare plans</h2>
+      <p class="section-desc">Every feature is included across all plans.</p>
     </div>
 
     <div class="comparison-table-card">
@@ -191,14 +192,14 @@
             </tr>
             <%- includedRow('Invoices and quotations', 'Unlimited') %>
             <%- includedRow('Invoice and quotation templates', 'All 8') %>
-            <%- includedRow('Custom document colours', 'Included') %>
-            <%- includedRow('Currencies', 'All 160') %>
+            <%- includedRow('Custom brand logo & colours', 'Included') %>
+            <%- includedRow('World currencies', 'All 160') %>
             <%- includedRow('Payment links by WhatsApp, SMS and email', 'Included') %>
             <%- includedRow('M-Pesa STK Push, Paybill/Till and card', 'Included') %>
-            <%- includedRow('Full invoice and quotation history', 'From day one') %>
-            <%- includedRow('Gantt charts with dependencies', 'Included') %>
-            <%- includedRow('Google Calendar and iCal feeds', 'Included') %>
-            <%- includedRow('Role and project-level team permissions', 'Included') %>
+            <%- includedRow('Permanent invoice & quotation history', 'From day one') %>
+            <%- includedRow('Interactive Gantt charts & 7 export formats', 'Included') %>
+            <%- includedRow('Google Calendar & Apple/Outlook iCal feeds', 'Included') %>
+            <%- includedRow('Role & project-level team permissions', 'Included') %>
             <%- includedRow('Recurring maintenance and SLAs', 'Included') %>
             <%- includedRow('Expenses, VAT summary and audit log', 'Included') %>
           </tbody>
@@ -208,16 +209,44 @@
   </div>
 </section>
 
-<section class="cta-banner-section mk-pt-88">
+<section class="section" id="faq">
+  <div class="wrap faq-layout">
+    <div>
+      <h2 class="section-title">Questions</h2>
+      <p class="section-desc">Common questions about trials, currency and billing.</p>
+    </div>
+
+    <div class="faq-container">
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Do I have to enter a credit card or M-Pesa details to start the trial?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer">No. Create your account with Google or email and start your 30-day trial immediately with zero payment details required upfront.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>What happens to my quotations and invoices when the 30-day trial ends?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer is-collapsed">Nothing is deleted. Your workspace switches cleanly to view-only until you activate a monthly plan, and you can still generate individual pay-per-document invoices or quotations anytime.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Can I pay in USD from outside Kenya, or KES inside Kenya?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer is-collapsed">Yes. Kenyan teams can pay smoothly via M-Pesa STK Push or Paybill, while international teams can pay in USD by Visa/Mastercard or PayPal.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Can I upgrade or cancel my plan later?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer is-collapsed">Yes. Upgrade when you add more team members or active projects, or cancel anytime directly inside workspace settings — no phone calls or lock-in contracts.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-banner-section">
   <div class="wrap">
     <div class="cta-banner-card">
       <div>
-        <h2>Try any plan for 30 days</h2>
-        <p>Start on the plan that fits your team now and move up when you add people or projects.</p>
+        <h2>Try any plan free for 30 days</h2>
+        <p>Start on the plan that fits your team and move up when you add people or projects.</p>
       </div>
-      <a href="/auth/register" class="btn-hero-primary">
-        <span>Create a workspace</span>
-        <i class="uil uil-arrow-right"></i>
+      <a href="/auth/register" class="btn-hero-primary" data-loading-link="Opening…">
+        <span>Start 30-day free trial</span>
+        <i class="uil uil-arrow-right" aria-hidden="true"></i>
       </a>
     </div>
   </div>

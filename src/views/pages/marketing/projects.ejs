@@ -2,140 +2,157 @@
 <section class="hero">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <h1 class="hero-title">Plan the work, share it with your team, bill for it</h1>
+      <h1 class="hero-title">Plan the timeline, coordinate your team, and bill from one workspace</h1>
       <p class="hero-desc">
-        Tasks, a Gantt chart, deadlines in your calendar, and the project's invoices and costs on the same page.
-        Bring your team in and control what each person can see.
+        Run tasks on an interactive Gantt chart, sync deadlines to Google Calendar, Apple Calendar or Outlook,
+        set role-based access per project, track the equipment on site, and keep budgets beside client quotations and invoices.
       </p>
       <div class="hero-cta-group">
-        <a href="/auth/register" class="btn-hero-primary" id="btn-projects-start">
-          <span>Create a workspace</span>
-          <i class="uil uil-arrow-right"></i>
+        <a href="/auth/register" class="btn-hero-primary" id="btn-projects-start" data-loading-link="Opening…">
+          <span>Start 30-day free trial</span>
+          <i class="uil uil-arrow-right" aria-hidden="true"></i>
         </a>
-        <a href="/pricing" class="btn-hero-secondary">Compare plans</a>
+        <a href="/auth/google" class="btn-hero-google" id="btn-projects-google" data-loading-link="Connecting to Google…">
+          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </a>
       </div>
+      <p class="hero-note">30-day free trial, no card required. Export Gantt charts to PDF, PNG, Excel and MS Project.</p>
     </div>
 
-    <div class="hero-visual" aria-hidden="true">
-      <div class="mock">
-        <div class="mock-bar">
-          <strong>Clinic booking system</strong>
-          <span class="gantt-zoom"><span>Week</span><span class="is-on">Month</span><span>Quarter</span></span>
-        </div>
-        <div class="gantt">
-          <div class="gantt-head">
-            <div>Task</div>
-            <div class="gantt-weeks"><span>Oct</span><span>Nov</span><span>Dec</span><span>Jan</span><span>Feb</span><span>Mar</span></div>
-          </div>
-          <div class="gantt-row"><div class="gantt-name">Requirements</div><div class="gantt-track"><span class="gantt-bar is-done mk-l-1 mk-w-15"></span></div></div>
-          <div class="gantt-row"><div class="gantt-name">Patient portal</div><div class="gantt-track"><span class="gantt-bar is-done mk-l-14 mk-w-22"></span></div></div>
-          <div class="gantt-row"><div class="gantt-name">SMS reminders</div><div class="gantt-track"><span class="gantt-bar is-active mk-l-30 mk-w-24"></span><span class="gantt-today mk-l-44"></span></div></div>
-          <div class="gantt-row"><div class="gantt-name">Billing module</div><div class="gantt-track"><span class="gantt-bar mk-l-40 mk-w-28"></span><span class="gantt-today mk-l-44"></span></div></div>
-          <div class="gantt-row"><div class="gantt-name">Staff training</div><div class="gantt-track"><span class="gantt-bar is-planned mk-l-66 mk-w-14"></span></div></div>
-          <div class="gantt-row"><div class="gantt-name">Launch</div><div class="gantt-track"><span class="gantt-ms mk-l-82"></span></div></div>
-        </div>
-      </div>
+    <div class="hero-visual">
+      <%- include('../../partials/marketing-screenshot', {
+        src: '/images/screenshots/gantt-chart.webp',
+        alt: 'Interactive Gantt chart showing project schedule, colour-coded task bars, dependency arrows, completion bar and Today marker',
+        pathLabel: 'Projects / PRJ-2026-019 / Gantt',
+        title: 'Interactive Project Gantt Chart',
+        caption: 'Drag tasks to reschedule, trace dependency arrows, filter by assignee, and export to PDF, PNG or Excel.',
+        eager: true
+      }) %>
     </div>
   </div>
 </section>
 
-<section class="section section-alt">
-  <div class="wrap">
-    <div class="feature-row">
-      <div class="feature-row-copy">
-        <span class="row-label">Gantt chart</span>
-        <h2>Reschedule by dragging, not by editing dates</h2>
-        <p>
-          Every task with a start and end date appears on the project's Gantt chart. Move a bar to shift it,
-          stretch it to change how long it takes, and set which tasks have to finish first.
-        </p>
-        <ul class="checklist">
-          <li>Day, week, month and quarter zoom, plus fit-to-project and jump-to-today</li>
-          <li>Arrows show dependencies, and overlapping work is flagged</li>
-          <li>Milestones, colour-coded status and a summary bar for the whole project</li>
-          <li>Search the chart by task, status or assignee</li>
-        </ul>
-      </div>
-      <div class="feature-row-visual" aria-hidden="true">
-        <div class="mock">
-          <div class="mock-bar"><strong>Task</strong><span>Billing module</span></div>
-          <div class="mock-body">
-            <div class="currency-list">
-              <div class="currency-row mk-row-label-110"><span class="currency-name">Assignee</span><span class="currency-amt">Achieng Otieno</span></div>
-              <div class="currency-row mk-row-label-110"><span class="currency-name">Dates</span><span class="currency-amt">02 Dec → 18 Jan</span></div>
-              <div class="currency-row mk-row-label-110"><span class="currency-name">Depends on</span><span class="currency-amt">Patient portal</span></div>
-              <div class="currency-row mk-row-label-110"><span class="currency-name">Estimate</span><span class="currency-amt">64 h · 22 h logged</span></div>
-              <div class="currency-row mk-row-label-110"><span class="currency-name">Status</span><span><span class="pill is-accent">In progress</span></span></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+<section class="facts" aria-label="Project management highlights">
+  <div class="wrap facts-grid">
+    <div class="fact"><div class="fact-value">4 views</div><div class="fact-label">Day, Week, Month &amp; Quarter Gantt</div></div>
+    <div class="fact"><div class="fact-value">7 exports</div><div class="fact-label">PDF, PNG, SVG, Excel, CSV, XML</div></div>
+    <div class="fact"><div class="fact-value">Live sync</div><div class="fact-label">Google, Apple &amp; Outlook calendars</div></div>
+    <div class="fact"><div class="fact-value">Scoped</div><div class="fact-label">per-role and per-project access</div></div>
   </div>
 </section>
 
 <section class="section">
   <div class="wrap">
-    <div class="feature-row is-flipped">
+    <!-- Row 1: Tasks, Budget & Health Strip -->
+    <div class="feature-row">
       <div class="feature-row-copy">
-        <span class="row-label">Calendar integrations</span>
-        <h2>Deadlines show up in the calendar you already use</h2>
+        <span class="row-label">Project workspace</span>
+        <h2>Budget, progress, tasks and billing on one screen</h2>
         <p>
-          Connect Google Calendar and task due dates, project milestones, invoice due dates and maintenance
-          renewals are added for you. Use Apple Calendar or Outlook instead? Subscribe to your private feed.
+          Keep each project’s budget, % invoiced, unpaid balance, tasks, estimated vs. actual hours, files
+          and client billing linked together instead of spread across separate tools.
         </p>
         <ul class="checklist">
-          <li>Google Calendar sync without duplicate events</li>
-          <li>A private iCal feed for Apple Calendar, Outlook, Thunderbird and Nextcloud</li>
-          <li>Choose which event types go into the feed, and reset its link at any time</li>
-          <li>Download any single event as an .ics file</li>
+          <li>Metrics strip: Budget, Task progress %, Invoiced vs. Unpaid, and Delivery window</li>
+          <li>Assign deliverables with priorities, due dates, and estimated vs. logged hours</li>
+          <li>Store contracts, specs and deliverables directly inside the project</li>
+          <li>Share progress with clients without exposing internal expenses or team rates</li>
         </ul>
       </div>
-      <div class="feature-row-visual" aria-hidden="true">
-        <div class="mock">
-          <div class="mock-bar"><strong>Calendar integrations</strong></div>
-          <div class="mock-body">
-            <div class="cal-sources">
-              <div class="cal-source"><div><strong>Google Calendar</strong><small>wanjiru@kilimastudio.co.ke</small></div><span class="pill is-paid">Connected</span></div>
-              <div class="cal-source"><div><strong>Apple Calendar / Outlook</strong><small>Private iCal subscription link</small></div><span class="pill">Copy link</span></div>
-            </div>
-            <div class="cal-events">
-              <div class="cal-event"><time>Dec 16</time><span>Task due: API build</span></div>
-              <div class="cal-event is-inv"><time>Dec 30</time><span>Invoice due: INV-2026-0142</span></div>
-              <div class="cal-event is-sla"><time>Jan 01</time><span>Maintenance renewal: Amani Clinics</span></div>
-              <div class="cal-event"><time>Jan 18</time><span>Milestone: Client sign-off</span></div>
-            </div>
-          </div>
-        </div>
+      <div class="feature-row-visual">
+        <%- include('../../partials/marketing-screenshot', {
+          src: '/images/screenshots/project-overview.webp',
+          alt: 'Project workspace showing Cold-Room Telemetry Portal budget, tasks progress, invoiced totals and assigned deliverables with logged hours',
+          pathLabel: 'Projects / PRJ-2026-019',
+          title: 'Project Overview & Deliverables',
+          caption: 'Budget vs. invoiced metrics, task progress bar, assignees, and estimated vs. actual hours.'
+        }) %>
       </div>
     </div>
 
-    <div class="feature-row">
+    <!-- Row 2: Calendar Integrations -->
+    <div class="feature-row is-flipped">
       <div class="feature-row-copy">
-        <span class="row-label">Team collaboration</span>
-        <h2>Work on projects and invoices together</h2>
+        <span class="row-label">Calendar sync</span>
+        <h2>Deadlines show up in the calendar you already use</h2>
         <p>
-          Add the people you work with to your workspace. Assign them tasks, let them raise invoices and
-          quotations, and decide module by module whether they can view, manage or not see something at all.
+          Track project milestones, task due dates, invoice due dates and maintenance renewals on one
+          calendar — synced to Google Calendar or subscribed from Apple Calendar and Outlook.
         </p>
         <ul class="checklist">
-          <li>Give access to every project, or only the projects someone is assigned to</li>
-          <li>Separate permissions for projects, invoices, quotations, clients, expenses and more</li>
-          <li>The audit log shows who changed what, and when</li>
+          <li>Direct Google Calendar sync without duplicate events</li>
+          <li>Private iCal (.ics) feed for Apple Calendar, Outlook and Thunderbird</li>
+          <li>Inspect all tasks, invoice due dates and meetings scheduled on any date</li>
+          <li>Export the schedule or any single event as an .ics file</li>
         </ul>
       </div>
-      <div class="feature-row-visual" aria-hidden="true">
-        <div class="mock">
-          <div class="mock-bar"><strong>Team</strong><span>4 of 5 seats</span></div>
-          <div class="mock-body">
-            <div class="team-list">
-              <div class="team-row"><span class="avatar mk-bg-c85206">WK</span><div><strong>Wanjiru Kamau</strong><small>Owner · all projects</small></div><span class="pill">Admin</span></div>
-              <div class="team-row"><span class="avatar mk-bg-0f766e">AO</span><div><strong>Achieng Otieno</strong><small>3 assigned projects</small></div><span class="pill">Developer</span></div>
-              <div class="team-row"><span class="avatar mk-bg-1e3a5f">BM</span><div><strong>Brian Mwangi</strong><small>Invoices, quotations, clients</small></div><span class="pill">Accounts</span></div>
-              <div class="team-row"><span class="avatar">JN</span><div><strong>Joy Njeri</strong><small>2 assigned projects · view only</small></div><span class="pill">Designer</span></div>
-            </div>
-          </div>
-        </div>
+      <div class="feature-row-visual">
+        <%- include('../../partials/marketing-screenshot', {
+          src: '/images/screenshots/calendar-sync.webp',
+          alt: 'Operations calendar showing December schedule, Day Inspector with task deadlines and invoice due dates, Google Calendar connected and Apple/Outlook iCal feed',
+          pathLabel: 'Calendar',
+          title: 'Operations Calendar & Sync',
+          caption: 'Filter Projects, Tasks, Invoices and Maintenance with live Google Calendar and iCal sync.'
+        }) %>
+      </div>
+    </div>
+
+    <!-- Row 3: Project assets -->
+    <div class="feature-row">
+      <div class="feature-row-copy">
+        <span class="row-label">Project assets</span>
+        <h2>Know where every piece of equipment is, including the client's</h2>
+        <p>
+          Keep a register of the laptops, tools, meters and devices used on each project. Record your own
+          equipment and equipment a client issued to you, who is holding it, and when it has to go back.
+        </p>
+        <ul class="checklist">
+          <li>Mark each asset as yours or issued by a client, with tag, serial, model and condition received</li>
+          <li>Record client equipment before the client is added; it links once you add them</li>
+          <li>Assign to a team member, bring back, or return to the client with a full custody history</li>
+          <li>Import from Excel or CSV and export the register to CSV, Excel or PDF</li>
+        </ul>
+      </div>
+      <div class="feature-row-visual">
+        <%- include('../../partials/marketing-screenshot', {
+          src: '/images/screenshots/project-assets.webp',
+          alt: 'Assets register showing own and client-issued equipment with tags, serial numbers, owners, projects, holders and statuses',
+          pathLabel: 'Assets',
+          title: 'Project Asset Register',
+          caption: 'Own and client-issued equipment, who holds it, which project it is on, and what is still to be returned.'
+        }) %>
+      </div>
+    </div>
+
+    <!-- Row 4: Team Collaboration & Permissions -->
+    <div class="feature-row is-flipped">
+      <div class="feature-row-copy">
+        <span class="row-label">Team permissions</span>
+        <h2>Control what each team member sees across projects</h2>
+        <p>
+          Add project managers, accountants, developers and remote contractors to one workspace. Set
+          module-level permissions and restrict members to only their assigned projects when needed.
+        </p>
+        <ul class="checklist">
+          <li>Roles: Owner, Project Manager, Accountant, Team Member and Client Viewer</li>
+          <li>Switch between "All projects" and "Assigned only" per member</li>
+          <li>Track hourly rates, M-Pesa payout details and workspace audit history</li>
+        </ul>
+      </div>
+      <div class="feature-row-visual">
+        <%- include('../../partials/marketing-screenshot', {
+          src: '/images/screenshots/team-permissions.webp',
+          alt: 'Team directory showing Kenyan and international team members with roles, All projects vs Assigned only scope badges, hourly rates and active statuses',
+          pathLabel: 'Team',
+          title: 'Team Directory & Permissions',
+          caption: 'Manage roles, project visibility scopes, hourly rates and active access across distributed teams.'
+        }) %>
       </div>
     </div>
   </div>
@@ -148,43 +165,75 @@
     </div>
     <div class="detail-grid">
       <div class="detail">
-        <h3><i class="uil uil-check-square"></i> Tasks</h3>
-        <p>Priorities, due dates, assignees, and estimated against actual hours.</p>
+        <h3><i class="uil uil-sliders-v-alt" aria-hidden="true"></i> Drag-and-drop Gantt</h3>
+        <p>Shift start dates, resize durations and link task dependencies directly on the timeline.</p>
       </div>
       <div class="detail">
-        <h3><i class="uil uil-money-withdraw"></i> Budget and expenses</h3>
-        <p>Log supplier costs and claimable VAT against the project and compare spend with budget.</p>
+        <h3><i class="uil uil-money-withdraw" aria-hidden="true"></i> Expenses &amp; VAT</h3>
+        <p>Log purchases, services and hires one-off or per hour, day or month, post ongoing costs automatically, and add billable costs to a quotation.</p>
       </div>
       <div class="detail">
-        <h3><i class="uil uil-receipt"></i> Project billing</h3>
-        <p>Quotations and invoices for the project in one list, with what's been paid and what's still owed.</p>
+        <h3><i class="uil uil-receipt" aria-hidden="true"></i> Linked billing</h3>
+        <p>Raise quotations and milestone invoices from the project so billed and unpaid totals stay visible.</p>
       </div>
       <div class="detail">
-        <h3><i class="uil uil-paperclip"></i> Files</h3>
-        <p>Upload contracts, designs and documents to the project and preview them in the browser.</p>
+        <h3><i class="uil uil-paperclip" aria-hidden="true"></i> Project files</h3>
+        <p>Upload signed contracts, briefs and site reports and preview them in the browser.</p>
       </div>
       <div class="detail">
-        <h3><i class="uil uil-wrench"></i> Maintenance and SLAs</h3>
-        <p>After handover, keep the client on a retainer that invoices itself on schedule.</p>
+        <h3><i class="uil uil-wrench" aria-hidden="true"></i> Maintenance &amp; SLAs</h3>
+        <p>Move completed projects onto recurring monthly or quarterly retainers that invoice on schedule.</p>
       </div>
       <div class="detail">
-        <h3><i class="uil uil-history"></i> Activity log</h3>
-        <p>A searchable record of edits, billing updates and sign-ins across the workspace.</p>
+        <h3><i class="uil uil-history" aria-hidden="true"></i> Activity log</h3>
+        <p>Every task edit, file upload, permission change and invoice update is recorded with timestamps.</p>
       </div>
     </div>
   </div>
 </section>
 
-<section class="cta-banner-section mk-pt-88">
+<section class="section" id="faq">
+  <div class="wrap faq-layout">
+    <div>
+      <h2 class="section-title">Questions</h2>
+      <p class="section-desc">How schedules, permissions and billing work together.</p>
+    </div>
+
+    <div class="faq-container">
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Can I export the Gantt chart to send to clients or stakeholders?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer">Yes. Export any project Gantt chart directly from the toolbar as PDF (auto-fit, landscape or A3), high-resolution PNG/JPEG, scalable SVG, Excel (.xlsx), CSV, JSON or Microsoft Project (.xml).</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Can I restrict contractors or developers to only their assigned projects?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer is-collapsed">Yes. Every team member has a Project Scope setting ("All projects" or "Assigned only") plus granular module permissions, so contractors can manage their tasks without viewing company revenue, invoices or other clients.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>How do projects connect to quotations and invoices?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer is-collapsed">Link any quotation, invoice or supplier expense to a project. The project header immediately shows Budget vs. % Invoiced and Unpaid Balance, so you always know whether work is staying profitable.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Can I track equipment a client lends us for a project?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer is-collapsed">Yes. Add it as an asset issued by the client, with its tag, serial number, condition and expected return date. You can record it before the client is in the system, and it links when you add them. When the work ends, record the return and who received it back.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Does Google Calendar sync work for invoices and tasks too?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer is-collapsed">Yes. Choose which categories sync (Projects, Tasks, Invoice due dates, Maintenance renewals and Custom events) to Google Calendar or your private Apple Calendar / Outlook iCal subscription link.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-banner-section">
   <div class="wrap">
     <div class="cta-banner-card">
       <div>
-        <h2>Put your next project on a timeline</h2>
-        <p>Create a workspace, add your team, and build the Gantt chart from your first tasks.</p>
+        <h2>Put your next project on one timeline</h2>
+        <p>Start a 30-day free trial, add your tasks and team, and link your project billing in minutes.</p>
       </div>
-      <a href="/auth/register" class="btn-hero-primary">
-        <span>Create a workspace</span>
-        <i class="uil uil-arrow-right"></i>
+      <a href="/auth/register" class="btn-hero-primary" data-loading-link="Opening…">
+        <span>Start 30-day free trial</span>
+        <i class="uil uil-arrow-right" aria-hidden="true"></i>
       </a>
     </div>
   </div>

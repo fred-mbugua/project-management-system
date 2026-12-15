@@ -5,7 +5,7 @@ import smsSettingsController from '../controllers/SmsSettingsController';
 import { requireAuth } from '../middleware/auth';
 import { resolveTenant } from '../middleware/tenant';
 import { requireModuleAccess } from '../middleware/rbac';
-import { uploadLogo } from '../middleware/upload';
+import { uploadLogo, verifyUpload } from '../middleware/upload';
 import { limiters } from '../middleware/rateLimit';
 
 const router = Router();
@@ -41,7 +41,7 @@ const handleLogoUpload = (req: Request, res: Response, next: NextFunction) => {
   });
 };
 
-router.post('/', requireModuleAccess('settings', 'manage'), handleLogoUpload, settingsController.update);
+router.post('/', requireModuleAccess('settings', 'manage'), handleLogoUpload, verifyUpload('image', () => '/settings'), settingsController.update);
 router.post('/test-payment', requireModuleAccess('settings', 'manage'), settingsController.testPaymentConfig);
 router.post('/register-c2b', requireModuleAccess('settings', 'manage'), settingsController.registerC2bUrls);
 router.post('/etims/activate', requireModuleAccess('settings', 'manage'), settingsController.activateEtims);

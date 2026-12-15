@@ -1,4 +1,4 @@
-<!-- Quotation Feature Page -->
+<!-- Free Quotation Generator Landing Page -->
 <%
   var ppd = (typeof payPerDoc !== 'undefined' && payPerDoc) ? payPerDoc : null;
   var quoIsUsd = typeof pricingCurrency !== 'undefined' && pricingCurrency === 'USD';
@@ -16,139 +16,289 @@
 <section class="hero">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <h1 class="hero-title">Quotations that turn into invoices when the client says yes</h1>
+      <h1 class="hero-title">Create branded PDF quotations and convert them to invoices in one click</h1>
       <p class="hero-desc">
-        Itemised quotes in your brand colours and any currency, with a validity date. When the client
-        accepts, convert it to an invoice. Nothing gets typed twice.
+        Build itemised, tax-ready quotations in KES, USD, GBP, EUR or any of 160 currencies. Apply your logo
+        and colours across 8 templates, download the PDF, and turn approved quotes into payable invoices
+        without retyping a line.
       </p>
       <div class="hero-cta-group">
-        <a href="/auth/register" class="btn-hero-primary" id="btn-quotations-start">
-          <span>Create a quotation</span>
-          <i class="uil uil-arrow-right"></i>
+        <a href="/auth/register" class="btn-hero-primary" id="btn-quotations-start" data-loading-link="Opening…">
+          <span>Create a quotation free</span>
+          <i class="uil uil-arrow-right" aria-hidden="true"></i>
         </a>
-        <a href="/pricing" class="btn-hero-secondary">See pricing</a>
+        <a href="/auth/google" class="btn-hero-google" id="btn-quotations-google" data-loading-link="Connecting to Google…">
+          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </a>
       </div>
-      <p class="hero-note">Only need one? Pay for a single quotation on demand<% if (ppd && ppd.enabled) { %>, <span data-price-kes="<%= quoPpdKes %>" data-price-usd="<%= quoPpdUsd %>"><%= quoIsUsd ? quoPpdUsd : quoPpdKes %></span><% } %>.</p>
+      <p class="hero-note">30-day free trial with unlimited quotations and PDF downloads. No card required.</p>
     </div>
 
-    <div class="hero-visual" aria-hidden="true">
-      <div class="mock">
-        <div class="doc mk-accent-1e3a5f">
-          <div class="doc-head">
-            <div class="doc-brand">
-              <div class="doc-logo"></div>
-              <div><strong>Nyota Interiors</strong><span>Kampala, Uganda</span></div>
-            </div>
-            <div class="doc-title"><strong>QUOTATION</strong><span>QT-2026-0057</span></div>
+    <div class="hero-visual">
+      <%- include('../../partials/marketing-screenshot', {
+        src: '/images/screenshots/quotation-detail.webp',
+        alt: 'Quotation workspace showing QT-2026-0109 in GBP with 8 templates, colour swatches, PDF download and Convert to invoice button',
+        pathLabel: 'Quotations / QT-2026-0109',
+        title: 'Quotation Preview & One-Click Conversion',
+        caption: 'Switch templates and colours live, download the PDF, or click Convert to invoice once approved.',
+        eager: true
+      }) %>
+    </div>
+  </div>
+</section>
+
+<section class="facts" aria-label="Quotation generator highlights">
+  <div class="wrap facts-grid">
+    <div class="fact"><div class="fact-value">60 sec</div><div class="fact-label">to create and download a PDF</div></div>
+    <div class="fact"><div class="fact-value">1 click</div><div class="fact-label">quote-to-invoice conversion</div></div>
+    <div class="fact"><div class="fact-value">8</div><div class="fact-label">branded PDF templates</div></div>
+    <div class="fact"><div class="fact-value">160</div><div class="fact-label">currencies with automatic VAT</div></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <!-- Row 1: Quotation Builder -->
+    <div class="feature-row">
+      <div class="feature-row-copy">
+        <span class="row-label">Quotation builder</span>
+        <h2>Line items, VAT and totals calculated as you type</h2>
+        <p>
+          Select a saved client or type a new customer directly on the form. Enter items, quantities, unit
+          prices and validity dates while subtotals and tax update automatically.
+        </p>
+        <ul class="checklist">
+          <li>16% VAT (tax-exclusive or tax-inclusive), 0% exempt and non-VAT options</li>
+          <li>Quote in KES, USD, GBP, EUR, UGX, AED or any of 160 world currencies</li>
+          <li>Sequential numbering kept in your searchable account history</li>
+          <li>Scope notes, validity period and settlement terms on every PDF</li>
+        </ul>
+        <a href="/auth/register" class="text-link">Create your first quotation <i class="uil uil-arrow-right" aria-hidden="true"></i></a>
+      </div>
+      <div class="feature-row-visual">
+        <%- include('../../partials/marketing-screenshot', {
+          src: '/images/screenshots/quotation-builder.webp',
+          alt: 'Quotation builder form showing itemised deliverables, 16% VAT tax exclusive toggle, and live KES total',
+          pathLabel: 'Quotations / New',
+          title: 'Itemised Quotation Builder',
+          caption: 'Enter line items, choose VAT exclusive or inclusive pricing, and see the live total update.'
+        }) %>
+      </div>
+    </div>
+
+    <!-- Row 2: Templates & Branding -->
+    <div class="feature-row is-flipped">
+      <div class="feature-row-copy">
+        <span class="row-label">Templates &amp; branding</span>
+        <h2>Your logo, tax ID and colours on 8 clean layouts</h2>
+        <p>
+          Upload your logo and payment details once. Switch between Modern, Corporate, Classic, Creative,
+          Executive, Compact, Minimal and Bold Banner with preset swatches or any custom hex colour.
+        </p>
+        <ul class="checklist">
+          <li>Clean, watermark-free PDFs ready to email or send on WhatsApp</li>
+          <li>Bank, SWIFT/IBAN and M-Pesa settlement instructions printed cleanly</li>
+          <li>Converted invoices inherit the exact template and branding of the quote</li>
+        </ul>
+      </div>
+      <div class="feature-row-visual">
+        <%- include('../../partials/marketing-screenshot', {
+          src: '/images/screenshots/templates-branding.webp',
+          alt: 'Document template customizer showing 8 templates, colour swatches, tax options and a Creative Teal EUR document',
+          pathLabel: 'Documents / Customizer',
+          title: 'Templates & Brand Colours',
+          caption: 'Switch between all 8 layouts and apply any custom colour directly above the document.'
+        }) %>
+      </div>
+    </div>
+
+    <!-- Row 3: Convert Quote -> Invoice -> Email & Payment Link -->
+    <div class="feature-row">
+      <div class="feature-row-copy">
+        <span class="row-label">After approval</span>
+        <h2>Turn accepted quotes into invoices and collect payment online</h2>
+        <p>
+          Click Convert to invoice when the client approves. Client details, items, currency and tax carry
+          over automatically, ready to dispatch by email or WhatsApp with an online payment link.
+        </p>
+        <ul class="checklist">
+          <li>Clients pay from their phone via M-Pesa STK Push, Paybill/Till or Card</li>
+          <li>Automated invoice emails attach the PDF and include a direct pay button</li>
+          <li>Balances reconcile automatically and generate official PDF receipts</li>
+          <li>Link accepted quotes to a project timeline and task list in the same workspace</li>
+        </ul>
+        <a href="/free-invoice-generator" class="text-link">See invoicing and payment links <i class="uil uil-arrow-right" aria-hidden="true"></i></a>
+      </div>
+      <div class="feature-row-visual">
+        <div class="shot-switcher">
+          <div class="shot-tabs" role="tablist" aria-label="Post-approval previews">
+            <button type="button" class="shot-tab-btn is-active" role="tab" aria-selected="true" data-shot-tab="quo-pay">
+              <i class="uil uil-credit-card" aria-hidden="true"></i> Payment Portal
+            </button>
+            <button type="button" class="shot-tab-btn" role="tab" aria-selected="false" data-shot-tab="quo-email">
+              <i class="uil uil-envelope-alt" aria-hidden="true"></i> Client Email
+            </button>
           </div>
-          <div class="doc-meta">
-            <div><small>Prepared for</small><span>Sunrise Offices</span></div>
-            <div><small>Valid until</small><span>14 Jan 2027</span></div>
-            <div><small>Currency</small><span>UGX</span></div>
+          <div class="shot-panel" data-shot-panel="quo-pay">
+            <%- include('../../partials/marketing-screenshot', {
+              src: '/images/screenshots/payment-portal.webp',
+              alt: 'Client payment link portal showing invoice summary, balance due, PDF download, and M-Pesa, Paybill and Card payment tabs',
+              pathLabel: 'Payment portal / INV-2026-0218',
+              title: 'Client Payment Link Portal',
+              caption: 'Clients view the breakdown, download the PDF, and pay by M-Pesa STK Push, Paybill/Till or Card.'
+            }) %>
           </div>
-          <table class="doc-lines">
-            <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead>
-            <tbody>
-              <tr><td>Reception desk, oak</td><td class="num">1</td><td class="num">USh 6,800,000</td></tr>
-              <tr><td>Task chairs</td><td class="num">24</td><td class="num">USh 10,560,000</td></tr>
-              <tr><td>Delivery and fitting</td><td class="num">1</td><td class="num">USh 900,000</td></tr>
-            </tbody>
-          </table>
-          <div class="doc-total"><span>Quotation total</span><strong>USh 18,260,000</strong></div>
-          <div class="doc-foot"><span>Template: Corporate · Navy</span><span class="pill is-accent">Convert to invoice</span></div>
+          <div class="shot-panel" data-shot-panel="quo-email" hidden>
+            <%- include('../../partials/marketing-screenshot', {
+              src: '/images/screenshots/invoice-email.webp',
+              alt: 'Outgoing branded invoice email with attached PDF and Pay Invoice Online button',
+              pathLabel: 'Client email / INV-2026-0217',
+              title: 'Outgoing Client Email',
+              caption: 'Branded email sent by the platform with the PDF attached and a direct online payment button.',
+              isEmail: true
+            }) %>
+          </div>
         </div>
       </div>
     </div>
   </div>
 </section>
 
+<!-- Spreadsheets vs Workspace -->
 <section class="section section-alt">
   <div class="wrap">
     <div class="section-header">
-      <h2 class="section-title">What goes into a quotation</h2>
+      <h2 class="section-title">Why teams replace Word and Excel quote templates</h2>
+      <p class="section-desc">Keep your quote numbers, revisions, invoices and payments connected in one place.</p>
     </div>
-    <div class="detail-grid">
-      <div class="detail">
-        <h3><i class="uil uil-exchange"></i> One-step conversion</h3>
-        <p>Accepted quotes become invoices with the same client, items, tax and currency. The two stay linked.</p>
+
+    <div class="compare-grid">
+      <div class="compare-card is-before">
+        <h3>Word, Excel &amp; one-off quote forms</h3>
+        <ul class="compare-list">
+          <li><i class="uil uil-times-circle" aria-hidden="true"></i><span>Broken page breaks and formula errors when adjusting quantities or VAT</span></li>
+          <li><i class="uil uil-times-circle" aria-hidden="true"></i><span>Retyping the approved quotation into a separate invoice document</span></li>
+          <li><i class="uil uil-times-circle" aria-hidden="true"></i><span>Lost versions scattered across folders, downloads and email threads</span></li>
+          <li><i class="uil uil-times-circle" aria-hidden="true"></i><span>Manual payment follow-ups with no online checkout or auto receipts</span></li>
+        </ul>
       </div>
-      <div class="detail">
-        <h3><i class="uil uil-dollar-sign"></i> Any currency</h3>
-        <p>Quote in any of 160 world currencies, separate from your workspace default.</p>
-      </div>
-      <div class="detail">
-        <h3><i class="uil uil-palette"></i> 8 templates, your colours</h3>
-        <p>The same templates as invoices, so a quote and its invoice look like they belong together.</p>
-      </div>
-      <div class="detail">
-        <h3><i class="uil uil-clock"></i> Validity dates</h3>
-        <p>Set how long the price holds. The expiry date is printed on the quote.</p>
-      </div>
-      <div class="detail">
-        <h3><i class="uil uil-history"></i> Complete history</h3>
-        <p>Every quote you have made, accepted or not, is kept and searchable. Open any of them and download the PDF again.</p>
-      </div>
-      <div class="detail">
-        <h3><i class="uil uil-folder"></i> Linked to projects</h3>
-        <p>Attach a quote to a project so the estimate sits next to the actual costs once work starts.</p>
+
+      <div class="compare-card is-after">
+        <h3>PM &amp; ERP SaaS workspace</h3>
+        <ul class="compare-list">
+          <li><i class="uil uil-check-circle" aria-hidden="true"></i><span>Consistent branded PDFs in 8 layouts with exact VAT and multi-currency math</span></li>
+          <li><i class="uil uil-check-circle" aria-hidden="true"></i><span>One-click conversion from approved quotation to linked invoice</span></li>
+          <li><i class="uil uil-check-circle" aria-hidden="true"></i><span>Permanent searchable history of every quote, invoice and payment receipt</span></li>
+          <li><i class="uil uil-check-circle" aria-hidden="true"></i><span>M-Pesa and card payment links plus project Gantt tracking when work begins</span></li>
+        </ul>
       </div>
     </div>
   </div>
 </section>
 
+<!-- Who uses it (flat platform detail-grid) -->
 <section class="section">
   <div class="wrap">
     <div class="section-header">
-      <h2 class="section-title">How it works</h2>
+      <h2 class="section-title">Who uses it</h2>
     </div>
-    <ol class="steps">
-      <li>
-        <h3>Write the quote</h3>
-        <p>Choose a client or enter a new one, add items and discounts, set the currency and validity date.</p>
-      </li>
-      <li>
-        <h3>Send the PDF</h3>
-        <p>Download a branded PDF in the template and colour you picked, and send it to the client.</p>
-      </li>
-      <li>
-        <h3>Convert on approval</h3>
-        <p>Once the client agrees, convert it to an invoice and share the payment link.</p>
-      </li>
-    </ol>
+    <div class="detail-grid">
+      <div class="detail">
+        <h3><i class="uil uil-laptop" aria-hidden="true"></i> Freelancers &amp; consultants</h3>
+        <p>Quote international and local clients in USD, GBP, EUR or KES and keep every proposal archived.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-palette" aria-hidden="true"></i> Agencies &amp; studios</h3>
+        <p>Quote phased deliverables, convert approvals into milestone invoices, and run tasks on a Gantt timeline.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-wrench" aria-hidden="true"></i> Contractors &amp; suppliers</h3>
+        <p>Itemise materials, labour and 16% VAT clearly with validity dates, project budgets and expense tracking.</p>
+      </div>
+    </div>
   </div>
 </section>
 
+<!-- Flexible Access -->
 <section class="section section-alt">
   <div class="wrap">
     <div class="ppd">
       <div>
-        <h2>Just need one quotation?</h2>
+        <h2>Start free for 30 days, or pay per single document</h2>
         <p>
-          Make a single quotation without subscribing. Pay for that document by M-Pesa and download it
-          immediately. Subscribe later if you want projects, your team and unlimited documents.
+          Try the full workspace free for 30 days with unlimited quotations, invoices and projects — no card
+          required. Only send an occasional quote without a monthly plan? Unlock a single PDF on demand and
+          keep it in your history permanently.
         </p>
       </div>
       <div class="ppd-prices">
+        <div class="ppd-price"><span>30-day workspace trial</span><strong>Free</strong></div>
         <% if (ppd && ppd.enabled) { %>
-          <div class="ppd-price"><span>One quotation</span><strong data-price-kes="<%= quoPpdKes %>" data-price-usd="<%= quoPpdUsd %>"><%= quoIsUsd ? quoPpdUsd : quoPpdKes %></strong></div>
-          <div class="ppd-price"><span>One invoice</span><strong data-price-kes="<%= invPpdKes %>" data-price-usd="<%= invPpdUsd %>"><%= quoIsUsd ? invPpdUsd : invPpdKes %></strong></div>
+          <div class="ppd-price"><span>Single quotation (no plan)</span><strong data-price-kes="<%= quoPpdKes %>" data-price-usd="<%= quoPpdUsd %>"><%= quoIsUsd ? quoPpdUsd : quoPpdKes %></strong></div>
+          <div class="ppd-price"><span>Single invoice (no plan)</span><strong data-price-kes="<%= invPpdKes %>" data-price-usd="<%= invPpdUsd %>"><%= quoIsUsd ? invPpdUsd : invPpdKes %></strong></div>
         <% } %>
-        <a href="/auth/register" class="btn-hero-secondary mk-justify-center">Create a single quotation</a>
+        <a href="/auth/register" class="btn-hero-primary mk-justify-center" data-loading-link="Opening…">
+          <span>Create a quotation free</span>
+          <i class="uil uil-arrow-right" aria-hidden="true"></i>
+        </a>
       </div>
     </div>
   </div>
 </section>
 
-<section class="cta-banner-section mk-pt-88">
+<!-- Quotation FAQ -->
+<section class="section" id="faq">
+  <div class="wrap faq-layout">
+    <div>
+      <h2 class="section-title">Questions</h2>
+      <p class="section-desc">Common questions about creating and converting quotations.</p>
+    </div>
+
+    <div class="faq-container">
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Is the quotation generator free to start?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer">Yes. Every new workspace starts with a full 30-day free trial with unlimited quotations, invoices, PDF downloads and all 8 templates — no credit card required. After your trial, you can pick a monthly plan or pay only per individual document.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Can I add my company logo, colours, tax ID and VAT?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer is-collapsed">Yes. Upload your logo, enter your company address and tax PIN/ID, and pick your brand colour once in settings. On every quotation you can choose 16% VAT (tax-exclusive or tax-inclusive), 0% exempt, or non-VAT, and switch across all 8 templates anytime.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>How do I convert an approved quotation into an invoice?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer is-collapsed">Open any quotation and click "Convert to invoice". The platform creates a linked invoice with the exact client, currency, line items, tax configuration and notes — ready to send with an M-Pesa or card payment link in seconds.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Can I create quotations in USD, GBP, EUR, UGX or other currencies?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer is-collapsed">Yes. All 160 active world currencies are built in, including KES, USD, EUR, GBP, UGX, TZS, RWF, NGN, ZAR and AED. Set a default for your workspace and override the currency per quotation whenever you quote an international client.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Will my quotations be saved so I can edit or download them later?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer is-collapsed">Yes. Unlike one-off browser quote forms that wipe your work when you close the page, every quotation is saved in your searchable workspace history so you can revise quantities, update validity dates, or re-download the PDF months later.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Can I send a quotation without creating a client profile first?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer is-collapsed">Yes. Use "Quick / new client" right inside the quotation form to type a walk-in client’s name, email and phone immediately, or select from your saved client directory.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-banner-section">
   <div class="wrap">
     <div class="cta-banner-card">
       <div>
-        <h2>Send a quote today</h2>
-        <p>When it's approved, it's one click from being an invoice.</p>
+        <h2>Send your next quotation today</h2>
+        <p>Sign up with Google or email, pick a template, and download a branded PDF quotation in under a minute.</p>
       </div>
-      <a href="/auth/register" class="btn-hero-primary">
-        <span>Create a workspace</span>
-        <i class="uil uil-arrow-right"></i>
+      <a href="/auth/register" class="btn-hero-primary" data-loading-link="Opening…">
+        <span>Create a quotation free</span>
+        <i class="uil uil-arrow-right" aria-hidden="true"></i>
       </a>
     </div>
   </div>

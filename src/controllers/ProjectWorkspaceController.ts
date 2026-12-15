@@ -9,6 +9,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { AuditAction } from '../models/types';
 import { ProjectCollaborationService } from '../services/projectCollaboration.service';
+import { AssetService } from '../services/asset.service';
 import ActionLogService from '../services/actionLog.service';
 import logger from '../utils/logger';
 
@@ -193,9 +194,16 @@ export class ProjectWorkspaceController {
         res.redirect('/workspace');
         return;
       }
+      // Clients see the equipment they issued that is on this project.
+      let clientEquipment: any[] = [];
+      if (data.accessKind === 'CLIENT') {
+        const proj: any = data.project;
+        clientEquipment = await AssetService.clientEquipmentOnProject(proj.id, proj.tenant_id || proj.tenantId, proj.client_id || proj.clientId).catch(() => []);
+      }
       res.render('pages/workspace/project', {
         title: data.project.name,
         ...data,
+        clientEquipment,
       });
     } catch (error) {
       wsLogger.error('Failed to show workspace project', { error: String(error) });

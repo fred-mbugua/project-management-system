@@ -25,6 +25,7 @@ import {
   BROADCAST_AUDIENCES,
   AUDIENCE_ROLES,
   ALWAYS_RESPECT_UNSUBSCRIBE,
+  isAlwaysSend,
 } from '../models/broadcast.model';
 import { emailService } from './email.service';
 import { isPlausibleEmail } from '../utils/emailAddress';
@@ -157,6 +158,13 @@ export function renderBroadcastEmail(params: {
   if (token && !params.forPreview) body = rewriteLinks(body, token);
 
   const unsubscribeUrl = token ? `${baseUrl()}/e/u/${token}` : `${baseUrl()}/e/u/preview`;
+  // Maintenance notices are mandatory: no unsubscribe link (EmailService adds a subtle
+  // "Get product updates" line for users who don't receive platform updates).
+  const mandatory = isAlwaysSend(broadcast.category);
+  const footer = mandatory
+    ? `You are receiving this maintenance notice because you have an account on ${appName}. Maintenance notices are sent to every user.`
+    : `You are receiving this email because you have an account on ${appName}.<br>
+      <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b7280;text-decoration:underline">Unsubscribe from product updates</a>`;
   const pixel = token && !params.forPreview
     ? `<img src="${baseUrl()}/e/o/${token}.gif" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">`
     : '';
@@ -179,8 +187,7 @@ ${preheader}
     </td></tr>
     <tr><td style="padding:28px;font-size:15px;line-height:1.65">${body}</td></tr>
     <tr><td style="padding:18px 28px;background-color:#f9fafb;border-top:1px solid #eef0f3;font-size:12px;line-height:1.6;color:#6b7280">
-      You are receiving this email because you have an account on ${appName}.<br>
-      <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b7280;text-decoration:underline">Unsubscribe from platform updates</a>
+      ${footer}
     </td></tr>
   </table>
 </td></tr></table>
@@ -280,7 +287,7 @@ export class BroadcastService {
     if (!b) return { ok: false, message: 'Broadcast not found.' };
     const problem = this.validateForSend(b);
     if (problem) return { ok: false, message: problem };
-    const audience = await BroadcastModel.countAudience(b.audience, b.audienceFilters, b.respectUnsubscribes);
+    const audience = await BroadcastModel.countAudience(b.audience, b.audienceFilters, b.respectUnsubscribes, b.category);
     if (audience.total === 0) return { ok: false, message: 'No recipients match this audience.' };
     if (!(await BroadcastModel.setStatus(id, 'SENDING', ['DRAFT', 'SCHEDULED']))) {
       return { ok: false, message: 'This broadcast has already been sent or is sending.' };
@@ -393,23 +400,28 @@ export class BroadcastService {
           },
         });
         const unsubscribeUrl = `${baseUrl()}/e/u/${r.token}`;
+        const mandatory = isAlwaysSend(b.category);
         try {
           const res = await emailService.deliverPlatformEmail({
             to: r.email,
             subject: personalize(b.subject, { firstName: r.first_name, email: r.email, organization: orgNames.get(r.tenant_id), timeZone: timeZones.get(r.user_id) })
               .replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>'),
             html,
-            text: `${htmlToText(html)}\n\nUnsubscribe: ${unsubscribeUrl}`,
+            text: mandatory ? htmlToText(html) : `${htmlToText(html)}\n\nUnsubscribe: ${unsubscribeUrl}`,
             fromName: b.fromName || undefined,
             replyTo: b.replyTo || undefined,
             stream: 'PLATFORM_UPDATES',
-            // Essential notices may reach people who left platform updates, never people who left all email.
+            // Maintenance notices reach everyone. Essential notices may reach people who left
+            // platform updates, never people who left all email.
+            mandatory,
             essential: !b.respectUnsubscribes,
-            headers: {
-              'List-Unsubscribe': `<${unsubscribeUrl}>`,
-              'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-              'X-Broadcast-Id': b.id,
-            },
+            headers: mandatory
+              ? { 'X-Broadcast-Id': b.id }
+              : {
+                  'List-Unsubscribe': `<${unsubscribeUrl}>`,
+                  'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+                  'X-Broadcast-Id': b.id,
+                },
           });
           if (res.suppressed) {
             // Unsubscribed after the audience was built.

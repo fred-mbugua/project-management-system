@@ -193,4 +193,20 @@ export const limiters = {
     key: tenantKey,
     message: 'You are sending messages too quickly. Please wait a minute and try again.',
   }),
+  /** Spreadsheet imports parse untrusted files: cap them per workspace. */
+  fileImport: rateLimit({
+    name: 'file-import-tenant',
+    windowSeconds: 10 * 60,
+    max: parseInt(process.env.RATE_LIMIT_IMPORTS_PER_10MIN || '20', 10),
+    key: tenantKey,
+    message: 'Too many imports in a short time. Please wait a few minutes and try again.',
+  }),
+  /** Bulk exports read whole tables: cap them per workspace. */
+  dataExport: rateLimit({
+    name: 'data-export-tenant',
+    windowSeconds: 10 * 60,
+    max: parseInt(process.env.RATE_LIMIT_EXPORTS_PER_10MIN || '40', 10),
+    key: tenantKey,
+    message: 'Too many exports in a short time. Please wait a few minutes and try again.',
+  }),
 };

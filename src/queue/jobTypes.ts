@@ -18,6 +18,8 @@ export interface JobPayloads {
     replyTo?: string;
     /** Unsubscribe stream (see EmailPreferencesService); missing on jobs queued before it existed. */
     stream?: 'PLATFORM_UPDATES' | 'ACCOUNT' | 'PROJECT_INVITES' | 'ORG' | 'TEST';
+    /** Always sent, no unsubscribe link (maintenance notices). Billing streams are mandatory anyway. */
+    mandatory?: boolean;
   };
   /** Decide and send the automatic receipt(s) after a payment / mark-as-paid. */
   'receipt.auto': {
@@ -95,6 +97,7 @@ export interface JobPayloads {
   'cron.queueHousekeeping': Record<string, never>;
   'cron.smsSweep': Record<string, never>;
   'cron.broadcasts': Record<string, never>;
+  'cron.expensePlanAccrual': Record<string, never>;
 }
 
 export type JobName = keyof JobPayloads;
@@ -134,6 +137,8 @@ export const JOB_POLICIES: Record<JobName, JobPolicy> = {
   'cron.deadlineReminders': { queue: 'scheduled', maxAttempts: 1 },
   'cron.notificationHousekeeping': { queue: 'scheduled', maxAttempts: 2 },
   'cron.queueHousekeeping': { queue: 'scheduled', maxAttempts: 2 },
+  // Accrual is idempotent (one entry per plan period), so a retry is safe.
+  'cron.expensePlanAccrual': { queue: 'scheduled', maxAttempts: 2 },
   // SMS: the ledger row tracks state, so a retry never re-sends a message already marked SENT.
   'sms.send': { queue: 'sms', maxAttempts: 5, priority: 5 },
   'broadcast.start': { queue: 'broadcast', maxAttempts: 3, priority: 5 },

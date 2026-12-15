@@ -116,8 +116,9 @@
 
           <label class="form-check"><input type="checkbox" name="includeInactiveTenants" value="1" class="form-check-input" <%= f.includeInactiveTenants ? 'checked' : '' %> data-audience-input><span class="form-check-label text-sm">Include suspended / expired organizations</span></label>
           <label class="form-check" id="clientPortalOpt"><input type="checkbox" name="includeClientPortal" value="1" class="form-check-input" <%= f.includeClientPortal ? 'checked' : '' %> data-audience-input><span class="form-check-label text-sm">Include client-portal users</span></label>
-          <label class="form-check" id="ignoreUnsubOpt"><input type="checkbox" name="ignoreUnsubscribes" value="1" class="form-check-input" <%= b.respectUnsubscribes === false ? 'checked' : '' %> data-audience-input><span class="form-check-label text-sm">Essential service notice: also send to users who unsubscribed from platform updates (never to anyone who unsubscribed from all emails)</span></label>
-          <p class="form-hint m-0" id="ignoreUnsubHint">Only for service notices and maintenance. Promotions, announcements and changelogs always respect unsubscribes.</p>
+          <label class="form-check" id="ignoreUnsubOpt"><input type="checkbox" name="ignoreUnsubscribes" value="1" class="form-check-input" <%= b.respectUnsubscribes === false ? 'checked' : '' %> data-audience-input><span class="form-check-label text-sm">Essential notice: also send to people who unsubscribed from product updates</span></label>
+          <p class="form-hint m-0" id="ignoreUnsubHint">Promotions, announcements and changelogs always respect unsubscribes.</p>
+          <p class="form-hint m-0 hidden" id="alwaysSendHint">Maintenance emails reach everyone in this audience, including people who unsubscribed.</p>
 
           <div class="audience-count surface-inset">
             <div class="text-xs text-muted">Recipients</div>

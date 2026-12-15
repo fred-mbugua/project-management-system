@@ -7,6 +7,9 @@
 //   PROJECT_INVITES invitations to collaborate on a project
 //   ORG             every email from one organization (tenant_id): invoices, receipts, reminders
 // "Platform updates" (email broadcasts) keep using email_unsubscribes.
+// Billing emails (ACCOUNT, ORG) and maintenance notices are always sent:
+// rows for those scopes are kept but no longer block anything.
+// email_consents records when someone actively subscribed to platform updates.
 // ══════════════════════════════════════════════════════════════════════
 
 import dotenv from 'dotenv';
@@ -26,6 +29,18 @@ export async function runEmailSuppressionsMigration(): Promise<void> {
       PRIMARY KEY (email, scope, tenant_id),
       CHECK (email = lower(email)),
       CHECK ((scope = 'ORG') = (tenant_id <> ''))
+    )
+  `);
+  await query(`
+    CREATE TABLE IF NOT EXISTS email_consents (
+      email VARCHAR(255) NOT NULL,
+      stream VARCHAR(30) NOT NULL,
+      user_id VARCHAR(64),
+      -- Where consent was given: LINK (email link), SETTINGS (in-app), ...
+      source VARCHAR(30) NOT NULL DEFAULT 'LINK',
+      consented_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (email, stream),
+      CHECK (email = lower(email))
     )
   `);
 }

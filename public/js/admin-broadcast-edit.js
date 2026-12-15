@@ -9,6 +9,8 @@
   if (!form) return;
 
   var PROMO_CATEGORIES = ['PROMOTION', 'CHANGELOG', 'ANNOUNCEMENT'];
+  // Maintenance notices are mandatory: they ignore every unsubscribe.
+  var ALWAYS_SEND_CATEGORIES = ['MAINTENANCE'];
   var lastCount = null;
 
   function formPayload() {
@@ -43,6 +45,7 @@
   var clientPortalOpt = document.getElementById('clientPortalOpt');
   var ignoreUnsubOpt = document.getElementById('ignoreUnsubOpt');
   var ignoreUnsubHint = document.getElementById('ignoreUnsubHint');
+  var alwaysSendHint = document.getElementById('alwaysSendHint');
   var categoryEl = document.getElementById('bCategory');
   var countTimer = null;
 
@@ -51,14 +54,16 @@
     if (rolePicker) rolePicker.classList.toggle('hidden', audience !== 'CUSTOM_ROLES');
     if (clientPortalOpt) clientPortalOpt.classList.toggle('hidden', audience !== 'ALL_USERS');
     var promo = categoryEl && PROMO_CATEGORIES.indexOf(categoryEl.value) !== -1;
+    var alwaysSend = categoryEl && ALWAYS_SEND_CATEGORIES.indexOf(categoryEl.value) !== -1;
+    if (alwaysSendHint) alwaysSendHint.classList.toggle('hidden', !alwaysSend);
     if (ignoreUnsubOpt) {
-      ignoreUnsubOpt.classList.toggle('hidden', promo);
+      ignoreUnsubOpt.classList.toggle('hidden', promo || alwaysSend);
       if (promo) {
         var cb = ignoreUnsubOpt.querySelector('input');
         if (cb) cb.checked = false;
       }
     }
-    if (ignoreUnsubHint) ignoreUnsubHint.classList.toggle('hidden', promo);
+    if (ignoreUnsubHint) ignoreUnsubHint.classList.toggle('hidden', !promo);
   }
 
   function refreshCount() {

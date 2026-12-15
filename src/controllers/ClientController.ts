@@ -5,6 +5,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { AuditAction } from '../models/types';
 import { ClientService } from '../services/client.service';
+import { AssetService } from '../services/asset.service';
 import ActionLogService from '../services/actionLog.service';
 import { extractPaginationParams, calculatePagination } from '../utils/pagination';
 import logger from '../utils/logger';
@@ -100,9 +101,17 @@ export class ClientController {
         return;
       }
 
+      const clientTenantId = (client as any).tenantId || tenantId;
+      const assetData = clientTenantId
+        ? await AssetService.forClient(client.id, clientTenantId).catch(() => null)
+        : null;
+
       res.render('pages/clients/edit', {
         title: `Edit ${client.name}`,
         client,
+        clientAssets: assetData?.clientAssets || [],
+        possibleAssetMatches: assetData?.possibleAssetMatches || [],
+        assetStatusLabels: assetData?.assetStatusLabels || {},
       });
     } catch (error) {
       clientLogger.error('Failed to load edit client page', { error: String(error) });

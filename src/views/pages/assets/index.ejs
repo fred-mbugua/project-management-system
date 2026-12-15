@@ -1,0 +1,150 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Project Assets Register
+     ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const statusBadge = { AVAILABLE: 'badge-success', ASSIGNED: 'badge-info', UNDER_MAINTENANCE: 'badge-warning', RETURNED_TO_CLIENT: 'badge-subtle', RETIRED: 'badge-subtle', LOST_DAMAGED: 'badge-danger' };
+  const f = filters || {};
+  const exportQuery = new URLSearchParams(Object.entries({ q: f.search || '', ownership: f.ownership || '', status: f.status || '', projectId: f.projectId || '', clientId: f.clientId || '', label: f.label || '' }).filter(function (e) { return e[1]; })).toString();
+%>
+<div class="assets-page">
+  <div class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Assets</h1>
+      <span class="text-sm text-muted">Equipment used on your projects, yours or issued by clients</span>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a href="/assets/import" class="btn btn-secondary" id="btn-import-assets"><i class="uil uil-import"></i><span>Import</span></a>
+      <div class="btn-group">
+        <a href="/assets/export?format=csv<%= exportQuery ? '&' + exportQuery : '' %>" class="btn btn-secondary"><i class="uil uil-export"></i><span>CSV</span></a>
+        <a href="/assets/export?format=xlsx<%= exportQuery ? '&' + exportQuery : '' %>" class="btn btn-secondary"><span>Excel</span></a>
+        <a href="/assets/export?format=pdf<%= exportQuery ? '&' + exportQuery : '' %>" class="btn btn-secondary"><span>PDF</span></a>
+      </div>
+      <a href="/assets/new" class="btn btn-primary" id="btn-new-asset"><i class="uil uil-plus"></i><span>Add asset</span></a>
+    </div>
+  </div>
+
+  <div class="kpi-grid kpi-grid-4 mb-6">
+    <div class="kpi-card"><div class="kpi-content">
+      <span class="kpi-label">Total assets</span>
+      <div class="kpi-value"><%= stats.total || 0 %></div>
+    </div></div>
+    <div class="kpi-card"><div class="kpi-content">
+      <span class="kpi-label">In use</span>
+      <div class="kpi-value text-primary"><%= stats.in_use || 0 %></div>
+    </div></div>
+    <div class="kpi-card"><div class="kpi-content">
+      <span class="kpi-label">Client equipment held</span>
+      <div class="kpi-value"><%= stats.client_held || 0 %></div>
+      <span class="text-xs text-muted mt-1 block">Not yet returned</span>
+    </div></div>
+    <div class="kpi-card"><div class="kpi-content">
+      <span class="kpi-label">Client not in system</span>
+      <div class="kpi-value <%= stats.client_unlinked > 0 ? 'text-warning' : '' %>"><%= stats.client_unlinked || 0 %></div>
+      <span class="text-xs text-muted mt-1 block">Links when the client is added</span>
+    </div></div>
+  </div>
+
+  <div class="search-filter-section">
+    <form action="/assets" method="GET" class="filter-form">
+      <div class="search-input-wrapper">
+        <i class="uil uil-search"></i>
+        <input type="text" name="q" class="form-input" placeholder="Tag, serial, model, name, client or project..." value="<%= f.search || '' %>">
+      </div>
+      <div class="filter-status-wrapper">
+        <select name="ownership" class="form-select form-select-sm">
+          <option value="">All owners</option>
+          <option value="TENANT" <%= f.ownership === 'TENANT' ? 'selected' : '' %>>Our company</option>
+          <option value="CLIENT" <%= f.ownership === 'CLIENT' ? 'selected' : '' %>>Client-issued</option>
+        </select>
+        <select name="status" class="form-select form-select-sm">
+          <option value="">All statuses</option>
+          <% assetStatuses.forEach(function (s) { %>
+            <option value="<%= s %>" <%= f.status === s ? 'selected' : '' %>><%= assetStatusLabels[s] %></option>
+          <% }); %>
+        </select>
+        <select name="projectId" class="form-select form-select-sm">
+          <option value="">All projects</option>
+          <% projects.forEach(function (p) { %>
+            <option value="<%= p.id %>" <%= f.projectId === p.id ? 'selected' : '' %>><%= p.code %></option>
+          <% }); %>
+        </select>
+        <select name="clientId" class="form-select form-select-sm">
+          <option value="">All clients</option>
+          <% clients.forEach(function (c) { %>
+            <option value="<%= c.id %>" <%= f.clientId === c.id ? 'selected' : '' %>><%= c.name %></option>
+          <% }); %>
+        </select>
+        <% if (assetLabels.length) { %>
+          <select name="label" class="form-select form-select-sm">
+            <option value="">All labels</option>
+            <% assetLabels.forEach(function (l) { %>
+              <option value="<%= l %>" <%= f.label === l ? 'selected' : '' %>><%= l %></option>
+            <% }); %>
+          </select>
+        <% } %>
+      </div>
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-sm btn-primary"><i class="uil uil-filter"></i><span>Filter</span></button>
+        <% if (exportQuery) { %>
+          <a href="/assets" class="btn btn-sm btn-secondary"><i class="uil uil-times"></i><span>Clear</span></a>
+        <% } %>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-body-table">
+      <% if (assets.length) { %>
+        <div class="table-responsive">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Asset</th>
+                <th>Tag / serial</th>
+                <th>Owner</th>
+                <th>Project</th>
+                <th data-mobile="hide">Held by</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% assets.forEach(function (a) { %>
+                <tr>
+                  <td data-label="Asset" class="cell-primary">
+                    <a href="/assets/<%= a.id %>"><strong><%= a.name %></strong></a>
+                    <span class="text-xs text-muted block"><%= [a.manufacturer, a.modelName, a.category].filter(Boolean).join(' · ') %></span>
+                    <% (a.labels || []).forEach(function (l) { %><span class="badge badge-subtle badge-compact"><%= l %></span> <% }); %>
+                  </td>
+                  <td data-label="Tag / serial">
+                    <%= a.assetTag || '—' %>
+                    <% if (a.serialNumber) { %><span class="text-xs text-muted block">S/N <%= a.serialNumber %></span><% } %>
+                  </td>
+                  <td data-label="Owner">
+                    <% if (a.ownership === 'CLIENT') { %>
+                      <span class="badge badge-violet">Client</span>
+                      <span class="text-xs block"><%= a.clientName || a.pendingClientName %><%= a.clientId ? '' : ' (not in system)' %></span>
+                    <% } else { %>
+                      <span class="badge badge-subtle">Ours</span>
+                    <% } %>
+                  </td>
+                  <td data-label="Project"><%= a.projectCode || '—' %></td>
+                  <td data-label="Held by"><%= a.assignedUserName || '—' %></td>
+                  <td data-label="Status"><span class="badge <%= statusBadge[a.status] || 'badge-subtle' %>"><%= assetStatusLabels[a.status] %></span></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+        <% if (typeof pagination !== 'undefined' && pagination) { %>
+          <%- include('../../partials/pagination') %>
+        <% } %>
+      <% } else { %>
+        <div class="empty-state">
+          <div class="empty-state-icon"><i class="uil uil-wrench"></i></div>
+          <h4 class="empty-state-title">No assets found</h4>
+          <p class="empty-state-message">Add the equipment used on your projects, including anything a client hands over to you.</p>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</div>

@@ -11,6 +11,7 @@ import { projects, calendar, recurringBilling } from './content/projects';
 import { expensesAndAccounting, teamAndClients } from './content/operations';
 import { messaging, account, troubleshooting } from './content/messagingAndAccount';
 import { platformAdmin } from './content/platformAdmin';
+import { assets } from './content/assets';
 
 export const DOC_CATEGORIES: DocCategorySource[] = [
   gettingStarted,
@@ -18,6 +19,7 @@ export const DOC_CATEGORIES: DocCategorySource[] = [
   quotations,
   payments,
   projects,
+  assets,
   calendar,
   recurringBilling,
   expensesAndAccounting,
@@ -51,6 +53,9 @@ export const CONTEXTUAL_HELP: Array<{ prefix: string; ref: string }> = [
   { prefix: '/quotations', ref: 'quotations' },
   { prefix: '/expenses', ref: 'expenses-and-accounting/record-expenses' },
   { prefix: '/accounting', ref: 'expenses-and-accounting/accounting-reports-and-vat' },
+  { prefix: '/assets/import', ref: 'assets/import-and-export-assets' },
+  { prefix: '/assets/new', ref: 'assets/add-an-asset' },
+  { prefix: '/assets', ref: 'assets' },
   { prefix: '/projects/new', ref: 'projects/create-a-project' },
   { prefix: '/projects', ref: 'projects' },
   { prefix: '/calendar', ref: 'calendar' },

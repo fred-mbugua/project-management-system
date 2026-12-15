@@ -29,6 +29,9 @@ ${steps([
   'Save. Download the PDF, print it, or share it with your client.',
 ])}
 
+<h2>Add project costs to the quote</h2>
+<p>When you choose a project, a ${ui('Project costs to quote')} panel lists that project's expenses marked <em>Include in quotation</em>. Each cost is priced net of VAT plus the markup set on it, in your workspace currency. Click ${ui('Add to quote')} to add a cost as a line item. See ${doc('expenses-and-accounting/record-expenses', 'Record expenses')}.</p>
+
 <h2>Adjust design and tax</h2>
 <p>On the quotation page you can change the template, colour, tax classification and pricing mode, then click ${ui('Apply')}. See ${doc('invoicing/templates-and-branding', 'Templates and branding')} and ${doc('invoicing/currencies-and-tax', 'Currencies and tax')}.</p>
 

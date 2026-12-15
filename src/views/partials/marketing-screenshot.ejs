@@ -1,0 +1,41 @@
+<%#
+  Real Application Screenshot Frame with Clean Hairline Bar & Click-to-Zoom Lightbox
+  Flat surfaces, hairline borders, zero filler badges or floating overlays.
+%>
+<%
+  const _eager = Boolean(typeof eager !== 'undefined' && eager);
+  const _isEmail = Boolean(typeof isEmail !== 'undefined' && isEmail);
+  const _title = (typeof title !== 'undefined' && title) ? title : pathLabel;
+  const _caption = (typeof caption !== 'undefined' && caption) ? caption : '';
+%>
+<figure class="shot-card">
+  <div class="shot-bar">
+    <span class="shot-path"><%= pathLabel %></span>
+    <button
+      type="button"
+      class="shot-expand-btn"
+      data-lightbox-open-sibling="true"
+      aria-label="Zoom screenshot: <%= _title %>"
+    >
+      <i class="uil uil-expand-alt" aria-hidden="true"></i>
+      <span>Zoom</span>
+    </button>
+  </div>
+  <button
+    type="button"
+    class="shot-trigger<%= _isEmail ? ' is-email-stage' : '' %>"
+    data-lightbox-src="<%= src %>"
+    data-lightbox-title="<%= _title %>"
+    data-lightbox-caption="<%= _caption %>"
+    aria-label="Open full-size screenshot: <%= _title %>"
+  >
+    <img
+      src="<%= src %>"
+      alt="<%= alt %>"
+      class="shot-img"
+      loading="<%= _eager ? 'eager' : 'lazy' %>"
+      decoding="<%= _eager ? 'sync' : 'async' %>"
+      <% if (_eager) { %>fetchpriority="high"<% } %>
+    >
+  </button>
+</figure>

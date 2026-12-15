@@ -1,0 +1,196 @@
+<%#
+  Shared expense / ongoing-cost fields.
+  locals: mode ('create' | 'expense' | 'plan'), v (values object), projects, categories,
+          expenseTypes, billingBases, expenseTypeLabels, billingBasisLabels, billingUnitLabels,
+          today, locked (plan has posted entries), fromPlan (expense posted by a plan)
+%>
+<%
+  const fv = (typeof v !== 'undefined' && v) ? v : {};
+  const isPlanMode = mode === 'plan';
+  const isLocked = typeof locked !== 'undefined' && locked;
+  const isFromPlan = typeof fromPlan !== 'undefined' && fromPlan;
+  const basis = fv.billingBasis || 'ONE_OFF';
+  const planBases = ['PER_DAY', 'PER_WEEK', 'PER_MONTH', 'PER_YEAR'];
+  const bases = isPlanMode ? billingBases.filter(function (b) { return planBases.indexOf(b) !== -1; }) : billingBases;
+  const chk = function (b) { return b ? 'checked' : ''; };
+%>
+<div class="expense-form-fields" data-expense-form data-mode="<%= mode %>" data-units='<%- JSON.stringify(billingUnitLabels).replace(/</g, "\\u003c") %>'>
+  <% const isAssetMode = mode === 'asset'; %>
+  <% if (!isAssetMode) { %>
+  <div class="form-row-2-1-1 mb-4">
+    <div class="form-group">
+      <label for="description" class="form-label">Description *</label>
+      <input type="text" id="description" name="description" class="form-input" maxlength="500" value="<%= fv.description || '' %>" placeholder="e.g. Generator hire / Cement &amp; sand bags" required>
+    </div>
+    <div class="form-group">
+      <label for="category" class="form-label">Category *</label>
+      <select id="category" name="category" class="form-select" required>
+        <% categories.forEach(function(cat) { %>
+          <option value="<%= cat %>" <%= fv.category === cat ? 'selected' : '' %>><%= humanize(cat) %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="projectId" class="form-label">Project</label>
+      <select id="projectId" name="projectId" class="form-select" <%= isFromPlan ? 'disabled' : '' %>>
+        <option value="">General overhead</option>
+        <% projects.forEach(function(p) { %>
+          <option value="<%= p.id %>" <%= fv.projectId === p.id ? 'selected' : '' %>><%= p.name %> (<%= p.code %>)</option>
+        <% }); %>
+      </select>
+    </div>
+  </div>
+  <% } %>
+
+  <div class="form-row-3 mb-4">
+    <div class="form-group">
+      <label for="expenseType" class="form-label">Type of expense *</label>
+      <select id="expenseType" name="expenseType" class="form-select" required>
+        <% expenseTypes.forEach(function(t) { %>
+          <option value="<%= t %>" <%= (fv.expenseType || (isPlanMode ? 'RENTAL_HIRE' : 'PURCHASE')) === t ? 'selected' : '' %>><%= expenseTypeLabels[t] %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="billingBasis" class="form-label">Charged *</label>
+      <select id="billingBasis" name="billingBasis" class="form-select" data-role="basis" <%= (isLocked || isFromPlan) ? 'disabled' : '' %>>
+        <% bases.forEach(function(b) { %>
+          <option value="<%= b %>" <%= basis === b ? 'selected' : '' %>><%= billingBasisLabels[b] %></option>
+        <% }); %>
+      </select>
+      <% if (isLocked || isFromPlan) { %><input type="hidden" name="billingBasis" value="<%= basis %>"><% } %>
+    </div>
+    <% if (mode === 'create' || mode === 'asset') { %>
+      <div class="form-group" data-show="recurring-toggle">
+        <span class="form-label">Ongoing cost</span>
+        <label class="form-check">
+          <input type="checkbox" name="recurring" value="on" class="form-check-input" data-role="recurring">
+          <span class="form-check-label">Post automatically each period</span>
+        </label>
+        <span class="text-xs text-muted block">For hires and subscriptions that run over time.</span>
+      </div>
+    <% } else if (isPlanMode) { %>
+      <input type="hidden" name="recurring" value="on" data-role="recurring-fixed">
+    <% } %>
+  </div>
+
+  <% if (isLocked) { %>
+    <p class="form-hint mb-4">Costs are already posted up to <strong><%= fv.accruedThrough %></strong>, so the rate, basis and start date are fixed. You can still change the end date and the other details.</p>
+  <% } %>
+  <% if (isFromPlan) { %>
+    <p class="form-hint mb-4">This entry was posted by an ongoing cost (<%= fv.periodStart %> to <%= fv.periodEnd %>). Its amount and period come from that plan; you can update the payment and billing details.</p>
+  <% } %>
+
+  <div class="form-row-4 mb-4">
+    <div class="form-group" data-show="one-off">
+      <label for="amount" class="form-label">Gross amount *</label>
+      <input type="number" id="amount" name="amount" class="form-input" step="0.01" min="0" value="<%= fv.billingBasis === 'ONE_OFF' || !fv.billingBasis ? (fv.amount || '') : '' %>" placeholder="0.00" <%= isFromPlan ? 'disabled' : '' %>>
+    </div>
+    <div class="form-group" data-show="rate">
+      <label for="unitRate" class="form-label">Rate per <span data-role="unit-singular">unit</span> (gross) *</label>
+      <input type="number" id="unitRate" name="unitRate" class="form-input" step="0.01" min="0" value="<%= fv.unitRate != null ? fv.unitRate : '' %>" placeholder="0.00" <%= (isLocked || isFromPlan) ? 'disabled' : '' %>>
+    </div>
+    <div class="form-group" data-show="entry-rate">
+      <label for="quantity" class="form-label">Quantity (<span data-role="unit-plural">units</span>) *</label>
+      <input type="number" id="quantity" name="quantity" class="form-input" step="0.01" min="0" value="<%= fv.quantity != null ? fv.quantity : '' %>" placeholder="e.g. 6" <%= isFromPlan ? 'disabled' : '' %>>
+    </div>
+    <div class="form-group" data-show="plan">
+      <label for="units" class="form-label">How many</label>
+      <input type="number" id="units" name="units" class="form-input" step="0.01" min="0.01" value="<%= fv.units != null ? fv.units : 1 %>" <%= isLocked ? 'disabled' : '' %>>
+      <span class="text-xs text-muted block">e.g. 2 machines at the same rate</span>
+    </div>
+    <div class="form-group" data-show="entry">
+      <label for="vatAmount" class="form-label">Input VAT included</label>
+      <input type="number" id="vatAmount" name="vatAmount" class="form-input" step="0.01" min="0" value="<%= fv.vatAmount || '' %>" placeholder="0.00" <%= isFromPlan ? 'disabled' : '' %>>
+    </div>
+    <div class="form-group" data-show="plan">
+      <label for="vatRate" class="form-label">VAT rate in the price (%)</label>
+      <input type="number" id="vatRate" name="vatRate" class="form-input" step="0.01" min="0" max="100" value="<%= fv.vatRate != null ? fv.vatRate : 0 %>" <%= isLocked ? 'disabled' : '' %>>
+    </div>
+  </div>
+
+  <div class="form-row-4 mb-4" data-show="entry-rate">
+    <div class="form-group">
+      <label for="periodStart" class="form-label">Period from</label>
+      <input type="date" id="periodStart" name="periodStart" class="form-input" value="<%= fv.periodStart || '' %>" <%= isFromPlan ? 'disabled' : '' %>>
+    </div>
+    <div class="form-group">
+      <label for="periodEnd" class="form-label">Period to</label>
+      <input type="date" id="periodEnd" name="periodEnd" class="form-input" value="<%= fv.periodEnd || '' %>" <%= isFromPlan ? 'disabled' : '' %>>
+    </div>
+    <div class="form-group">
+      <span class="form-label">Total</span>
+      <div class="kpi-value text-base" data-role="total">—</div>
+    </div>
+  </div>
+
+  <div class="form-row-4 mb-4" data-show="plan">
+    <div class="form-group">
+      <label for="startDate" class="form-label">Start date *</label>
+      <input type="date" id="startDate" name="startDate" class="form-input" value="<%= fv.startDate || today %>" <%= isLocked ? 'disabled' : '' %>>
+    </div>
+    <div class="form-group">
+      <label for="endDate" class="form-label">End date</label>
+      <input type="date" id="endDate" name="endDate" class="form-input" value="<%= fv.endDate || '' %>">
+      <span class="text-xs text-muted block">Leave empty if it is still running.</span>
+    </div>
+    <div class="form-group">
+      <span class="form-label">How it posts</span>
+      <span class="text-xs text-muted block" data-role="plan-explainer">One dated expense is posted for each completed period, so costs land in the right month.</span>
+    </div>
+  </div>
+
+  <div class="form-row-4 mb-4" data-show="entry">
+    <div class="form-group">
+      <label for="expenseDate" class="form-label">Date incurred *</label>
+      <input type="date" id="expenseDate" name="expenseDate" class="form-input" value="<%= fv.expenseDate || today %>" <%= isFromPlan ? 'disabled' : '' %>>
+    </div>
+    <div class="form-group">
+      <label for="paymentStatus" class="form-label">Payment</label>
+      <select id="paymentStatus" name="paymentStatus" class="form-select" data-role="payment-status">
+        <option value="PAID" <%= fv.paymentStatus !== 'UNPAID' ? 'selected' : '' %>>Paid</option>
+        <option value="UNPAID" <%= fv.paymentStatus === 'UNPAID' ? 'selected' : '' %>>Not paid yet</option>
+      </select>
+    </div>
+    <div class="form-group" data-show="paid">
+      <label for="paidDate" class="form-label">Date paid</label>
+      <input type="date" id="paidDate" name="paidDate" class="form-input" value="<%= fv.paidDate || '' %>">
+      <span class="text-xs text-muted block">Defaults to the date incurred.</span>
+    </div>
+    <div class="form-group">
+      <label for="referenceNo" class="form-label">Receipt / ETR no.</label>
+      <input type="text" id="referenceNo" name="referenceNo" class="form-input" maxlength="100" value="<%= fv.referenceNo || '' %>" placeholder="e.g. ETR-493821">
+    </div>
+  </div>
+
+  <div class="form-row-2-1-1 mb-4">
+    <% if (!isAssetMode) { %>
+    <div class="form-group">
+      <label for="vendor" class="form-label">Vendor / supplier</label>
+      <input type="text" id="vendor" name="vendor" class="form-input" maxlength="255" value="<%= fv.vendor || '' %>" placeholder="e.g. Safaricom / Hire Point Ltd">
+    </div>
+    <% } %>
+    <div class="form-group">
+      <label for="markupPercent" class="form-label">Markup for client (%)</label>
+      <input type="number" id="markupPercent" name="markupPercent" class="form-input" step="0.01" min="0" max="1000" value="<%= fv.markupPercent || 0 %>">
+    </div>
+    <div class="form-group">
+      <span class="form-label">Client billing</span>
+      <label class="form-check">
+        <input type="checkbox" name="billable" value="true" class="form-check-input" <%= chk(fv.billable) %>>
+        <span class="form-check-label">Billable to client</span>
+      </label>
+      <label class="form-check">
+        <input type="checkbox" name="includeInQuotation" value="true" class="form-check-input" <%= chk(fv.includeInQuotation) %>>
+        <span class="form-check-label">Include in quotation</span>
+      </label>
+    </div>
+  </div>
+
+  <% if (!isAssetMode) { %>
+  <div class="form-group mb-4">
+    <label for="notes" class="form-label">Notes</label>
+    <textarea id="notes" name="notes" class="form-input" rows="2" maxlength="2000"><%= fv.notes || '' %></textarea>
+  </div>
+  <% } %>
+</div>

@@ -441,6 +441,17 @@
   }
 }
 
+/* Four cards: one row on wide screens, a 2 x 2 grid otherwise (never 3 + 1) */
+.kpi-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1099px) {
+  .kpi-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .kpi-card {
   background: var(--bg-elevated);
   border: 1px solid var(--border-color);
@@ -2780,6 +2791,20 @@ a.kpi-card-link:hover {
   border-color: var(--primary-600);
 }
 
+/* Several dropdowns sit side by side; they wrap onto a new line when space runs out */
+.filter-status-wrapper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.filter-status-wrapper .form-select,
+.filter-status-wrapper .ss-wrapper {
+  width: auto;
+  min-width: 150px;
+}
+
 .filter-actions {
   display: flex;
   align-items: center;
@@ -2830,7 +2855,8 @@ a.kpi-card-link:hover {
   .filter-status-wrapper {
     width: 100%;
   }
-  .filter-status-wrapper .form-select {
+  .filter-status-wrapper .form-select,
+  .filter-status-wrapper .ss-wrapper {
     width: 100%;
   }
   .filter-actions {
@@ -2865,6 +2891,13 @@ a.kpi-card-link:hover {
   flex-wrap: wrap;
   gap: var(--space-3);
   border-top: 1px solid var(--border-color);
+}
+
+/* Inside an edge-to-edge table card, keep the pagination off the card edges */
+.card-body-table .pagination-container {
+  margin-top: 0;
+  padding-left: var(--space-5);
+  padding-right: var(--space-5);
 }
 
 .pagination-info {
@@ -4860,8 +4893,18 @@ a.kpi-card-link:hover {
 .proj-workspace[data-active-tab="documents"] .proj-main-col,
 .proj-workspace[data-active-tab="documents"] [data-section="team"],
 .proj-workspace[data-active-tab="team"] .proj-main-col,
-.proj-workspace[data-active-tab="team"] [data-section="documents"] {
+.proj-workspace[data-active-tab="team"] [data-section="documents"],
+.proj-workspace[data-active-tab="documents"] [data-section="assets"],
+.proj-workspace[data-active-tab="team"] [data-section="assets"],
+.proj-workspace[data-active-tab="assets"] .proj-main-col,
+.proj-workspace[data-active-tab="assets"] [data-section="team"],
+.proj-workspace[data-active-tab="assets"] [data-section="documents"],
+.proj-workspace:not([data-active-tab="overview"]) .proj-overview-only {
   display: none;
+}
+
+.proj-asset-more {
+  padding: var(--space-2) var(--space-5) var(--space-4);
 }
 
 /* Detail-only info hidden in compact Overview rail, shown in full-width tab */

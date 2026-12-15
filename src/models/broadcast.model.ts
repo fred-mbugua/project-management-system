@@ -28,6 +28,10 @@ export const AUDIENCE_ROLES = ['TENANT_OWNER', 'PROJECT_MANAGER', 'ACCOUNTANT', 
 /** Promotional categories always honour unsubscribes; service notices may be sent to everyone. */
 export const ALWAYS_RESPECT_UNSUBSCRIBE: BroadcastCategory[] = ['PROMOTION', 'CHANGELOG', 'ANNOUNCEMENT'];
 
+/** Maintenance notices are mandatory: sent to everyone in the audience, whatever their email settings. */
+export const ALWAYS_SEND: BroadcastCategory[] = ['MAINTENANCE'];
+export const isAlwaysSend = (category?: BroadcastCategory | string | null): boolean => (ALWAYS_SEND as string[]).includes(String(category || ''));
+
 export interface AudienceFilters {
   roles?: string[];
   billingMode?: 'ANY' | 'SUBSCRIPTION' | 'PAY_PER_DOC';
@@ -223,9 +227,15 @@ export class BroadcastModel {
 
   // ── Audience ───────────────────────────────────────────────────────
 
-  static async countAudience(audience: BroadcastAudience, filters: AudienceFilters, respectUnsubscribes: boolean): Promise<{ total: number; unsubscribed: number }> {
+  static async countAudience(
+    audience: BroadcastAudience,
+    filters: AudienceFilters,
+    respectUnsubscribes: boolean,
+    category?: BroadcastCategory | null
+  ): Promise<{ total: number; unsubscribed: number }> {
     const params: any[] = [];
     const where = audienceWhere(audience, filters, params);
+    const mandatory = isAlwaysSend(category);
     // Addresses that unsubscribed from ALL email are always left out, even for essential notices.
     const res = await query(
       `SELECT COUNT(DISTINCT lower(u.email))::int AS total,
@@ -238,7 +248,8 @@ export class BroadcastModel {
       params
     );
     const total = res.rows[0]?.total || 0;
-    const excluded = (res.rows[0]?.opted_out_all || 0) + (respectUnsubscribes ? res.rows[0]?.opted_out_updates || 0 : 0);
+    // Maintenance notices reach everyone; otherwise "all email" opt-outs always count.
+    const excluded = mandatory ? 0 : (res.rows[0]?.opted_out_all || 0) + (respectUnsubscribes ? res.rows[0]?.opted_out_updates || 0 : 0);
     return { total: total - excluded, unsubscribed: excluded };
   }
 
@@ -246,10 +257,11 @@ export class BroadcastModel {
   static async materializeRecipients(b: BroadcastRow): Promise<{ total: number; skipped: number }> {
     const params: any[] = [b.id];
     const where = audienceWhere(b.audience, b.audienceFilters, params);
-    // Unsubscribed from ALL email: always excluded. Unsubscribed from platform updates: excluded
-    // unless the admin marked this an essential notice.
-    const unsubFilter =
-      `AND NOT EXISTS (SELECT 1 FROM email_suppressions es WHERE es.email = lower(u.email) AND es.scope = 'ALL')` +
+    // Maintenance notices: everyone. Otherwise: unsubscribed from ALL email is always excluded;
+    // unsubscribed from platform updates is excluded unless the admin marked this an essential notice.
+    const unsubFilter = isAlwaysSend(b.category)
+      ? ''
+      : `AND NOT EXISTS (SELECT 1 FROM email_suppressions es WHERE es.email = lower(u.email) AND es.scope = 'ALL')` +
       (b.respectUnsubscribes ? ` AND NOT EXISTS (SELECT 1 FROM email_unsubscribes eu WHERE eu.email = lower(u.email))` : '');
     await query(
       `INSERT INTO email_broadcast_recipients (broadcast_id, user_id, tenant_id, email, first_name, token)
@@ -263,7 +275,7 @@ export class BroadcastModel {
        ON CONFLICT (broadcast_id, email) DO NOTHING`,
       params
     );
-    const counts = await this.countAudience(b.audience, b.audienceFilters, b.respectUnsubscribes);
+    const counts = await this.countAudience(b.audience, b.audienceFilters, b.respectUnsubscribes, b.category);
     const totalRes = await query(`SELECT COUNT(*)::int AS n FROM email_broadcast_recipients WHERE broadcast_id = $1`, [b.id]);
     const total = totalRes.rows[0]?.n || 0;
     await query(

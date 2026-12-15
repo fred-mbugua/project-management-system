@@ -1,0 +1,234 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Asset Detail: details, ownership, custody actions & history, costs
+     ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const a = asset;
+  const statusBadge = { AVAILABLE: 'badge-success', ASSIGNED: 'badge-info', UNDER_MAINTENANCE: 'badge-warning', RETURNED_TO_CLIENT: 'badge-subtle', RETIRED: 'badge-subtle', LOST_DAMAGED: 'badge-danger' };
+  const canAssign = ['AVAILABLE', 'ASSIGNED', 'UNDER_MAINTENANCE'].indexOf(a.status) !== -1;
+  const conditionOptions = function (selected) {
+    return assetConditions.map(function (c) {
+      return '<option value="' + c + '"' + (selected === c ? ' selected' : '') + '>' + assetConditionLabels[c] + '</option>';
+    }).join('');
+  };
+  const row = function (label, value) { return value ? '<div class="flex justify-between py-1"><span class="text-muted">' + label + '</span><span>' + value + '</span></div>' : ''; };
+  const esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+%>
+<div class="assets-page">
+  <div class="page-header">
+    <div class="page-title-group">
+      <a href="/assets" class="text-sm text-muted"><i class="uil uil-arrow-left"></i> Assets</a>
+      <h1 class="page-title"><%= a.name %> <span class="badge <%= statusBadge[a.status] %>"><%= assetStatusLabels[a.status] %></span></h1>
+      <span class="text-sm text-muted"><%= [a.assetTag, a.serialNumber ? 'S/N ' + a.serialNumber : null].filter(Boolean).join(' · ') %></span>
+    </div>
+    <div class="flex gap-2">
+      <a href="/assets/<%= a.id %>/edit" class="btn btn-secondary"><i class="uil uil-pen"></i><span>Edit</span></a>
+      <% if (a.status !== 'ASSIGNED') { %>
+        <form action="/assets/<%= a.id %>/delete" method="POST" class="inline-form">
+          <button type="submit" class="btn btn-ghost" data-confirm="Delete this asset and its history? Linked expenses are kept."><i class="uil uil-trash-alt"></i></button>
+        </form>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="form-row-2 mb-6">
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Details</h2></div>
+      <div class="card-body text-sm">
+        <%- row('Asset tag', esc(a.assetTag)) %>
+        <%- row('Serial number', esc(a.serialNumber)) %>
+        <%- row('Model', esc(a.modelName)) %>
+        <%- row('Manufacturer', esc(a.manufacturer)) %>
+        <%- row('Category', esc(a.category)) %>
+        <% if ((a.labels || []).length) { %>
+          <div class="flex justify-between py-1"><span class="text-muted">Labels</span><span><% a.labels.forEach(function (l) { %><a class="badge badge-subtle badge-compact" href="/assets?label=<%= encodeURIComponent(l) %>"><%= l %></a> <% }); %></span></div>
+        <% } %>
+        <% if (a.description) { %><p class="mt-2 whitespace-pre-line"><%= a.description %></p><% } %>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Ownership</h2></div>
+      <div class="card-body text-sm">
+        <% if (a.ownership === 'CLIENT') { %>
+          <p class="mb-2"><span class="badge badge-violet">Issued by the client</span></p>
+          <% if (a.clientId) { %>
+            <%- row('Client', '<a href="/clients/' + esc(a.clientId) + '/edit">' + esc(a.clientName) + '</a>') %>
+          <% } else { %>
+            <%- row('Client', esc(a.pendingClientName) + ' <span class="badge badge-warning badge-compact">not in system yet</span>') %>
+            <p class="form-hint">Add this client and the asset will link to them automatically. <a href="/clients/new">Add client</a></p>
+          <% } %>
+          <%- row('Handed over by', esc(a.receivedFrom)) %>
+          <%- row('Date received', esc(a.receivedDate)) %>
+          <%- row('Condition received', a.receivedCondition ? assetConditionLabels[a.receivedCondition] : '') %>
+          <%- row('Expected return', esc(a.expectedReturnDate)) %>
+          <% if (a.receivedNotes) { %><p class="mt-2 text-muted whitespace-pre-line"><%= a.receivedNotes %></p><% } %>
+          <% if (a.returnedDate) { %>
+            <hr class="my-2">
+            <%- row('Returned on', esc(a.returnedDate)) %>
+            <%- row('Received back by', esc(a.returnedTo)) %>
+            <%- row('Condition returned', a.returnedCondition ? assetConditionLabels[a.returnedCondition] : '') %>
+            <% if (a.returnedNotes) { %><p class="mt-2 text-muted whitespace-pre-line"><%= a.returnedNotes %></p><% } %>
+          <% } %>
+        <% } else { %>
+          <p class="mb-2"><span class="badge badge-subtle">Our company</span></p>
+          <%- row('Purchase date', esc(a.purchaseDate)) %>
+          <%- row('Purchase cost', a.purchaseCost != null ? formatKES(a.purchaseCost) : '') %>
+          <%- row('Supplier', esc(a.supplier)) %>
+        <% } %>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custody -->
+  <div class="card mb-6">
+    <div class="card-header"><h2 class="card-title">Where it is</h2></div>
+    <div class="card-body">
+      <% if (a.status === 'ASSIGNED') { %>
+        <p class="mb-4">
+          <% if (a.projectId) { %>On <a href="/projects/<%= a.projectId %>"><strong><%= a.projectName %></strong> (<%= a.projectCode %>)</a><% } %>
+          <% if (a.assignedUserName) { %><%= a.projectId ? ', held by' : 'Held by' %> <strong><%= a.assignedUserName %></strong><% } %>
+        </p>
+      <% } else if (a.status === 'RETURNED_TO_CLIENT') { %>
+        <p class="mb-4">Returned to the client on <strong><%= a.returnedDate %></strong>.</p>
+      <% } else { %>
+        <p class="mb-4 text-muted">Not assigned to a project or team member.</p>
+      <% } %>
+
+      <% if (canAssign) { %>
+        <details class="mb-4" <%= a.status !== 'ASSIGNED' ? 'open' : '' %>>
+          <summary class="font-semibold mb-2"><%= a.status === 'ASSIGNED' ? 'Move to another project or person' : 'Assign to a project or team member' %></summary>
+          <form action="/assets/<%= a.id %>/assign" method="POST">
+            <div class="form-row-4 mb-2">
+              <div class="form-group">
+                <label class="form-label" for="assign-project">Project</label>
+                <select id="assign-project" name="projectId" class="form-select">
+                  <option value="">No project</option>
+                  <% projects.forEach(function (p) { %><option value="<%= p.id %>" <%= a.projectId === p.id ? 'selected' : '' %>><%= p.name %> (<%= p.code %>)</option><% }); %>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="assign-user">Held by</label>
+                <select id="assign-user" name="assignedUserId" class="form-select">
+                  <option value="">Nobody in particular</option>
+                  <% users.forEach(function (u) { %><option value="<%= u.id %>" <%= a.assignedUserId === u.id ? 'selected' : '' %>><%= u.name %></option><% }); %>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="assign-from">From</label>
+                <input id="assign-from" type="date" name="from" class="form-input" value="<%= today %>">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="assign-cond">Condition</label>
+                <select id="assign-cond" name="conditionOut" class="form-select"><option value="">Not recorded</option><%- conditionOptions(null) %></select>
+              </div>
+            </div>
+            <div class="form-group mb-2">
+              <input type="text" name="notes" class="form-input" maxlength="2000" placeholder="Notes (optional)">
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary"><i class="uil uil-arrow-right"></i><span>Assign</span></button>
+          </form>
+        </details>
+      <% } %>
+
+      <% if (a.status === 'ASSIGNED') { %>
+        <details class="mb-4">
+          <summary class="font-semibold mb-2">Bring it back (available again)</summary>
+          <form action="/assets/<%= a.id %>/release" method="POST" class="form-row-4">
+            <div class="form-group">
+              <label class="form-label" for="release-on">Date</label>
+              <input id="release-on" type="date" name="on" class="form-input" value="<%= today %>">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="release-cond">Condition</label>
+              <select id="release-cond" name="conditionIn" class="form-select"><option value="">Not recorded</option><%- conditionOptions(null) %></select>
+            </div>
+            <div class="form-group flex items-end">
+              <button type="submit" class="btn btn-sm btn-secondary"><span>Bring back</span></button>
+            </div>
+          </form>
+        </details>
+      <% } %>
+
+      <% if (a.ownership === 'CLIENT' && a.status !== 'RETURNED_TO_CLIENT') { %>
+        <details>
+          <summary class="font-semibold mb-2">Return to the client</summary>
+          <form action="/assets/<%= a.id %>/return" method="POST">
+            <div class="form-row-3 mb-2">
+              <div class="form-group">
+                <label class="form-label" for="return-on">Return date</label>
+                <input id="return-on" type="date" name="on" class="form-input" value="<%= today %>">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="return-to">Received back by</label>
+                <input id="return-to" type="text" name="returnedTo" class="form-input" maxlength="255" placeholder="Client contact person">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="return-cond">Condition</label>
+                <select id="return-cond" name="conditionIn" class="form-select"><option value="">Not recorded</option><%- conditionOptions(null) %></select>
+              </div>
+            </div>
+            <div class="form-group mb-2">
+              <input type="text" name="returnedNotes" class="form-input" maxlength="2000" placeholder="Notes (optional)">
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary" data-confirm="Record that this asset was returned to the client? It can no longer be assigned afterwards." data-confirm-tone="primary"><span>Record return</span></button>
+          </form>
+        </details>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="card mb-6">
+    <div class="card-header"><h2 class="card-title">Custody history</h2></div>
+    <div class="card-body-table">
+      <% if (assignments.length) { %>
+        <div class="table-responsive">
+          <table class="table">
+            <thead><tr><th>From</th><th>To</th><th>Project</th><th>Held by</th><th data-mobile="hide">Condition out / in</th><th data-mobile="hide">Notes</th></tr></thead>
+            <tbody>
+              <% assignments.forEach(function (h) { %>
+                <tr>
+                  <td data-label="From"><%= h.assignedFrom %></td>
+                  <td data-label="To"><%= h.assignedTo || 'now' %></td>
+                  <td data-label="Project"><%= h.projectCode || '—' %></td>
+                  <td data-label="Held by"><%= h.userName || '—' %></td>
+                  <td data-label="Condition"><%= h.conditionOut ? assetConditionLabels[h.conditionOut] : '—' %> / <%= h.conditionIn ? assetConditionLabels[h.conditionIn] : '—' %></td>
+                  <td data-label="Notes"><%= h.notes || '' %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        <p class="card-body text-muted">No assignments yet.</p>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Costs -->
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Costs recorded for this asset</h2></div>
+    <div class="card-body-table">
+      <% if (expenses.length) { %>
+        <div class="table-responsive">
+          <table class="table">
+            <thead><tr><th>Date</th><th>Description</th><th>Type</th><th>Amount</th><th>Payment</th></tr></thead>
+            <tbody>
+              <% expenses.forEach(function (e) { %>
+                <tr>
+                  <td data-label="Date"><%= new Date(e.expenseDate).toLocaleDateString() %></td>
+                  <td data-label="Description"><a href="/expenses/<%= e.id %>/edit"><%= e.description %></a></td>
+                  <td data-label="Type"><%= expenseTypeLabels[e.expenseType] %></td>
+                  <td data-label="Amount"><%= formatKES(e.amount) %></td>
+                  <td data-label="Payment"><%= e.paymentStatus === 'PAID' ? 'Paid' : 'Unpaid' %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        <p class="card-body text-muted">No costs recorded. Costs can be recorded when an asset is added.</p>
+      <% } %>
+    </div>
+  </div>
+</div>

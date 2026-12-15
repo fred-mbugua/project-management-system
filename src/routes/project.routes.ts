@@ -5,7 +5,7 @@ import { resolveTenant } from '../middleware/tenant';
 import { requireModuleAccess, hasModulePermission } from '../middleware/rbac';
 import { UserRole } from '../models/types';
 import type { Request, Response, NextFunction } from 'express';
-import { uploadDocument } from '../middleware/upload';
+import { uploadDocument, verifyUpload } from '../middleware/upload';
 import { limiters } from '../middleware/rateLimit';
 
 const router = Router();
@@ -45,7 +45,7 @@ router.post('/:id/tasks/:taskId/schedule', requireModuleAccess('projects', 'view
 router.get('/:id/documents/:docId/preview', requireModuleAccess('projects', 'view'), projectController.previewDocument);
 router.get('/:id/documents/:docId/preview-data', requireModuleAccess('projects', 'view'), projectController.previewDocumentData);
 router.get('/:id/documents/:docId/download', requireModuleAccess('projects', 'view'), projectController.downloadDocument);
-router.post('/:id/documents', requireModuleAccess('projects', 'view'), uploadDocument.single('document'), projectController.uploadDocument);
+router.post('/:id/documents', requireModuleAccess('projects', 'view'), uploadDocument.single('document'), verifyUpload('document', (req) => `/projects/${encodeURIComponent(String(req.params.id))}`), projectController.uploadDocument);
 router.post('/:id/documents/:docId/delete', requireModuleAccess('projects', 'manage'), projectController.deleteDocument);
 router.post('/:id/members', requireModuleAccess('projects', 'manage'), projectController.addMember);
 router.post('/:id/members/:memberId/delete', requireModuleAccess('projects', 'manage'), projectController.removeMember);

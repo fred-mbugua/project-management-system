@@ -1,4 +1,4 @@
-<!-- Invoicing Feature Page -->
+<!-- Free Invoice Generator Landing Page -->
 <%
   var ppd = (typeof payPerDoc !== 'undefined' && payPerDoc) ? payPerDoc : null;
   var invIsUsd = typeof pricingCurrency !== 'undefined' && pricingCurrency === 'USD';
@@ -16,127 +16,154 @@
 <section class="hero">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <h1 class="hero-title">Invoices that clients can pay from their phone</h1>
+      <h1 class="hero-title">Send branded invoices clients pay from their phone</h1>
       <p class="hero-desc">
-        Create a branded invoice in any currency, send the payment link by WhatsApp, SMS or email, and let
-        the balance update itself when the money arrives.
+        Create tax-ready PDF invoices in KES, USD, EUR, GBP or any of 160 currencies. Send the payment link
+        by WhatsApp, SMS or email — clients pay via M-Pesa STK Push, Paybill/Till or Card, and balances
+        update automatically.
       </p>
       <div class="hero-cta-group">
-        <a href="/auth/register" class="btn-hero-primary" id="btn-invoices-start">
-          <span>Create an invoice</span>
-          <i class="uil uil-arrow-right"></i>
+        <a href="/auth/register" class="btn-hero-primary" id="btn-invoices-start" data-loading-link="Opening…">
+          <span>Create an invoice free</span>
+          <i class="uil uil-arrow-right" aria-hidden="true"></i>
         </a>
-        <a href="/pricing" class="btn-hero-secondary">See pricing</a>
+        <a href="/auth/google" class="btn-hero-google" id="btn-invoices-google" data-loading-link="Connecting to Google…">
+          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </a>
       </div>
-      <p class="hero-note">Only need one? Pay for a single invoice on demand<% if (ppd && ppd.enabled) { %>, <span data-price-kes="<%= invPpdKes %>" data-price-usd="<%= invPpdUsd %>"><%= invIsUsd ? invPpdUsd : invPpdKes %></span><% } %>.</p>
+      <p class="hero-note">30-day free trial with unlimited invoices, 8 templates and payment links. No card required.</p>
     </div>
 
-    <div class="hero-visual" aria-hidden="true">
-      <div class="mock">
-        <div class="doc mk-accent-0f766e">
-          <div class="doc-head">
-            <div class="doc-brand">
-              <div class="doc-logo"></div>
-              <div><strong>Mto Builders Ltd</strong><span>Mombasa, Kenya</span></div>
-            </div>
-            <div class="doc-title"><strong>INVOICE</strong><span>INV-2026-0388</span></div>
-          </div>
-          <div class="doc-meta">
-            <div><small>Billed to</small><span>Pwani Hotels</span></div>
-            <div><small>Due</small><span>05 Jan 2027</span></div>
-            <div><small>Currency</small><span>EUR</span></div>
-          </div>
-          <table class="doc-lines">
-            <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead>
-            <tbody>
-              <tr><td>Pool deck resurfacing</td><td class="num">1</td><td class="num">€9,400.00</td></tr>
-              <tr><td>Labour, 6 days</td><td class="num">6</td><td class="num">€1,560.00</td></tr>
-            </tbody>
-          </table>
-          <div class="doc-total"><span>Paid €5,000.00 · Balance</span><strong>€5,960.00</strong></div>
-          <div class="doc-foot"><span>Template: Creative · Teal</span><span class="pill is-accent">Partly paid</span></div>
-        </div>
-      </div>
+    <div class="hero-visual">
+      <%- include('../../partials/marketing-screenshot', {
+        src: '/images/screenshots/templates-branding.webp',
+        alt: 'Branded invoice view with 8 template choices, custom colour swatches, tax settings and EUR invoice preview',
+        pathLabel: 'Invoices / INV-2026-0216',
+        title: 'Branded Invoice & Template Customizer',
+        caption: 'Switch between 8 layouts, apply your brand colour, toggle VAT modes, and export print-ready PDFs.',
+        eager: true
+      }) %>
     </div>
   </div>
 </section>
 
-<section class="section section-alt">
-  <div class="wrap">
-    <div class="feature-row">
-      <div class="feature-row-copy">
-        <span class="row-label">Payment links</span>
-        <h2>One link, three ways to send it</h2>
-        <p>
-          Open the share panel on any unpaid invoice. WhatsApp and SMS open with the client's number and a
-          ready-written message; email opens with the subject filled in. You can also send it directly through
-          the platform's email and WhatsApp channels without leaving the app.
-        </p>
-        <ul class="checklist">
-          <li>Clients pay by M-Pesa STK Push, Paybill/Till reference or card</li>
-          <li>Partial payments are recorded against the balance</li>
-          <li>Receipts are generated for every payment and can be sent on</li>
-        </ul>
-      </div>
-      <div class="feature-row-visual" aria-hidden="true">
-        <div class="mock">
-          <div class="mock-bar"><strong>Share payment link</strong><span>INV-2026-0388</span></div>
-          <div class="mock-body">
-            <div class="share-url"><i class="uil uil-link"></i>/pay/a81d5c07…</div>
-            <div class="share-list">
-              <div class="share-item is-wa"><i class="uil uil-whatsapp"></i><div><strong>WhatsApp</strong><small>+254 722 ••• 310</small></div></div>
-              <div class="share-item is-sms"><i class="uil uil-comment-message"></i><div><strong>SMS</strong><small>+254 722 ••• 310</small></div></div>
-              <div class="share-item is-mail"><i class="uil uil-envelope-alt"></i><div><strong>Email</strong><small>finance@pwanihotels.co.ke</small></div></div>
-              <div class="share-item"><i class="uil uil-message"></i><div><strong>Direct dispatch</strong><small>Sent by the platform</small></div></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+<section class="facts" aria-label="Invoicing highlights">
+  <div class="wrap facts-grid">
+    <div class="fact"><div class="fact-value">160</div><div class="fact-label">currencies with proper symbols</div></div>
+    <div class="fact"><div class="fact-value">8</div><div class="fact-label">branded PDF templates</div></div>
+    <div class="fact"><div class="fact-value">3</div><div class="fact-label">share channels: WhatsApp, SMS, Email</div></div>
+    <div class="fact"><div class="fact-value">Auto</div><div class="fact-label">receipt PDFs and balance updates</div></div>
   </div>
 </section>
 
 <section class="section">
   <div class="wrap">
-    <div class="section-header">
-      <h2 class="section-title">What you can do with an invoice</h2>
+    <!-- Row 1: Share Payment Link -->
+    <div class="feature-row">
+      <div class="feature-row-copy">
+        <span class="row-label">Payment links</span>
+        <h2>One link, four ways to send it</h2>
+        <p>
+          Open Share on any invoice. WhatsApp and SMS pre-fill the client’s number and message; Email opens
+          with the subject filled in — or use Direct Dispatch to send through the platform’s email and
+          WhatsApp channels directly.
+        </p>
+        <ul class="checklist">
+          <li>Copy a clean payment link or preview the client portal directly</li>
+          <li>Record partial payments and keep remaining balances accurate</li>
+          <li>Generate official PDF receipts for individual payments and full settlement</li>
+          <li>Send payment reminders by email, WhatsApp or both</li>
+        </ul>
+      </div>
+      <div class="feature-row-visual">
+        <%- include('../../partials/marketing-screenshot', {
+          src: '/images/screenshots/invoice-share-link.webp',
+          alt: 'Invoice screen with Share payment link modal showing URL copy, pre-filled message, WhatsApp, Email App, SMS and Direct Dispatch',
+          pathLabel: 'Invoices / INV-2026-0218 / Share',
+          title: 'Share Payment Link Modal',
+          caption: 'Send your invoice link by WhatsApp, SMS, Email App or Direct Dispatch in one click.'
+        }) %>
+      </div>
     </div>
-    <div class="detail-grid">
-      <div class="detail">
-        <h3><i class="uil uil-dollar-sign"></i> Any currency</h3>
-        <p>160 world currencies. Set a workspace default and change it per invoice when a client pays in something else.</p>
+
+    <!-- Row 2: Client Checkout Portal & Outgoing Emails -->
+    <div class="feature-row is-flipped">
+      <div class="feature-row-copy">
+        <span class="row-label">Client checkout &amp; email</span>
+        <h2>Online payment portal and branded invoice emails</h2>
+        <p>
+          Clients open your email or WhatsApp link, review the line items, download the PDF, and pay by
+          M-Pesa STK Push, Paybill/Till reference or Visa/Mastercard.
+        </p>
+        <ul class="checklist">
+          <li>M-Pesa STK Push sends a PIN prompt straight to the client’s phone</li>
+          <li>Paybill/Till payments reconcile automatically against the invoice number</li>
+          <li>International clients pay by Card or wire details printed on the PDF</li>
+          <li>Branded emails attach the PDF invoice and include a direct pay button</li>
+        </ul>
       </div>
-      <div class="detail">
-        <h3><i class="uil uil-palette"></i> 8 templates, any colour</h3>
-        <p>Modern, Corporate, Classic, Creative, Executive, Compact, Minimal and Bold Banner. Pick a preset colour or enter your own.</p>
+      <div class="feature-row-visual">
+        <div class="shot-switcher">
+          <div class="shot-tabs" role="tablist" aria-label="Client invoice views">
+            <button type="button" class="shot-tab-btn is-active" role="tab" aria-selected="true" data-shot-tab="inv-portal">
+              <i class="uil uil-credit-card" aria-hidden="true"></i> Payment Portal
+            </button>
+            <button type="button" class="shot-tab-btn" role="tab" aria-selected="false" data-shot-tab="inv-email">
+              <i class="uil uil-envelope-alt" aria-hidden="true"></i> Client Email
+            </button>
+          </div>
+          <div class="shot-panel" data-shot-panel="inv-portal">
+            <%- include('../../partials/marketing-screenshot', {
+              src: '/images/screenshots/payment-portal.webp',
+              alt: 'Client payment portal showing invoice summary, paid amount, remaining KES balance and M-Pesa, Paybill and Card checkout tabs',
+              pathLabel: 'Payment portal / INV-2026-0218',
+              title: 'Client Online Payment Portal',
+              caption: 'Itemised breakdown, PDF download, and M-Pesa STK Push, Paybill/Till or Card checkout.'
+            }) %>
+          </div>
+          <div class="shot-panel" data-shot-panel="inv-email" hidden>
+            <%- include('../../partials/marketing-screenshot', {
+              src: '/images/screenshots/invoice-email.webp',
+              alt: 'Outgoing branded invoice email with attached PDF and Pay Invoice Online button',
+              pathLabel: 'Client email / INV-2026-0217',
+              title: 'Outgoing Client Invoice Email',
+              caption: 'Branded email sent by the platform with the PDF attached and a direct online pay button.',
+              isEmail: true
+            }) %>
+          </div>
+        </div>
       </div>
-      <div class="detail">
-        <h3><i class="uil uil-calculator"></i> Tax handled</h3>
-        <p>16% VAT, exempt or non-VAT per invoice, with subtotals and tax shown the way your tax authority expects.</p>
+    </div>
+
+    <!-- Row 3: Multi-Currency Directory & Permanent History -->
+    <div class="feature-row">
+      <div class="feature-row-copy">
+        <span class="row-label">Multi-currency history</span>
+        <h2>Every invoice, payment and receipt in one ledger</h2>
+        <p>
+          Bill local clients in KES and international clients in USD, EUR, GBP, AED or UGX from one workspace.
+          Filter your billing history by client, date range or payment status in seconds.
+        </p>
+        <ul class="checklist">
+          <li>Total, Paid, Balance Due and status clearly visible across every currency</li>
+          <li>One-click PDF invoice and settlement receipt downloads on every row</li>
+          <li>Link invoices to projects to compare billed revenue against costs</li>
+        </ul>
       </div>
-      <div class="detail">
-        <h3><i class="uil uil-history"></i> Complete history</h3>
-        <p>Every invoice since your first one stays in your account. Search it, filter by status or date, and download any PDF again.</p>
-      </div>
-      <div class="detail">
-        <h3><i class="uil uil-bell"></i> Reminders</h3>
-        <p>Chase an overdue invoice by email, WhatsApp or both, from the invoice page.</p>
-      </div>
-      <div class="detail">
-        <h3><i class="uil uil-sync"></i> Recurring invoices</h3>
-        <p>Maintenance and retainer contracts invoice themselves monthly, quarterly or yearly.</p>
-      </div>
-      <div class="detail">
-        <h3><i class="uil uil-file-download"></i> PDF and receipts</h3>
-        <p>Print-ready PDFs with sequential numbering, plus a receipt for each payment received.</p>
-      </div>
-      <div class="detail">
-        <h3><i class="uil uil-users-alt"></i> Shared with your team</h3>
-        <p>Team members can create and manage invoices if their role allows it. Every change is in the audit log.</p>
-      </div>
-      <div class="detail">
-        <h3><i class="uil uil-folder"></i> Linked to projects</h3>
-        <p>Attach invoices to a project and see billed, paid and outstanding amounts next to its costs.</p>
+      <div class="feature-row-visual">
+        <%- include('../../partials/marketing-screenshot', {
+          src: '/images/screenshots/document-history.webp',
+          alt: 'Multi-currency invoices list showing KES, USD, EUR, GBP, AED and UGX invoices with status labels and PDF and receipt buttons',
+          pathLabel: 'Invoices',
+          title: 'Multi-Currency Invoices Ledger',
+          caption: 'Search, filter by date or status, and download any invoice PDF or settled receipt.'
+        }) %>
       </div>
     </div>
   </div>
@@ -145,22 +172,34 @@
 <section class="section section-alt">
   <div class="wrap">
     <div class="section-header">
-      <h2 class="section-title">From blank page to paid</h2>
+      <h2 class="section-title">Included on every invoice</h2>
     </div>
-    <ol class="steps">
-      <li>
-        <h3>Add the client and line items</h3>
-        <p>Pick a saved client or type one in. Add items, quantities and prices, and choose the currency.</p>
-      </li>
-      <li>
-        <h3>Choose tax, template and colour</h3>
-        <p>Set the tax treatment and due date, then preview the invoice in the template you want.</p>
-      </li>
-      <li>
-        <h3>Send the link</h3>
-        <p>Share it by WhatsApp, SMS or email. You'll see the status change when the client pays.</p>
-      </li>
-    </ol>
+    <div class="detail-grid">
+      <div class="detail">
+        <h3><i class="uil uil-dollar-sign" aria-hidden="true"></i> 160 currencies</h3>
+        <p>Set a workspace default and switch currency per invoice whenever you bill abroad.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-palette" aria-hidden="true"></i> 8 templates, any colour</h3>
+        <p>Modern, Corporate, Classic, Creative, Executive, Compact, Minimal and Bold Banner with preset or custom colours.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-calculator" aria-hidden="true"></i> VAT &amp; tax modes</h3>
+        <p>16% VAT (tax-exclusive or tax-inclusive), 0% exempt or non-VAT per invoice with clean subtotals.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-exchange" aria-hidden="true"></i> From quotations</h3>
+        <p>Convert any approved quotation into a linked invoice without retyping client details or line items.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-bell" aria-hidden="true"></i> Overdue reminders</h3>
+        <p>Follow up on unpaid invoices by email, WhatsApp or both straight from the invoice page.</p>
+      </div>
+      <div class="detail">
+        <h3><i class="uil uil-sync" aria-hidden="true"></i> Recurring retainers</h3>
+        <p>Schedule monthly, quarterly or yearly maintenance contracts so invoices generate and send on time.</p>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -168,33 +207,65 @@
   <div class="wrap">
     <div class="ppd">
       <div>
-        <h2>Just need one invoice?</h2>
+        <h2>Start free for 30 days, or pay per single invoice</h2>
         <p>
-          Create a single invoice without a subscription. Fill it in, pay for that document by M-Pesa, and
-          download or share it straight away. It stays in your history like any other.
+          Try unlimited invoicing, quotations, payment links and projects free for 30 days — no card required.
+          Only invoice occasionally? Pay per single PDF invoice with no monthly plan and keep your history forever.
         </p>
       </div>
       <div class="ppd-prices">
+        <div class="ppd-price"><span>30-day workspace trial</span><strong>Free</strong></div>
         <% if (ppd && ppd.enabled) { %>
-          <div class="ppd-price"><span>One invoice</span><strong data-price-kes="<%= invPpdKes %>" data-price-usd="<%= invPpdUsd %>"><%= invIsUsd ? invPpdUsd : invPpdKes %></strong></div>
-          <div class="ppd-price"><span>One quotation</span><strong data-price-kes="<%= quoPpdKes %>" data-price-usd="<%= quoPpdUsd %>"><%= invIsUsd ? quoPpdUsd : quoPpdKes %></strong></div>
+          <div class="ppd-price"><span>Single invoice (no plan)</span><strong data-price-kes="<%= invPpdKes %>" data-price-usd="<%= invPpdUsd %>"><%= invIsUsd ? invPpdUsd : invPpdKes %></strong></div>
+          <div class="ppd-price"><span>Single quotation (no plan)</span><strong data-price-kes="<%= quoPpdKes %>" data-price-usd="<%= quoPpdUsd %>"><%= invIsUsd ? quoPpdUsd : quoPpdKes %></strong></div>
         <% } %>
-        <a href="/auth/register" class="btn-hero-secondary mk-justify-center">Create a single invoice</a>
+        <a href="/auth/register" class="btn-hero-primary mk-justify-center" data-loading-link="Opening…">
+          <span>Create an invoice free</span>
+          <i class="uil uil-arrow-right" aria-hidden="true"></i>
+        </a>
       </div>
     </div>
   </div>
 </section>
 
-<section class="cta-banner-section">
+<section class="section section-alt" id="faq">
+  <div class="wrap faq-layout">
+    <div>
+      <h2 class="section-title">Questions</h2>
+      <p class="section-desc">Common questions about invoicing and online payments.</p>
+    </div>
+
+    <div class="faq-container">
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Is the online invoice generator free to start?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer">Yes. Every new workspace starts with a full 30-day free trial with unlimited invoices, quotations, all 8 templates and payment links — no credit card needed. After the trial, subscribe to a monthly plan or use pay-per-document.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>How do M-Pesa and card payment links work?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer is-collapsed">Every invoice automatically gets a unique checkout URL. Share it by WhatsApp, SMS or email; your client opens it, sees the breakdown, and pays via M-Pesa STK Push, Paybill/Till or card. Once confirmed, the invoice balance updates and a PDF receipt is ready immediately.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Can I handle 16% VAT inclusive, VAT exclusive and zero-rated exports?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer is-collapsed">Yes. Choose 16% VAT (exclusive or inclusive), Exempt (0%), or Non-VAT on each invoice. Export invoices in USD, EUR or GBP can be marked zero-rated/exempt with your bank SWIFT or IBAN details shown neatly on the PDF.</div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-question" type="button"><span>Can I record partial payments and send individual receipts?</span><i class="uil uil-angle-down" aria-hidden="true"></i></button>
+        <div class="faq-answer is-collapsed">Yes. Whether a client pays a 50% deposit via M-Pesa or bank transfer, the invoice updates to Partially Paid, logs the receipt number, lets you download or email an individual payment receipt, and generates a consolidated final receipt once settled in full.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-banner-section mk-pt-88">
   <div class="wrap">
     <div class="cta-banner-card">
       <div>
-        <h2>Send your first invoice</h2>
-        <p>Add your logo and colours once. Every invoice after that takes a minute.</p>
+        <h2>Send your first invoice today</h2>
+        <p>Add your logo and brand colours once. Every invoice and payment link after that takes under a minute.</p>
       </div>
-      <a href="/auth/register" class="btn-hero-primary">
-        <span>Create a workspace</span>
-        <i class="uil uil-arrow-right"></i>
+      <a href="/auth/register" class="btn-hero-primary" data-loading-link="Opening…">
+        <span>Start 30-day free trial</span>
+        <i class="uil uil-arrow-right" aria-hidden="true"></i>
       </a>
     </div>
   </div>

@@ -15,6 +15,7 @@ export const PRIVATE_PATH_PREFIXES = [
   '/invoices',
   '/quotations',
   '/expenses',
+  '/assets',
   '/accounting',
   '/team',
   '/maintenance',

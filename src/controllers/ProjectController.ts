@@ -9,6 +9,7 @@ import { ProjectService } from '../services/project.service';
 import { ProjectCollaborationService } from '../services/projectCollaboration.service';
 import { extractPaginationParams, calculatePagination } from '../utils/pagination';
 import ActionLogService from '../services/actionLog.service';
+import { AssetService } from '../services/asset.service';
 import { formatKES } from '../utils/taxCalculator';
 import logger from '../utils/logger';
 import {
@@ -266,7 +267,14 @@ export class ProjectController {
         project: outcome.project,
       });
 
+      const projectTenantId = (outcome.project as any).tenantId || (outcome.project as any).tenant_id;
+      const assets = projectTenantId
+        ? await AssetService.forProject(projectId, projectTenantId).catch(() => ({ projectAssets: [] }))
+        : { projectAssets: [] };
+
       res.render('pages/projects/show', {
+        projectAssets: assets.projectAssets,
+        assetStatusLabels: (assets as any).assetStatusLabels || {},
         title: outcome.project.name,
         project: outcome.project,
         tasks: outcome.tasks,

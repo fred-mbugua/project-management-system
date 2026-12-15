@@ -1,0 +1,111 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Import Assets: upload -> preview (nothing saved) -> confirm
+     ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const actionBadge = { create: ['badge-success', 'Add'], update: ['badge-info', 'Update'], skip: ['badge-subtle', 'Skip'], error: ['badge-danger', 'Error'] };
+%>
+<div class="assets-page">
+  <div class="page-header">
+    <div class="page-title-group">
+      <a href="/assets" class="text-sm text-muted"><i class="uil uil-arrow-left"></i> Assets</a>
+      <h1 class="page-title">Import assets</h1>
+    </div>
+  </div>
+
+  <% if (!preview || preview.status === 'DONE') { %>
+    <% if (preview && preview.status === 'DONE') { %>
+      <p class="form-hint mb-4">This file has already been imported<%= preview.result && preview.result.created != null ? ': ' + preview.result.created + ' added, ' + preview.result.updated + ' updated' : '' %>.</p>
+    <% } %>
+    <div class="card mb-6">
+      <div class="card-header"><h2 class="card-title">1. Get the template</h2></div>
+      <div class="card-body">
+        <p class="text-sm mb-2">Use our template, or any sheet with the same column headings. An asset export can also be edited and imported again.</p>
+        <div class="flex gap-2">
+          <a href="/assets/import/template?format=xlsx" class="btn btn-secondary btn-sm"><i class="uil uil-file-download"></i><span>Excel template</span></a>
+          <a href="/assets/import/template?format=csv" class="btn btn-secondary btn-sm"><i class="uil uil-file-download"></i><span>CSV template</span></a>
+        </div>
+        <ul class="text-xs text-muted mt-2">
+          <li><strong>Name</strong> is required; everything else is optional.</li>
+          <li><strong>Ownership</strong>: "Ours" or "Client". Client equipment is matched to your clients by email, KRA PIN or name; otherwise it links when that client is added.</li>
+          <li><strong>Project code</strong> puts the asset on that project. Dates: YYYY-MM-DD or DD/MM/YYYY.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">2. Upload your file</h2></div>
+      <div class="card-body">
+        <form action="/assets/import" method="POST" enctype="multipart/form-data">
+          <div class="form-group mb-4">
+            <label for="file" class="form-label">Spreadsheet (.xlsx or .csv, up to 5 MB and 5,000 rows)</label>
+            <input type="file" id="file" name="file" class="form-input" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required>
+          </div>
+          <div class="form-row-2 mb-4">
+            <div class="form-group">
+              <span class="form-label">If a tag or serial number is already registered</span>
+              <label class="form-check"><input type="radio" name="onDuplicate" value="skip" class="form-check-input" checked><span class="form-check-label">Skip that row</span></label>
+              <label class="form-check"><input type="radio" name="onDuplicate" value="update" class="form-check-input"><span class="form-check-label">Update the existing asset</span></label>
+            </div>
+            <div class="form-group">
+              <span class="form-label">Rows without an asset tag</span>
+              <label class="form-check"><input type="checkbox" name="autoTag" value="on" class="form-check-input" checked><span class="form-check-label">Generate tags (AST-0001…)</span></label>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary"><i class="uil uil-upload"></i><span>Check file</span></button>
+          <span class="text-xs text-muted">Nothing is saved until you confirm the preview.</span>
+        </form>
+      </div>
+    </div>
+  <% } else { %>
+    <div class="kpi-grid mb-6">
+      <div class="kpi-card"><div class="kpi-content"><span class="kpi-label">To add</span><div class="kpi-value text-success"><%= preview.counts.create %></div></div></div>
+      <div class="kpi-card"><div class="kpi-content"><span class="kpi-label">To update</span><div class="kpi-value text-primary"><%= preview.counts.update %></div></div></div>
+      <div class="kpi-card"><div class="kpi-content"><span class="kpi-label">Skipped</span><div class="kpi-value"><%= preview.counts.skip %></div></div></div>
+      <div class="kpi-card"><div class="kpi-content"><span class="kpi-label">With errors</span><div class="kpi-value <%= preview.counts.error ? 'text-danger' : '' %>"><%= preview.counts.error %></div></div></div>
+    </div>
+
+    <div class="card mb-6">
+      <div class="card-header">
+        <h2 class="card-title">Preview of <%= preview.fileName %></h2>
+      </div>
+      <div class="card-body">
+        <% ((preview.options && preview.options.notes) || []).forEach(function (n) { %><p class="form-hint mb-2"><%= n %></p><% }); %>
+        <% if (preview.counts.error) { %>
+          <p class="text-sm mb-2">Rows with errors are not imported. Fix them in your file and upload it again, or import the valid rows now.</p>
+        <% } %>
+        <div class="form-actions-between">
+          <a href="/assets/import" class="btn btn-secondary">Upload a different file</a>
+          <% if (preview.counts.create + preview.counts.update > 0) { %>
+            <form action="/assets/import/<%= preview.id %>/confirm" method="POST" class="inline-form">
+              <button type="submit" class="btn btn-primary" data-confirm="Import <%= preview.counts.create %> new and update <%= preview.counts.update %> existing asset(s)?" data-confirm-tone="primary">
+                <i class="uil uil-check"></i><span>Import <%= preview.counts.create + preview.counts.update %> row(s)</span>
+              </button>
+            </form>
+          <% } %>
+        </div>
+      </div>
+      <div class="card-body-table">
+        <div class="table-responsive">
+          <table class="table">
+            <thead><tr><th>Row</th><th>Result</th><th>Name</th><th>Tag / serial</th><th>Owner</th><th>Project</th><th>Notes</th></tr></thead>
+            <tbody>
+              <% preview.rows.forEach(function (r) { %>
+                <tr>
+                  <td data-label="Row"><%= r.rowNumber %></td>
+                  <td data-label="Result"><span class="badge <%= actionBadge[r.action][0] %>"><%= actionBadge[r.action][1] %></span></td>
+                  <td data-label="Name"><%= r.name || '—' %></td>
+                  <td data-label="Tag / serial"><%= r.assetTag || '—' %><% if (r.serialNumber) { %><span class="text-xs text-muted block">S/N <%= r.serialNumber %></span><% } %></td>
+                  <td data-label="Owner"><%= r.owner %></td>
+                  <td data-label="Project"><%= r.projectCode || '—' %></td>
+                  <td data-label="Notes" class="<%= r.action === 'error' ? 'text-danger' : 'text-muted' %>">
+                    <% (r.messages || []).forEach(function (m) { %><span class="block text-xs"><%= m %></span><% }); %>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  <% } %>
+</div>

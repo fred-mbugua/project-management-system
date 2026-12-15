@@ -30,10 +30,18 @@
     content="<%= typeof title !== 'undefined' ? title : 'Free Invoices, Quotation Generator & Project Management System' %>">
   <meta property="og:description"
     content="<%= typeof metaDescription !== 'undefined' ? metaDescription : 'Invoices and quotations in any currency, payment links by WhatsApp, SMS or email, Gantt charts and calendar sync.' %>">
-  <meta property="og:image" content="https://projects.freestylecodetechnologies.com/icons/icon-512x512.png">
-  <meta property="og:image:width" content="512">
-  <meta property="og:image:height" content="512">
-  <meta property="og:image:alt" content="PM &amp; ERP SaaS logo">
+  <%
+    const resolvedOgImage = (typeof ogImage !== 'undefined' && ogImage)
+      ? ogImage
+      : 'https://projects.freestylecodetechnologies.com/images/screenshots/og-preview.png';
+    const resolvedOgImageAlt = (typeof ogImageAlt !== 'undefined' && ogImageAlt)
+      ? ogImageAlt
+      : 'PM & ERP SaaS live workspace dashboard showing projects, invoices and tasks';
+  %>
+  <meta property="og:image" content="<%= resolvedOgImage %>">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="<%= resolvedOgImageAlt %>">
   <meta property="og:site_name" content="FreeStyle Code PM & ERP SaaS">
   <meta property="og:locale" content="en_US">
 
@@ -45,8 +53,8 @@
     content="<%= typeof title !== 'undefined' ? title : 'Free Invoices, Quotation Generator & Project Management System' %>">
   <meta name="twitter:description"
     content="<%= typeof metaDescription !== 'undefined' ? metaDescription : 'Invoices and quotations in any currency, payment links by WhatsApp, SMS or email, Gantt charts and calendar sync.' %>">
-  <meta name="twitter:image" content="https://projects.freestylecodetechnologies.com/icons/icon-512x512.png">
-  <meta name="twitter:image:alt" content="PM &amp; ERP SaaS logo">
+  <meta name="twitter:image" content="<%= resolvedOgImage %>">
+  <meta name="twitter:image:alt" content="<%= resolvedOgImageAlt %>">
 
   <!-- PWA & Mobile Meta Tags -->
   <meta name="theme-color" content="#c85206">
@@ -287,11 +295,47 @@
     </div>
   </footer>
 
+  <!-- Full-Screen Click-to-Zoom Screenshot Lightbox -->
+  <div class="shot-lightbox" id="shotLightbox" role="dialog" aria-modal="true" aria-labelledby="shotLightboxTitle" hidden>
+    <div class="shot-lightbox-dialog">
+      <div class="shot-lightbox-head">
+        <div class="shot-lightbox-title-wrap">
+          <h2 class="shot-lightbox-title" id="shotLightboxTitle">Application screenshot</h2>
+          <span class="shot-lightbox-counter" id="shotLightboxCounter">1 / 1</span>
+        </div>
+        <div class="shot-lightbox-controls">
+          <button type="button" class="shot-lightbox-btn" id="shotLightboxZoom" aria-label="Toggle zoom" aria-pressed="false" title="Zoom in / fit to screen">
+            <i class="uil uil-search-plus" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="shot-lightbox-btn" id="shotLightboxPrev" aria-label="Previous screenshot" title="Previous screenshot (Left arrow)">
+            <i class="uil uil-angle-left" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="shot-lightbox-btn" id="shotLightboxNext" aria-label="Next screenshot" title="Next screenshot (Right arrow)">
+            <i class="uil uil-angle-right" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="shot-lightbox-btn" id="shotLightboxClose" aria-label="Close preview" title="Close (Esc)">
+            <i class="uil uil-times" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+      <div class="shot-lightbox-stage" id="shotLightboxStage">
+        <img src="" alt="" class="shot-lightbox-img" id="shotLightboxImg">
+      </div>
+      <div class="shot-lightbox-foot">
+        <p class="shot-lightbox-caption" id="shotLightboxCaption"></p>
+        <a href="/auth/register" class="btn-hero-primary shot-lightbox-cta" data-loading-link="Opening…">
+          <span>Start 30-day free trial</span>
+          <i class="uil uil-arrow-right" aria-hidden="true"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+
   <!-- Cookie notice -->
   <%- include('../partials/cookie-consent') %>
 
-  <!-- Mobile Navigation & FAQ Accordion Script -->
-  <script src="/js/landing.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
+  <!-- Mobile Navigation, FAQ Accordion & Screenshot Lightbox Script -->
+  <script src="/js/landing.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '5.0' %>"></script>
   <%- typeof script !== 'undefined' ? script : '' %>
 </body>
 

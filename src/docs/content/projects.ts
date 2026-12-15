@@ -40,6 +40,7 @@ ${table(
     ['Gantt chart', 'Plan and reschedule on a timeline.'],
     ['Billing', 'See and create linked invoices, quotations and expenses.'],
     ['Documents', 'Upload and preview contracts, specs and deliverables.'],
+    ['Assets', 'See and add the equipment used on the project. See <a href="/docs/assets/asset-register">Project assets</a>.'],
     ['Team', 'Assign members from your workspace.'],
     ['Access &amp; invites', 'Invite people by email and see invitation history.'],
     ['Client feedback', 'Read client notes and change proposals.'],

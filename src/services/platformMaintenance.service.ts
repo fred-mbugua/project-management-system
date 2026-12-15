@@ -307,7 +307,7 @@ export class PlatformMaintenanceService {
     }
     try {
       const input = toBroadcastInput(w, opts);
-      const audience = await BroadcastModel.countAudience(input.audience, input.audienceFilters, input.respectUnsubscribes);
+      const audience = await BroadcastModel.countAudience(input.audience, input.audienceFilters, input.respectUnsubscribes, input.category);
       if (audience.total === 0) return 'Email not sent: no users match the chosen audience.';
       const broadcastId = await BroadcastService.create(input, w.createdBy);
       const sent = await BroadcastService.sendNow(broadcastId);

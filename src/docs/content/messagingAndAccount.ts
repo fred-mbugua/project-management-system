@@ -134,6 +134,15 @@ ${note('On iPhone and iPad (iOS 16.4 or later), open the site in Safari, tap Sha
 </ul>
 <p>${ui('Devices receiving push')} lists your devices; click ${ui('Remove')} to stop sending to one.</p>
 
+<h2>Email preferences</h2>
+<p>Billing emails (subscription reminders, renewal invoices, payment confirmations, and invoices and receipts from organizations) and maintenance notices are always sent.</p>
+<p>Under ${ui('Email')} you can turn off:</p>
+<ul>
+  <li><strong>Product updates</strong>: product news, offers, announcements and service notices.</li>
+  <li><strong>Project invitations</strong>.</li>
+</ul>
+<p>Every product update has an unsubscribe link at the bottom. If you don’t get product updates, emails from us show a small “Get product updates” link; it opens a page where you confirm before anything changes.</p>
+
 <h2>Notifications are blocked</h2>
 <p>Click the lock or settings icon next to the address bar, set Notifications to Allow, and reload. On phones, allow notifications for the browser or installed app in your system settings.</p>
 `,

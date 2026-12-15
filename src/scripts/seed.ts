@@ -30,6 +30,7 @@ import {
   PaymentMethod,
   PaymentStatus,
   ExpenseCategory,
+  ExpenseType,
   AuditAction,
 } from '../models';
 
@@ -430,7 +431,8 @@ async function seed(): Promise<void> {
         vatAmount: 20000,
         taxDeductible: true,
         billable: true,
-        expenseDate: new Date('2026-08-05'),
+        expenseDate: '2026-08-05',
+        expenseType: ExpenseType.PURCHASE,
         vendor: 'Nairobi IT Suppliers',
       },
     ]);

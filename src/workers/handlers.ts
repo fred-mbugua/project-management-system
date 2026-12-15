@@ -20,6 +20,7 @@ import { EtimsService } from '../services/etims.service';
 import { UserNotificationModel, PushDeviceTokenModel } from '../models/userNotification.model';
 import { SmsService } from '../services/sms.service';
 import { BroadcastService } from '../services/broadcast.service';
+import { ExpenseService } from '../services/expense.service';
 
 const handlerLogger = logger.child('JobHandlers');
 
@@ -140,6 +141,16 @@ export const jobHandlers: JobHandlerMap = {
 
   'cron.recurringBilling': async () => {
     await recurringBillingService.runAutoBilling();
+  },
+
+  'cron.expensePlanAccrual': async () => {
+    try {
+      await ExpenseService.runPlanAccruals();
+    } catch (err: any) {
+      // Before the expense costing migration runs, expense_plans is absent; stay quiet until then.
+      if (err?.code === '42P01') return;
+      throw err;
+    }
   },
 
   'cron.dueInvoiceReminders': async () => {

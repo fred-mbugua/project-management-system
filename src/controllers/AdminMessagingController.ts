@@ -314,7 +314,7 @@ export class AdminMessagingController {
     try {
       const parsed = parseBroadcastInput({ ...(req.body || {}), subject: 'count' });
       const input = parsed.input!;
-      const counts = await BroadcastModel.countAudience(input.audience as BroadcastAudience, input.audienceFilters as AudienceFilters, input.respectUnsubscribes);
+      const counts = await BroadcastModel.countAudience(input.audience as BroadcastAudience, input.audienceFilters as AudienceFilters, input.respectUnsubscribes, input.category);
       res.json({ success: true, ...counts });
     } catch (error: any) {
       res.status(500).json({ success: false, message: error?.message || 'Could not count the audience.' });

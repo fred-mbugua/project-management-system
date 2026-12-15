@@ -90,6 +90,9 @@
     : 'quotations';
 
   const collab = (typeof collaboration !== 'undefined' && collaboration) ? collaboration : null;
+  const assetList = (typeof projectAssets !== 'undefined' && Array.isArray(projectAssets)) ? projectAssets : [];
+  const assetLabelMap = (typeof assetStatusLabels !== 'undefined' && assetStatusLabels) ? assetStatusLabels : {};
+  const assetStatusBadge = { AVAILABLE: 'badge-success', ASSIGNED: 'badge-info', UNDER_MAINTENANCE: 'badge-warning', RETURNED_TO_CLIENT: 'badge-subtle', RETIRED: 'badge-subtle', LOST_DAMAGED: 'badge-danger' };
   const assignableList = (typeof assignableUsers !== 'undefined' && Array.isArray(assignableUsers))
     ? assignableUsers
     : ((typeof teamUsers !== 'undefined' && Array.isArray(teamUsers)) ? teamUsers : []);
@@ -279,6 +282,10 @@
         <span class="proj-tab-count"><%= billingCount %></span>
       </button>
     <% } %>
+    <button type="button" class="proj-tab" role="tab" aria-selected="false" data-proj-tab="assets">
+      <span>Assets</span>
+      <span class="proj-tab-count"><%= assetList.length %></span>
+    </button>
     <button type="button" class="proj-tab" role="tab" aria-selected="false" data-proj-tab="documents">
       <span>Documents</span>
       <span class="proj-tab-count"><%= docList.length %></span>
@@ -922,6 +929,99 @@
 
     <!-- ── Compact Context Rail (Team & Documents) ───────────── -->
     <aside class="proj-side-col">
+
+      <!-- ── Project Assets (compact in Overview, full table in the Assets tab) ── -->
+      <section class="card proj-section" data-section="assets">
+        <div class="proj-card-header">
+          <div class="proj-card-heading">
+            <h2 class="card-title">Assets</h2>
+            <span class="proj-card-meta">
+              <%= assetList.length %> on project
+              <% const clientAssetCount = assetList.filter(function (a) { return a.ownership === 'CLIENT'; }).length; %>
+              <% if (clientAssetCount) { %>&middot; <%= clientAssetCount %> client-issued<% } %>
+            </span>
+          </div>
+          <div class="proj-card-actions">
+            <% if (assetList.length) { %>
+              <a href="/assets/export?format=pdf&projectId=<%= encodeURIComponent(project.id) %>" class="btn btn-secondary btn-xs proj-detail-only" title="Download this project's asset list as PDF"><i class="uil uil-export"></i><span>PDF</span></a>
+              <a href="/assets/export?format=xlsx&projectId=<%= encodeURIComponent(project.id) %>" class="btn btn-secondary btn-xs proj-detail-only" title="Download this project's asset list as Excel"><span>Excel</span></a>
+            <% } %>
+            <a href="/assets/new?projectId=<%= encodeURIComponent(project.id) %>" class="btn btn-primary btn-xs" title="Add equipment to this project"><i class="uil uil-plus"></i><span>Add asset</span></a>
+          </div>
+        </div>
+
+        <% if (assetList.length) { %>
+          <!-- Overview: compact list -->
+          <ul class="proj-item-list proj-overview-only">
+            <% assetList.slice(0, 5).forEach(function (a) { %>
+              <li class="proj-item-row">
+                <div class="proj-item-main">
+                  <div class="proj-item-text">
+                    <div class="proj-item-title-row">
+                      <a href="/assets/<%= a.id %>" class="proj-item-title"><strong><%= a.name %></strong></a>
+                      <% if (a.ownership === 'CLIENT') { %><span class="badge badge-violet proj-badge-compact">Client</span><% } %>
+                    </div>
+                    <div class="proj-item-sub"><%= [a.assetTag, a.assignedUserName].filter(Boolean).join(' · ') || (assetLabelMap[a.status] || a.status) %></div>
+                  </div>
+                </div>
+              </li>
+            <% }); %>
+          </ul>
+          <% if (assetList.length > 5) { %>
+            <div class="proj-asset-more proj-overview-only">
+              <span class="text-xs text-muted">+<%= assetList.length - 5 %> more. Open the Assets tab to see them all.</span>
+            </div>
+          <% } %>
+
+          <!-- Assets tab: full table -->
+          <div class="card-body-table proj-detail-only">
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Asset</th>
+                    <th>Tag / serial</th>
+                    <th>Owner</th>
+                    <th>Held by</th>
+                    <th data-mobile="hide">Expected return</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% assetList.forEach(function (a) { %>
+                    <tr>
+                      <td data-label="Asset" class="cell-primary">
+                        <a href="/assets/<%= a.id %>"><strong><%= a.name %></strong></a>
+                        <% const assetMeta = [a.manufacturer, a.modelName, a.category].filter(Boolean).join(' · '); %>
+                        <% if (assetMeta) { %><span class="text-xs text-muted block"><%= assetMeta %></span><% } %>
+                      </td>
+                      <td data-label="Tag / serial">
+                        <%= a.assetTag || '—' %>
+                        <% if (a.serialNumber) { %><span class="text-xs text-muted block">S/N <%= a.serialNumber %></span><% } %>
+                      </td>
+                      <td data-label="Owner">
+                        <% if (a.ownership === 'CLIENT') { %>
+                          <span class="badge badge-violet">Client</span>
+                          <span class="text-xs block"><%= a.clientName || a.pendingClientName %><%= a.clientId ? '' : ' (not in system)' %></span>
+                        <% } else { %>
+                          <span class="badge badge-subtle">Ours</span>
+                        <% } %>
+                      </td>
+                      <td data-label="Held by"><%= a.assignedUserName || '—' %></td>
+                      <td data-label="Expected return"><%= a.ownership === 'CLIENT' && a.expectedReturnDate ? fmtShortDate(new Date(a.expectedReturnDate + 'T00:00:00'), false) : '—' %></td>
+                      <td data-label="Status"><span class="badge <%= assetStatusBadge[a.status] || 'badge-subtle' %>"><%= assetLabelMap[a.status] || a.status %></span></td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        <% } else { %>
+          <div class="card-body">
+            <p class="text-sm text-muted">No equipment recorded on this project yet. Add your own equipment or anything the client hands over, so you know who holds it.</p>
+          </div>
+        <% } %>
+      </section>
 
       <!-- ── Section 3: Assigned Team ────────────────────────── -->
       <section class="card proj-section" data-section="team">

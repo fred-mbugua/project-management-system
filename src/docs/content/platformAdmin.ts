@@ -275,7 +275,7 @@ ${steps([
   <li>Choose whether to include suspended or expired organizations and client-portal users.</li>
 </ul>
 <p>${ui('Recipients')} updates as you change these options.</p>
-${note('Promotions, announcements and changelogs always skip users who unsubscribed. Only service notices and maintenance emails can be marked as essential and sent to them.')}
+${note('Promotions, announcements and changelogs always skip users who unsubscribed. A service notice can be marked as essential to reach people who unsubscribed from product updates. Scheduled maintenance emails always reach everyone in the audience and carry no unsubscribe link.')}
 
 <h2>Test, schedule or send</h2>
 <ul>
@@ -316,7 +316,7 @@ ${steps([
   'Add a description of what is changing. Users see it under “Details” in the banner and in the email.',
   `Tick ${ui('Halt all edits (read-only mode)')} if users must not change data while you work.`,
   `Choose how early the ${ui('Advance-notice banner')} appears. Users can dismiss this banner; the banner shown while maintenance runs can’t be dismissed.`,
-  `Optionally tick ${ui('Email users about this maintenance')} and choose the audience, the same way as for broadcasts. Preview it, send a test, then save. The email is sent when you save.`,
+  `Optionally tick ${ui('Email users about this maintenance')} and choose the audience, the same way as for broadcasts. It reaches everyone in that audience, including people who unsubscribed from other emails. Preview it, send a test, then save. The email is sent when you save.`,
 ])}
 
 <h2>Read-only mode</h2>

@@ -382,7 +382,7 @@
     };
 
     allEl.addEventListener('change', function () {
-      saveEmail({ all: allEl.checked }, allEl, allEl.checked ? 'Emails are switched back on.' : 'You will not receive any more emails.');
+      saveEmail({ all: allEl.checked }, allEl, allEl.checked ? 'Optional emails are switched back on.' : 'You will only get billing emails and maintenance notices.');
     });
     emailCard.querySelectorAll('[data-email-stream]').forEach(function (input) {
       input.addEventListener('change', function () {

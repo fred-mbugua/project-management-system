@@ -178,14 +178,8 @@
                       <input type="checkbox" name="includeClientPortal" value="1" class="form-check-input" <%= f.includeClientPortal ? 'checked' : '' %> data-audience-input>
                       <span class="maint-check-text"><span class="maint-check-title">Client-portal users</span></span>
                     </label>
-                    <label class="maint-check maint-check-plain">
-                      <input type="checkbox" name="ignoreUnsubscribes" value="1" class="form-check-input" <%= w.emailRespectUnsubscribes === false ? 'checked' : '' %> data-audience-input>
-                      <span class="maint-check-text">
-                        <span class="maint-check-title">Users who unsubscribed from platform updates</span>
-                        <span class="maint-check-hint">Use only for essential notices. People who unsubscribed from all emails are never emailed.</span>
-                      </span>
-                    </label>
                   </div>
+                  <p class="form-hint m-0">Maintenance emails reach everyone in this audience, including people who unsubscribed from other emails.</p>
                 </fieldset>
 
                 <div class="maint-recipients">

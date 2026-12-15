@@ -1,0 +1,29 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Edit Expense
+     ═══════════════════════════════════════════════════════════════════ -->
+<div class="expenses-page">
+  <div class="page-header">
+    <div class="page-title-group">
+      <a href="/expenses" class="text-sm text-muted"><i class="uil uil-arrow-left"></i> Expenses</a>
+      <h1 class="page-title">Edit expense</h1>
+    </div>
+  </div>
+
+  <% if (quoted) { %>
+    <p class="form-hint mb-4">This cost has already been used on a quotation. Changes here do not alter that quotation.</p>
+  <% } %>
+
+  <div class="card">
+    <div class="card-body">
+      <form action="/expenses/<%= expense.id %>/edit" method="POST">
+        <%- include('../../partials/expense-fields', { mode: 'expense', v: values, fromPlan: Boolean(expense.planId) }) %>
+        <div class="form-actions-between">
+          <a href="/expenses" class="btn btn-secondary">Cancel</a>
+          <button type="submit" class="btn btn-primary"><i class="uil uil-save"></i><span>Save changes</span></button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="/js/expense-form.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1.0' %>"></script>

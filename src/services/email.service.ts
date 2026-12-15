@@ -15,8 +15,11 @@ import { JobQueue } from '../queue/jobQueue';
 import {
   EmailPreferencesService,
   EmailStream,
+  addSubscribeFooter,
+  addSubscribeText,
   addUnsubscribeFooter,
   addUnsubscribeText,
+  isMandatoryStream,
   preferenceUrl,
   unsubscribeHeaders,
 } from './emailPreferences.service';
@@ -92,6 +95,12 @@ export interface SendEmailOptions {
    * all email" blocks the send. Never set for marketing.
    */
   essential?: boolean;
+  /**
+   * Must reach the recipient whatever their email settings (maintenance notices). Billing streams
+   * (ACCOUNT, ORG) are always mandatory. Mandatory emails get no unsubscribe link; platform users
+   * who don't receive platform updates see a subtle "Get product updates" link instead.
+   */
+  mandatory?: boolean;
 }
 
 export interface SmtpTransportConfig {
@@ -388,6 +397,7 @@ export class EmailService {
         fromName: options.fromName,
         replyTo: options.replyTo,
         stream: options.stream,
+        mandatory: options.mandatory,
       },
       dedupeKey ? { dedupeKey } : {}
     );
@@ -412,6 +422,23 @@ export class EmailService {
     }
   }
 
+  /**
+   * Add the subtle "Get product updates" line when the recipient is a platform user who doesn't
+   * receive product updates. The link opens a page where they confirm (consent). A failed lookup
+   * only drops the line; it never blocks the email.
+   */
+  private async withSubscribeInvite(recipient: string, html: string, text: string): Promise<{ html: string; text: string }> {
+    try {
+      const updates = await EmailPreferencesService.updatesStatus(recipient);
+      if (!updates.isUser || updates.subscribed) return { html, text };
+      const url = preferenceUrl(recipient, 'PLATFORM_UPDATES');
+      return { html: addSubscribeFooter(html, url), text: addSubscribeText(text, url) };
+    } catch (err: any) {
+      emailLogger.warn('Could not check product update subscription; sending without the subscribe link', { error: err?.message || String(err) });
+      return { html, text };
+    }
+  }
+
   async deliverPlatformEmail(
     // stream is optional only for jobs queued before it existed (treated as ACCOUNT)
     options: Omit<SendEmailOptions, 'stream'> & { stream?: SendEmailOptions['stream'] }
@@ -422,7 +449,11 @@ export class EmailService {
     let headers = options.headers;
     let html = options.html;
     let text = options.text || '';
-    if (stream !== 'TEST') {
+    if (stream !== 'TEST' && (options.mandatory || isMandatoryStream(stream))) {
+      // Billing and maintenance emails always go out, with no unsubscribe link. Invite platform
+      // users who don't get product updates to opt in. A failed lookup must never block the email.
+      ({ html, text } = await this.withSubscribeInvite(recipient, html, text));
+    } else if (stream !== 'TEST') {
       let blocked: string | null;
       try {
         blocked = options.essential
@@ -444,6 +475,9 @@ export class EmailService {
         text = addUnsubscribeText(text, url, stream);
         headers = { ...(headers || {}), ...unsubscribeHeaders(url) };
       }
+      // Users who don't get product updates (e.g. on a project invitation or an essential notice)
+      // also see the subtle "Get product updates" link.
+      ({ html, text } = await this.withSubscribeInvite(recipient, html, text));
     }
 
     const platformSmtp = await this.resolvePlatformSmtp();
@@ -500,42 +534,12 @@ export class EmailService {
     const providerMode: 'PLATFORM' | 'TENANT_CUSTOM' =
       tenant.emailProviderMode === 'TENANT_CUSTOM' ? 'TENANT_CUSTOM' : 'PLATFORM';
 
-    // Every organization email can be unsubscribed from (except test messages to an admin-typed address).
-    let html = options.html;
-    let text = options.text || '';
-    let headers: Record<string, string> | undefined;
-    if (eventType !== 'TEST') {
-      const recipient = extractEmailAddress(to);
-      let blocked: string | null;
-      try {
-        blocked = await EmailPreferencesService.blockedBy(recipient, 'ORG', options.tenantId);
-      } catch (err: any) {
-        return { sent: false, providerMode, error: `Could not check unsubscribe status: ${err?.message || err}` };
-      }
-      if (blocked) {
-        const errMsg =
-          blocked === 'ALL'
-            ? `${recipient} has unsubscribed from all emails, so this email was not sent.`
-            : `${recipient} has unsubscribed from emails from ${tenant.name}, so this email was not sent.`;
-        await NotificationModel.recordLog({
-          tenantId: options.tenantId,
-          channel: 'EMAIL',
-          providerMode,
-          eventType,
-          recipient: to,
-          entityType: options.entityType || null,
-          entityId: options.entityId || null,
-          status: 'SUPPRESSED',
-          errorMessage: errMsg,
-          usageMonth,
-        });
-        return { sent: false, suppressed: true, providerMode, error: errMsg };
-      }
-      const url = preferenceUrl(recipient, 'ORG', options.tenantId);
-      html = addUnsubscribeFooter(html, url, 'ORG', tenant.name);
-      text = addUnsubscribeText(text, url, 'ORG', tenant.name);
-      headers = unsubscribeHeaders(url);
-    }
+    // Organization emails are invoices, receipts and payment reminders: billing emails are always
+    // sent and carry no unsubscribe link (see MANDATORY_STREAMS). They are the organization's own
+    // emails to its clients, so they don't carry the platform's product-updates link either.
+    const html = options.html;
+    const text = options.text || '';
+    const headers: Record<string, string> | undefined = undefined;
 
     if (providerMode === 'TENANT_CUSTOM') {
       const host = (tenant.customSmtpHost || '').trim();

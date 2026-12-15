@@ -1,0 +1,252 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Add / Edit Asset
+     ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const a = asset || {};
+  const isEdit = Boolean(asset);
+  const p = typeof preset !== 'undefined' && preset ? preset : {};
+  const ownership = a.ownership || (p.ownership === 'CLIENT' || p.clientId ? 'CLIENT' : 'TENANT');
+  const clientMode = a.pendingClientName && !a.clientId ? 'pending' : 'existing';
+  const selectedClient = a.clientId || p.clientId || '';
+  const conditionOptions = function (selected) {
+    return assetConditions.map(function (c) {
+      return '<option value="' + c + '"' + (selected === c ? ' selected' : '') + '>' + assetConditionLabels[c] + '</option>';
+    }).join('');
+  };
+%>
+<div class="assets-page">
+  <div class="page-header">
+    <div class="page-title-group">
+      <a href="<%= isEdit ? '/assets/' + a.id : '/assets' %>" class="text-sm text-muted"><i class="uil uil-arrow-left"></i> <%= isEdit ? a.name : 'Assets' %></a>
+      <h1 class="page-title"><%= isEdit ? 'Edit asset' : 'Add asset' %></h1>
+    </div>
+  </div>
+
+  <form action="<%= isEdit ? '/assets/' + a.id + '/edit' : '/assets/new' %>" method="POST" data-asset-form>
+    <!-- Identification -->
+    <div class="card mb-6">
+      <div class="card-header"><h2 class="card-title">Asset details</h2></div>
+      <div class="card-body">
+        <div class="form-row-2-1-1 mb-4">
+          <div class="form-group">
+            <label for="assetName" class="form-label">Name *</label>
+            <input type="text" id="assetName" name="assetName" class="form-input" maxlength="255" required value="<%= a.name || '' %>" placeholder="e.g. Honda EU22i generator">
+          </div>
+          <div class="form-group">
+            <label for="assetTag" class="form-label">Asset tag no.</label>
+            <input type="text" id="assetTag" name="assetTag" class="form-input" maxlength="100" value="<%= a.assetTag || '' %>" placeholder="Number on your sticker">
+            <% if (!isEdit) { %>
+              <label class="form-check mt-1">
+                <input type="checkbox" name="autoTag" value="on" class="form-check-input" checked>
+                <span class="form-check-label text-xs">Generate one if left empty (AST-0001…)</span>
+              </label>
+            <% } %>
+          </div>
+          <div class="form-group">
+            <label for="serialNumber" class="form-label">Serial number</label>
+            <input type="text" id="serialNumber" name="serialNumber" class="form-input" maxlength="150" value="<%= a.serialNumber || '' %>">
+          </div>
+        </div>
+        <div class="form-row-3 mb-4">
+          <div class="form-group">
+            <label for="modelName" class="form-label">Model name / number</label>
+            <input type="text" id="modelName" name="modelName" class="form-input" maxlength="150" value="<%= a.modelName || '' %>" placeholder="e.g. EU22i">
+          </div>
+          <div class="form-group">
+            <label for="manufacturer" class="form-label">Manufacturer / brand</label>
+            <input type="text" id="manufacturer" name="manufacturer" class="form-input" maxlength="150" value="<%= a.manufacturer || '' %>" placeholder="e.g. Honda">
+          </div>
+          <div class="form-group">
+            <label for="assetCategory" class="form-label">Category</label>
+            <input type="text" id="assetCategory" name="assetCategory" class="form-input" maxlength="100" list="asset-category-list" value="<%= a.category || '' %>" placeholder="e.g. Power tools, IT hardware">
+            <datalist id="asset-category-list">
+              <% assetCategories.forEach(function (c) { %><option value="<%= c %>"><% }); %>
+            </datalist>
+          </div>
+        </div>
+        <div class="form-group mb-4">
+          <label for="labels" class="form-label">Labels</label>
+          <input type="text" id="labels" name="labels" class="form-input" value="<%= (a.labels || []).join(', ') %>" placeholder="Comma-separated, e.g. site-A, fragile">
+        </div>
+        <div class="form-group">
+          <label for="assetDescription" class="form-label">Description</label>
+          <textarea id="assetDescription" name="assetDescription" class="form-input" rows="3" maxlength="5000" placeholder="Specs, accessories included, anything worth knowing"><%= a.description || '' %></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ownership -->
+    <div class="card mb-6">
+      <div class="card-header"><h2 class="card-title">Who owns this asset? *</h2></div>
+      <div class="card-body">
+        <div class="flex gap-4 mb-4">
+          <label class="form-check">
+            <input type="radio" name="ownership" value="TENANT" class="form-check-input" data-role="ownership" <%= ownership === 'TENANT' ? 'checked' : '' %> required>
+            <span class="form-check-label">Our company</span>
+          </label>
+          <label class="form-check">
+            <input type="radio" name="ownership" value="CLIENT" class="form-check-input" data-role="ownership" <%= ownership === 'CLIENT' ? 'checked' : '' %>>
+            <span class="form-check-label">Issued by the client</span>
+          </label>
+        </div>
+
+        <div data-owner="CLIENT">
+          <div class="flex gap-4 mb-2">
+            <label class="form-check">
+              <input type="radio" name="clientMode" value="existing" class="form-check-input" data-role="client-mode" <%= clientMode === 'existing' ? 'checked' : '' %>>
+              <span class="form-check-label">Client is in the system</span>
+            </label>
+            <label class="form-check">
+              <input type="radio" name="clientMode" value="pending" class="form-check-input" data-role="client-mode" <%= clientMode === 'pending' ? 'checked' : '' %>>
+              <span class="form-check-label">Not added yet</span>
+            </label>
+          </div>
+          <div class="form-row-2 mb-4" data-client-mode="existing">
+            <div class="form-group">
+              <label for="clientId" class="form-label">Client *</label>
+              <select id="clientId" name="clientId" class="form-select">
+                <option value="">Select client</option>
+                <% clients.forEach(function (c) { %>
+                  <option value="<%= c.id %>" <%= selectedClient === c.id ? 'selected' : '' %>><%= c.name %></option>
+                <% }); %>
+              </select>
+            </div>
+          </div>
+          <div data-client-mode="pending">
+            <p class="form-hint mb-2">When you add this client later, the asset links to them automatically if the email, phone or KRA PIN matches, or the name matches exactly one client.</p>
+            <div class="form-row-4 mb-4">
+              <div class="form-group">
+                <label for="pendingClientName" class="form-label">Client name *</label>
+                <input type="text" id="pendingClientName" name="pendingClientName" class="form-input" maxlength="255" value="<%= a.pendingClientName || '' %>">
+              </div>
+              <div class="form-group">
+                <label for="pendingClientEmail" class="form-label">Email</label>
+                <input type="email" id="pendingClientEmail" name="pendingClientEmail" class="form-input" maxlength="255" value="<%= a.pendingClientEmail || '' %>">
+              </div>
+              <div class="form-group">
+                <label for="pendingClientPhone" class="form-label">Phone</label>
+                <input type="text" id="pendingClientPhone" name="pendingClientPhone" class="form-input" maxlength="50" value="<%= a.pendingClientPhone || '' %>">
+              </div>
+              <div class="form-group">
+                <label for="pendingClientKraPin" class="form-label">KRA PIN</label>
+                <input type="text" id="pendingClientKraPin" name="pendingClientKraPin" class="form-input" maxlength="50" value="<%= a.pendingClientKraPin || '' %>">
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row-4 mb-4">
+            <div class="form-group">
+              <label for="receivedFrom" class="form-label">Handed over by</label>
+              <input type="text" id="receivedFrom" name="receivedFrom" class="form-input" maxlength="255" value="<%= a.receivedFrom || '' %>" placeholder="Client contact person">
+            </div>
+            <div class="form-group">
+              <label for="receivedDate" class="form-label">Date received</label>
+              <input type="date" id="receivedDate" name="receivedDate" class="form-input" value="<%= a.receivedDate || (isEdit ? '' : today) %>">
+            </div>
+            <div class="form-group">
+              <label for="receivedCondition" class="form-label">Condition received</label>
+              <select id="receivedCondition" name="receivedCondition" class="form-select">
+                <option value="">Not recorded</option>
+                <%- conditionOptions(a.receivedCondition) %>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="expectedReturnDate" class="form-label">Expected return</label>
+              <input type="date" id="expectedReturnDate" name="expectedReturnDate" class="form-input" value="<%= a.expectedReturnDate || '' %>">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="receivedNotes" class="form-label">Handover notes</label>
+            <textarea id="receivedNotes" name="receivedNotes" class="form-input" rows="2" maxlength="2000" placeholder="e.g. 2 batteries and charger included, scratch on left side"><%= a.receivedNotes || '' %></textarea>
+          </div>
+        </div>
+
+        <div data-owner="TENANT">
+          <details <%= (a.purchaseDate || a.purchaseCost || a.supplier) ? 'open' : '' %>>
+            <summary class="text-sm font-semibold mb-2">Purchase details (optional)</summary>
+            <div class="form-row-3">
+              <div class="form-group">
+                <label for="purchaseDate" class="form-label">Purchase date</label>
+                <input type="date" id="purchaseDate" name="purchaseDate" class="form-input" value="<%= a.purchaseDate || '' %>">
+              </div>
+              <div class="form-group">
+                <label for="purchaseCost" class="form-label">Purchase cost</label>
+                <input type="number" id="purchaseCost" name="purchaseCost" class="form-input" step="0.01" min="0" value="<%= a.purchaseCost != null ? a.purchaseCost : '' %>">
+              </div>
+              <div class="form-group">
+                <label for="supplier" class="form-label">Supplier</label>
+                <input type="text" id="supplier" name="supplier" class="form-input" maxlength="255" value="<%= a.supplier || '' %>">
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+
+    <% if (!isEdit) { %>
+      <!-- Where it goes -->
+      <div class="card mb-6">
+        <div class="card-header"><h2 class="card-title">Project and team member</h2></div>
+        <div class="card-body">
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="projectId" class="form-label">Project</label>
+              <select id="projectId" name="projectId" class="form-select">
+                <option value="">Not on a project yet</option>
+                <% projects.forEach(function (pr) { %>
+                  <option value="<%= pr.id %>" <%= p.projectId === pr.id ? 'selected' : '' %>><%= pr.name %> (<%= pr.code %>)</option>
+                <% }); %>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="assignedUserId" class="form-label">Held by</label>
+              <select id="assignedUserId" name="assignedUserId" class="form-select">
+                <option value="">Nobody in particular</option>
+                <% users.forEach(function (u) { %>
+                  <option value="<%= u.id %>"><%= u.name %></option>
+                <% }); %>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Optional expense -->
+      <div class="card mb-6">
+        <div class="card-header">
+          <label class="form-check">
+            <input type="checkbox" name="recordExpense" value="on" class="form-check-input" data-role="record-expense">
+            <span class="form-check-label font-semibold">Record as a project expense</span>
+          </label>
+        </div>
+        <div class="card-body" data-role="expense-section">
+          <p class="form-hint mb-4" data-owner="CLIENT">The client owns this asset, so there is usually no cost. Record one only for charges such as handling, transport or repairs.</p>
+          <%- include('../../partials/expense-fields', { mode: 'asset', v: { expenseType: 'PURCHASE', category: 'EQUIPMENT' } }) %>
+        </div>
+      </div>
+    <% } else { %>
+      <div class="card mb-6">
+        <div class="card-header"><h2 class="card-title">Status</h2></div>
+        <div class="card-body">
+          <% if (a.status === 'ASSIGNED' || a.status === 'RETURNED_TO_CLIENT') { %>
+            <p class="text-sm"><strong><%= assetStatusLabels[a.status] %></strong>. <%= a.status === 'ASSIGNED' ? 'Bring it back from the asset page to change its status.' : '' %></p>
+          <% } else { %>
+            <select name="status" class="form-select">
+              <% manualStatuses.forEach(function (s) { %>
+                <option value="<%= s %>" <%= a.status === s ? 'selected' : '' %>><%= assetStatusLabels[s] %></option>
+              <% }); %>
+            </select>
+          <% } %>
+        </div>
+      </div>
+    <% } %>
+
+    <div class="form-actions-between">
+      <a href="<%= isEdit ? '/assets/' + a.id : '/assets' %>" class="btn btn-secondary">Cancel</a>
+      <button type="submit" class="btn btn-primary"><i class="uil uil-save"></i><span><%= isEdit ? 'Save changes' : 'Save asset' %></span></button>
+    </div>
+  </form>
+</div>
+
+<script src="/js/expense-form.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1.0' %>"></script>
+<script src="/js/asset-form.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1.0' %>"></script>

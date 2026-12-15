@@ -8,6 +8,9 @@ import { InvoiceModel } from '../models/invoice.model';
 import { ClientModel } from '../models/client.model';
 import { ProjectModel } from '../models/project.model';
 import { TenantModel } from '../models/tenant.model';
+import { ExpenseModel } from '../models/expense.model';
+import { ExpenseService } from './expense.service';
+import logger from '../utils/logger';
 import PlatformPaymentSettingsModel from '../models/platformSettings.model';
 import { QuotationStatus, TaxPricingMode, TaxType } from '../models/types';
 import {
@@ -29,6 +32,8 @@ import {
   markDocumentUnlocked,
 } from './docUnlock.service';
 import { reconcilePlatformC2bForDocUnlock } from './platformMpesaC2b.service';
+
+const quoteServiceLogger = logger.child('QuotationService');
 
 function parseLineItems(body: Record<string, any>, taxType: TaxType, pricingMode: TaxPricingMode) {
   const taxRate = getTaxRateForType(taxType);
@@ -249,6 +254,25 @@ export class QuotationService {
 
     if (shouldSaveDefaultCurrency) {
       await TenantModel.setDefaultCurrency(tenantId, currency);
+    }
+
+    // Link project costs this quotation priced, so they are not offered again.
+    if (projectId) {
+      const refs = ExpenseService.parseCostRefs(params.body.costRefs);
+      if (refs.expenseIds.length || refs.planIds.length) {
+        try {
+          await ExpenseModel.linkQuotationSources({
+            quotationId: created.id,
+            tenantId,
+            projectId,
+            expenseIds: refs.expenseIds,
+            planIds: refs.planIds,
+          });
+        } catch (err: any) {
+          // The quotation itself is saved; a missing link only means the cost is offered again.
+          quoteServiceLogger.warn('Could not link quoted project costs', { quotationId: created.id, error: err?.message });
+        }
+      }
     }
 
     return {

@@ -1,0 +1,26 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Edit Ongoing Cost (Expense Plan)
+     ═══════════════════════════════════════════════════════════════════ -->
+<div class="expenses-page">
+  <div class="page-header">
+    <div class="page-title-group">
+      <a href="/expenses" class="text-sm text-muted"><i class="uil uil-arrow-left"></i> Expenses</a>
+      <h1 class="page-title">Edit ongoing cost</h1>
+    </div>
+    <span class="badge <%= plan.status === 'ACTIVE' ? 'badge-success' : 'badge-subtle' %>"><%= plan.status === 'ACTIVE' ? 'Running' : 'Ended' %></span>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <form action="/expenses/plans/<%= plan.id %>/edit" method="POST">
+        <%- include('../../partials/expense-fields', { mode: 'plan', v: plan, locked: locked }) %>
+        <div class="form-actions-between">
+          <a href="/expenses" class="btn btn-secondary">Cancel</a>
+          <button type="submit" class="btn btn-primary"><i class="uil uil-save"></i><span>Save changes</span></button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="/js/expense-form.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1.0' %>"></script>

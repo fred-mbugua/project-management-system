@@ -108,6 +108,23 @@ export enum ExpenseCategory {
   MISCELLANEOUS = 'MISCELLANEOUS',
 }
 
+export enum ExpenseType {
+  PURCHASE = 'PURCHASE',
+  SERVICE = 'SERVICE',
+  RENTAL_HIRE = 'RENTAL_HIRE',
+  ASSET_USAGE = 'ASSET_USAGE',
+  OTHER = 'OTHER',
+}
+
+export enum BillingBasis {
+  ONE_OFF = 'ONE_OFF',
+  PER_HOUR = 'PER_HOUR',
+  PER_DAY = 'PER_DAY',
+  PER_WEEK = 'PER_WEEK',
+  PER_MONTH = 'PER_MONTH',
+  PER_YEAR = 'PER_YEAR',
+}
+
 export enum MaintenanceFrequency {
   WEEKLY = 'WEEKLY',
   BIWEEKLY = 'BIWEEKLY',
@@ -613,6 +630,47 @@ export interface Expense {
   vendor?: string | null;
   referenceNo?: string | null;
   notes?: string | null;
+  expenseType: ExpenseType;
+  billingBasis: BillingBasis;
+  unitRate?: number | null;
+  quantity?: number | null;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  paymentStatus: 'PAID' | 'UNPAID';
+  paidDate?: string | null;
+  includeInQuotation: boolean;
+  markupPercent: number;
+  planId?: string | null;
+  assetId?: string | null;
+  createdById?: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type ExpensePlanStatus = 'ACTIVE' | 'ENDED' | 'CANCELLED';
+
+export interface ExpensePlan {
+  id: string;
+  tenantId: string;
+  projectId?: string | null;
+  category: ExpenseCategory;
+  expenseType: ExpenseType;
+  billingBasis: BillingBasis;
+  description: string;
+  unitRate: number;
+  units: number;
+  vatRate: number;
+  startDate: string;
+  endDate?: string | null;
+  accruedThrough?: string | null;
+  vendor?: string | null;
+  billable: boolean;
+  includeInQuotation: boolean;
+  markupPercent: number;
+  status: ExpensePlanStatus;
+  assetId?: string | null;
+  notes?: string | null;
+  createdById?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

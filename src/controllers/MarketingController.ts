@@ -20,10 +20,12 @@ export class MarketingController {
 
     res.render('pages/marketing/index', {
       layout: 'layouts/public',
-      title: 'Invoice & Quotation Generator with Gantt Project Management | PM & ERP SaaS',
-      metaDescription: 'Create invoices and quotations in any currency with 8 templates and your brand colours. Send payment links by WhatsApp, SMS or email, plan projects on a Gantt chart, and sync deadlines to your calendar.',
-      metaKeywords: 'free invoices, free quotations generator, free invoice generator, free project management system, online invoicing software, quotation maker, mpesa billing, erp saas, project tracker',
+      title: 'Invoices, Quotation Generator & Gantt Project Management | PM & ERP SaaS',
+      metaDescription: 'Create branded quotations and invoices in 160 currencies with 8 PDF templates, M-Pesa & card payment links, automated client emails, and interactive Gantt charts. Free 30-day trial, no card required.',
+      metaKeywords: 'free invoices, free quotation generator, free invoice generator, online quotation maker, project management gantt chart, mpesa invoice payment link, multi currency invoicing saas',
       canonicalUrl: `${baseUrl}/`,
+      ogImage: `${baseUrl}/images/screenshots/og-preview.png`,
+      ogImageAlt: 'PM & ERP SaaS live dashboard showing projects, revenue collected, invoices and team tasks',
       activePage: 'home',
       faqSchema: MarketingService.getHomeFaqSchema(),
       plans,
@@ -33,38 +35,50 @@ export class MarketingController {
 
   freeInvoices = async (_req: Request, res: Response): Promise<void> => {
     const payPerDoc = await MarketingService.getPayPerDocPricing();
+    const baseUrl = MarketingService.getBaseUrl();
     res.render('pages/marketing/invoices', {
       layout: 'layouts/public',
-      title: 'Free Invoices & Online Invoice Generator | PDF Maker with M-Pesa',
-      metaDescription: 'Create invoices in any of 160 currencies, choose from 8 templates and your own colours, and send payment links by WhatsApp, SMS or email. Clients pay by M-Pesa or card.',
-      metaKeywords: 'free invoices, free invoice generator, create invoice online, pdf invoice maker, kenya mpesa invoice, vat invoice generator',
-      canonicalUrl: `${MarketingService.getBaseUrl()}/free-invoice-generator`,
+      title: 'Free Invoice Generator — Branded PDFs with M-Pesa & Card Payment Links',
+      metaDescription: 'Create branded PDF invoices in 160 currencies with 8 templates and your logo. Share payment links by WhatsApp, SMS or email so clients pay via M-Pesa or Card. Start free for 30 days — no credit card required.',
+      metaKeywords: 'free invoice generator, online invoice maker, pdf invoice generator, mpesa payment link invoice, multi currency vat invoice generator, whatsapp invoice link',
+      canonicalUrl: `${baseUrl}/free-invoice-generator`,
+      ogImage: `${baseUrl}/images/screenshots/og-preview.png`,
+      ogImageAlt: 'PM & ERP SaaS online invoice generator with 8 branded templates and M-Pesa and Card payment links',
       activePage: 'invoices',
+      faqSchema: MarketingService.getInvoicesFaqSchema(),
       payPerDoc,
     });
   };
 
   freeQuotations = async (_req: Request, res: Response): Promise<void> => {
     const payPerDoc = await MarketingService.getPayPerDocPricing();
+    const baseUrl = MarketingService.getBaseUrl();
     res.render('pages/marketing/quotations', {
       layout: 'layouts/public',
-      title: 'Free Quotations Generator & Online Quote Maker | PM & ERP SaaS',
-      metaDescription: 'Create branded quotations in any currency with validity dates, 8 templates and custom colours. Convert accepted quotes into invoices in one step, or pay for a single quotation by M-Pesa.',
-      metaKeywords: 'free quotations generator, quote maker, business estimate generator, online quotation software, convert quote to invoice',
-      canonicalUrl: `${MarketingService.getBaseUrl()}/free-quotation-generator`,
+      title: 'Free Quotation Generator — Create Branded PDF Quotes & Convert to Invoices',
+      metaDescription: 'Create professional PDF quotations in 60 seconds with your logo, 8 templates, VAT math and 160 currencies. Convert approved quotes to payable invoices in one click. Free 30-day trial — no card required.',
+      metaKeywords: 'free quotation generator, free quote maker online, pdf quotation generator, business estimate maker, proforma quote generator, convert quotation to invoice, kenya vat quotation template',
+      canonicalUrl: `${baseUrl}/free-quotation-generator`,
+      ogImage: `${baseUrl}/images/screenshots/og-preview.png`,
+      ogImageAlt: 'PM & ERP SaaS free quotation generator showing branded PDF quote templates and one-click invoice conversion',
       activePage: 'quotations',
+      faqSchema: MarketingService.getQuotationsFaqSchema(),
       payPerDoc,
     });
   };
 
   freeProjects = (_req: Request, res: Response): void => {
+    const baseUrl = MarketingService.getBaseUrl();
     res.render('pages/marketing/projects', {
       layout: 'layouts/public',
-      title: 'Project Management with Gantt Charts & Calendar Sync | PM & ERP SaaS',
-      metaDescription: 'Plan projects on a drag-and-drop Gantt chart, sync deadlines to Google Calendar, Apple Calendar or Outlook, and bring your team in with role and project-level permissions.',
-      metaKeywords: 'gantt chart software, project management system, google calendar sync, task tracking, team collaboration, project budget tracker',
-      canonicalUrl: `${MarketingService.getBaseUrl()}/free-project-management`,
+      title: 'Project Management with Interactive Gantt Charts, Calendar Sync & Billing',
+      metaDescription: 'Plan projects on a drag-and-drop Gantt chart, sync deadlines to Google, Apple and Outlook calendars, track own and client-issued equipment, and keep budgets beside client invoices.',
+      metaKeywords: 'project management system, interactive gantt chart software, google calendar project sync, project asset register, client equipment tracking, project budget and invoicing',
+      canonicalUrl: `${baseUrl}/free-project-management`,
+      ogImage: `${baseUrl}/images/screenshots/og-preview.png`,
+      ogImageAlt: 'PM & ERP SaaS interactive Gantt chart, operations calendar and team permissions workspace',
       activePage: 'projects',
+      faqSchema: MarketingService.getProjectsFaqSchema(),
     });
   };
 
@@ -74,14 +88,18 @@ export class MarketingController {
       MarketingService.getPayPerDocPricing(),
     ]);
     const activeCur = res.locals.pricingCurrency === 'USD' ? 'USD' : 'KES';
+    const baseUrl = MarketingService.getBaseUrl();
 
     res.render('pages/marketing/pricing', {
       layout: 'layouts/public',
-      title: 'Pricing | Plans and Pay-per-Document Invoices & Quotations | PM & ERP SaaS',
-      metaDescription: `Monthly plans in ${activeCur} with a 30-day trial, or pay per document. Every plan includes all templates, all currencies, Gantt charts and calendar sync.`,
-      metaKeywords: 'invoicing software pricing, project management pricing, saas subscription plans, global invoicing saas, mpesa billing saas',
-      canonicalUrl: `${MarketingService.getBaseUrl()}/pricing`,
+      title: 'Pricing — 30-Day Free Trial Plans & Pay-Per-Document Invoices | PM & ERP SaaS',
+      metaDescription: `Start free for 30 days with no credit card required. Simple monthly plans in ${activeCur} or pay per single invoice/quotation — every feature unlocked on every plan.`,
+      metaKeywords: 'invoicing software pricing, quotation maker pricing, project management pricing, global invoicing saas, mpesa billing saas',
+      canonicalUrl: `${baseUrl}/pricing`,
+      ogImage: `${baseUrl}/images/screenshots/og-preview.png`,
+      ogImageAlt: 'PM & ERP SaaS transparent workspace plans and pay-per-document pricing',
       activePage: 'pricing',
+      faqSchema: MarketingService.getPricingFaqSchema(),
       plans,
       payPerDoc,
     });

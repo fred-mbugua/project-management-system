@@ -458,11 +458,11 @@ export class PdfService {
           : (hasVat ? (taxMeta.isInclusive ? qty * price : qty * price * 1.16) : qty * price);
 
         return `<tr>
-          <td><strong>${this.escapeHtml(this.cleanText(it.description))}</strong></td>
-          <td class="text-center">${qty}</td>
-          <td class="text-right">${fmt(price)}</td>
-          ${(hasVat && df.showTaxBreakdown !== false) ? `<td class="text-right">${fmt(lineTax)}</td>` : ''}
-          <td class="text-right font-semibold">${fmt(lineTotal)}</td>
+          <td class="inv-desc"><strong>${this.escapeHtml(this.cleanText(it.description))}</strong></td>
+          <td class="inv-num">${qty}</td>
+          <td class="inv-num">${fmt(price)}</td>
+          ${(hasVat && df.showTaxBreakdown !== false) ? `<td class="inv-num">${fmt(lineTax)}</td>` : ''}
+          <td class="inv-num font-semibold">${fmt(lineTotal)}</td>
         </tr>`;
       }).join('');
     } else {
@@ -475,12 +475,12 @@ export class PdfService {
           : (hasVat ? (taxMeta.isInclusive ? qty * price : qty * price * 1.16) : qty * price);
 
         return `<tr>
-          <td>${idx + 1}</td>
-          <td><strong>${this.escapeHtml(this.cleanText(it.description))}</strong></td>
-          <td class="text-right">${qty}</td>
-          <td class="text-right">${fmt(price)}</td>
-          ${df.showTaxBreakdown !== false ? `<td class="text-right"><span class="badge badge-subtle">${this.escapeHtml(taxMeta.shortLabel)}</span></td>` : ''}
-          <td class="text-right font-bold">${fmt(lineTotal)}</td>
+          <td class="inv-idx">${idx + 1}</td>
+          <td class="inv-desc"><strong>${this.escapeHtml(this.cleanText(it.description))}</strong></td>
+          <td class="inv-num">${qty}</td>
+          <td class="inv-num">${fmt(price)}</td>
+          ${df.showTaxBreakdown !== false ? `<td class="inv-num"><span class="badge badge-subtle">${this.escapeHtml(taxMeta.shortLabel)}</span></td>` : ''}
+          <td class="inv-num font-bold">${fmt(lineTotal)}</td>
         </tr>`;
       }).join('');
     }
@@ -929,20 +929,20 @@ export class PdfService {
         <thead>
           ${isInvoice ? `
             <tr>
-              <th>Item Description</th>
-              <th class="text-center" style="width: 60px;">Qty</th>
-              <th class="text-right" style="width: 135px;">${unitPriceColHeader}</th>
-              ${(hasVat && df.showTaxBreakdown !== false) ? `<th class="text-right" style="width: 100px;">VAT (16%)</th>` : ''}
-              <th class="text-right" style="width: 130px;">Amount</th>
+              <th class="inv-desc">Item Description</th>
+              <th class="inv-num">Qty</th>
+              <th class="inv-num">${unitPriceColHeader}</th>
+              ${(hasVat && df.showTaxBreakdown !== false) ? `<th class="inv-num">VAT (16%)</th>` : ''}
+              <th class="inv-num">Amount</th>
             </tr>
           ` : `
             <tr>
-              <th style="width: 35px;">#</th>
-              <th>Item &amp; Service Description</th>
-              <th class="text-right" style="width: 60px;">Qty</th>
-              <th class="text-right" style="width: 135px;">${unitPriceColHeader}</th>
-              ${df.showTaxBreakdown !== false ? `<th class="text-right" style="width: 105px;">Tax</th>` : ''}
-              <th class="text-right" style="width: 130px;">Total (${this.escapeHtml(currencyCode)})</th>
+              <th class="inv-idx">#</th>
+              <th class="inv-desc">Item &amp; Service Description</th>
+              <th class="inv-num">Qty</th>
+              <th class="inv-num">${unitPriceColHeader}</th>
+              ${df.showTaxBreakdown !== false ? `<th class="inv-num">Tax</th>` : ''}
+              <th class="inv-num">Total (${this.escapeHtml(currencyCode)})</th>
             </tr>
           `}
         </thead>

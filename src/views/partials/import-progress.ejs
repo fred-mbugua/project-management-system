@@ -1,0 +1,15 @@
+<%# Progress panel for file imports, driven by /js/asset-import.js. Hidden until a submit starts. %>
+<div class="imp-progress hidden" id="<%= progressId %>" data-imp-progress aria-live="polite">
+  <div class="imp-progress-top">
+    <span class="imp-progress-label" data-imp-progress-label>Starting…</span>
+    <span class="imp-progress-pct" data-imp-progress-pct>0%</span>
+  </div>
+  <div class="imp-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-imp-progress-bar>
+    <div class="imp-progress-fill" data-imp-progress-fill></div>
+  </div>
+  <div class="imp-progress-bottom">
+    <span class="imp-progress-detail" data-imp-progress-detail></span>
+    <button type="button" class="btn btn-link btn-xs hidden" data-imp-progress-cancel>Cancel upload</button>
+  </div>
+  <ol class="imp-progress-stages" data-imp-progress-stages></ol>
+</div>

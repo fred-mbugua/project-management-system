@@ -293,40 +293,40 @@
       <table class="invoice-table quotation-table">
         <thead>
           <tr>
-            <th>#</th>
-            <th>Item &amp; service description</th>
-            <th class="text-right">Qty</th>
-            <th class="text-right"><%= isQuoteInclusive ? 'Unit price (tax incl.)' : 'Unit price' %></th>
+            <th class="inv-idx">#</th>
+            <th class="inv-desc">Item &amp; service description</th>
+            <th class="inv-num">Qty</th>
+            <th class="inv-num"><%= isQuoteInclusive ? 'Unit price (tax incl.)' : 'Unit price' %></th>
             <% if (df.showTaxBreakdown !== false) { %>
-              <th class="text-right">Tax</th>
+              <th class="inv-num">Tax</th>
             <% } %>
-            <th class="text-right">Total (<%= quoteCurrency %>)</th>
+            <th class="inv-num">Total (<%= quoteCurrency %>)</th>
           </tr>
         </thead>
         <tbody>
           <% if (items && items.length > 0) { %>
             <% items.forEach(function(item, idx) { %>
               <tr>
-                <td><%= idx + 1 %></td>
-                <td><strong><%= item.description %></strong></td>
-                <td class="text-right"><%= item.quantity %></td>
-                <td class="text-right"><%= fmtMoney(parseFloat(item.unit_price)) %></td>
+                <td class="inv-idx"><%= idx + 1 %></td>
+                <td class="inv-desc"><strong><%= item.description %></strong></td>
+                <td class="inv-num"><%= item.quantity %></td>
+                <td class="inv-num"><%= fmtMoney(parseFloat(item.unit_price)) %></td>
                 <% if (df.showTaxBreakdown !== false) { %>
-                  <td class="text-right"><span class="badge badge-subtle"><%= quoteTaxShortLabel %></span></td>
+                  <td class="inv-num"><span class="badge badge-subtle"><%= quoteTaxShortLabel %></span></td>
                 <% } %>
-                <td class="text-right font-bold"><%= fmtMoney(parseFloat(item.line_total || (isQuoteInclusive ? (item.quantity * item.unit_price) : (item.quantity * item.unit_price * (hasQuoteVat ? 1.16 : 1))))) %></td>
+                <td class="inv-num font-bold"><%= fmtMoney(parseFloat(item.line_total || (isQuoteInclusive ? (item.quantity * item.unit_price) : (item.quantity * item.unit_price * (hasQuoteVat ? 1.16 : 1))))) %></td>
               </tr>
             <% }); %>
           <% } else { %>
             <tr>
-              <td>1</td>
-              <td><strong>General Professional Services &amp; Deliverables</strong></td>
-              <td class="text-right">1</td>
-              <td class="text-right"><%= fmtMoney(parseFloat(quotation.subtotal)) %></td>
+              <td class="inv-idx">1</td>
+              <td class="inv-desc"><strong>General Professional Services &amp; Deliverables</strong></td>
+              <td class="inv-num">1</td>
+              <td class="inv-num"><%= fmtMoney(parseFloat(quotation.subtotal)) %></td>
               <% if (df.showTaxBreakdown !== false) { %>
-                <td class="text-right"><span class="badge badge-subtle"><%= quoteTaxShortLabel %></span></td>
+                <td class="inv-num"><span class="badge badge-subtle"><%= quoteTaxShortLabel %></span></td>
               <% } %>
-              <td class="text-right font-bold"><%= fmtMoney(parseFloat(quotation.total_amount)) %></td>
+              <td class="inv-num font-bold"><%= fmtMoney(parseFloat(quotation.total_amount)) %></td>
             </tr>
           <% } %>
         </tbody>

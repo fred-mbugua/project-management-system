@@ -89,6 +89,10 @@ export function uploadSpreadsheet(field: string, redirectTo: string) {
           err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE'
             ? 'The file is larger than 5 MB. Split it into smaller files.'
             : err.message || 'The upload failed.';
+        if (req.xhr || req.headers.accept?.includes('application/json')) {
+          res.status(400).json({ ok: false, error: 'Invalid file', message });
+          return;
+        }
         req.flash('error', message);
         res.redirect(redirectTo);
         return;

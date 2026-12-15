@@ -1,111 +1,222 @@
 <!-- ═══════════════════════════════════════════════════════════════════
-     Import Assets: upload -> preview (nothing saved) -> confirm
+     Import Assets: upload -> review (nothing saved) -> import
+     Progress and drag-and-drop are handled by /js/asset-import.js; without
+     JavaScript the forms still post normally.
      ═══════════════════════════════════════════════════════════════════ -->
 <%
   const actionBadge = { create: ['badge-success', 'Add'], update: ['badge-info', 'Update'], skip: ['badge-subtle', 'Skip'], error: ['badge-danger', 'Error'] };
+  const isReview = preview && preview.status !== 'DONE';
+  const step = isReview ? 2 : 1;
+  const importable = isReview ? preview.counts.create + preview.counts.update : 0;
+  const totalRows = isReview ? preview.rows.length : 0;
+  const plural = function (n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); };
 %>
-<div class="assets-page">
+<div class="assets-page imp-page">
   <div class="page-header">
     <div class="page-title-group">
-      <a href="/assets" class="text-sm text-muted"><i class="uil uil-arrow-left"></i> Assets</a>
+      <a href="/assets" class="imp-back"><i class="uil uil-arrow-left"></i><span>Assets</span></a>
       <h1 class="page-title">Import assets</h1>
+      <span class="text-sm text-muted">Bring in equipment from a spreadsheet. You see every row before anything is saved.</span>
     </div>
   </div>
 
-  <% if (!preview || preview.status === 'DONE') { %>
+  <ol class="imp-steps" aria-label="Import steps">
+    <li class="imp-step <%= step === 1 ? 'is-current' : 'is-done' %>"<% if (step === 1) { %> aria-current="step"<% } %>>
+      <span class="imp-step-dot"><% if (step > 1) { %><i class="uil uil-check"></i><% } else { %>1<% } %></span>
+      <span class="imp-step-text"><strong>Upload</strong><small>Choose your file</small></span>
+    </li>
+    <li class="imp-step <%= step === 2 ? 'is-current' : '' %>"<% if (step === 2) { %> aria-current="step"<% } %>>
+      <span class="imp-step-dot">2</span>
+      <span class="imp-step-text"><strong>Review</strong><small>Check each row</small></span>
+    </li>
+    <li class="imp-step">
+      <span class="imp-step-dot">3</span>
+      <span class="imp-step-text"><strong>Import</strong><small>Save to the register</small></span>
+    </li>
+  </ol>
+
+  <% if (!isReview) { %>
     <% if (preview && preview.status === 'DONE') { %>
-      <p class="form-hint mb-4">This file has already been imported<%= preview.result && preview.result.created != null ? ': ' + preview.result.created + ' added, ' + preview.result.updated + ' updated' : '' %>.</p>
+      <div class="imp-notice imp-notice-success">
+        <i class="uil uil-check-circle"></i>
+        <span>This file has already been imported<%= preview.result && preview.result.created != null ? ': ' + plural(preview.result.created, 'asset') + ' added, ' + preview.result.updated + ' updated' : '' %>. Upload another file below.</span>
+      </div>
     <% } %>
-    <div class="card mb-6">
-      <div class="card-header"><h2 class="card-title">1. Get the template</h2></div>
-      <div class="card-body">
-        <p class="text-sm mb-2">Use our template, or any sheet with the same column headings. An asset export can also be edited and imported again.</p>
-        <div class="flex gap-2">
-          <a href="/assets/import/template?format=xlsx" class="btn btn-secondary btn-sm"><i class="uil uil-file-download"></i><span>Excel template</span></a>
-          <a href="/assets/import/template?format=csv" class="btn btn-secondary btn-sm"><i class="uil uil-file-download"></i><span>CSV template</span></a>
+
+    <div class="imp-layout">
+      <!-- ── Upload ─────────────────────────────────────────── -->
+      <form action="/assets/import" method="POST" enctype="multipart/form-data" class="card imp-card" id="impUploadForm" data-imp-upload>
+        <div class="card-header">
+          <h2 class="card-title">Upload your spreadsheet</h2>
         </div>
-        <ul class="text-xs text-muted mt-2">
-          <li><strong>Name</strong> is required; everything else is optional.</li>
-          <li><strong>Ownership</strong>: "Ours" or "Client". Client equipment is matched to your clients by email, KRA PIN or name; otherwise it links when that client is added.</li>
-          <li><strong>Project code</strong> puts the asset on that project. Dates: YYYY-MM-DD or DD/MM/YYYY.</li>
-        </ul>
+        <div class="card-body">
+          <label for="impFile" class="imp-drop" data-imp-drop>
+            <input type="file" id="impFile" name="file" class="imp-file-input" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required>
+            <span class="imp-drop-icon"><i class="uil uil-cloud-upload"></i></span>
+            <span class="imp-drop-title">Drag your file here, or <span class="imp-drop-link">browse</span></span>
+            <span class="imp-drop-hint">Excel (.xlsx) or CSV &middot; up to 5 MB &middot; up to 5,000 rows</span>
+          </label>
+
+          <div class="imp-file hidden" data-imp-file>
+            <span class="imp-file-icon"><i class="uil uil-file-alt"></i></span>
+            <span class="imp-file-text">
+              <strong data-imp-file-name></strong>
+              <small data-imp-file-size></small>
+            </span>
+            <button type="button" class="btn btn-secondary btn-xs" data-imp-file-clear><i class="uil uil-times"></i><span>Remove</span></button>
+          </div>
+          <p class="imp-error hidden" role="alert" data-imp-error></p>
+
+          <div class="imp-options">
+            <fieldset class="imp-option-group">
+              <legend>If a tag or serial number is already in your register</legend>
+              <label class="imp-choice">
+                <input type="radio" name="onDuplicate" value="skip" checked>
+                <span class="imp-choice-body"><strong>Skip that row</strong><small>Keep the asset as it is</small></span>
+              </label>
+              <label class="imp-choice">
+                <input type="radio" name="onDuplicate" value="update">
+                <span class="imp-choice-body"><strong>Update the asset</strong><small>Use the values from your file</small></span>
+              </label>
+            </fieldset>
+            <fieldset class="imp-option-group">
+              <legend>Rows without an asset tag</legend>
+              <label class="imp-choice">
+                <input type="checkbox" name="autoTag" value="on" checked>
+                <span class="imp-choice-body"><strong>Generate tags</strong><small>Numbered AST-0001, AST-0002…</small></span>
+              </label>
+            </fieldset>
+          </div>
+
+          <%- include('../../partials/import-progress', { progressId: 'impUploadProgress' }) %>
+        </div>
+        <div class="imp-card-footer" data-imp-actions>
+          <span class="text-xs text-muted"><i class="uil uil-lock"></i> Nothing is saved until you confirm the review.</span>
+          <button type="submit" class="btn btn-primary" data-imp-submit><i class="uil uil-file-check-alt"></i><span>Check file</span></button>
+        </div>
+      </form>
+
+      <!-- ── Template & column guide ────────────────────────── -->
+      <aside class="card imp-card imp-guide">
+        <div class="card-header">
+          <h2 class="card-title">Template</h2>
+        </div>
+        <div class="card-body">
+          <p class="text-sm text-muted">Start from our template, or use any sheet with the same column headings. An asset export can be edited and imported again.</p>
+          <div class="imp-template-links">
+            <a href="/assets/import/template?format=xlsx" class="imp-template-link">
+              <i class="uil uil-file-download"></i><span><strong>Excel template</strong><small>.xlsx with a guide sheet</small></span>
+            </a>
+            <a href="/assets/import/template?format=csv" class="imp-template-link">
+              <i class="uil uil-file-download"></i><span><strong>CSV template</strong><small>Plain text, any spreadsheet app</small></span>
+            </a>
+          </div>
+
+          <h3 class="imp-guide-title">Columns</h3>
+          <dl class="imp-columns">
+            <div><dt>Name <span class="badge badge-danger badge-compact">Required</span></dt><dd>What the item is, e.g. "Dell laptop"</dd></div>
+            <div><dt>Asset tag, Serial number</dt><dd>Your own tag numbers are kept as they are</dd></div>
+            <div><dt>Ownership</dt><dd>"Ours" or "Client"</dd></div>
+            <div><dt>Client name, email, phone, KRA PIN</dt><dd>Matched to your clients; otherwise linked when that client is added</dd></div>
+            <div><dt>Project code</dt><dd>Puts the asset on that project, e.g. PRJ-001</dd></div>
+            <div><dt>Dates</dt><dd>YYYY-MM-DD or DD/MM/YYYY</dd></div>
+          </dl>
+          <p class="text-xs text-muted">Also accepted: Model, Manufacturer, Category, Labels, Description, Status, condition, return and purchase details.</p>
+        </div>
+      </aside>
+    </div>
+
+  <% } else { %>
+    <!-- ── Review ─────────────────────────────────────────────── -->
+    <div class="kpi-grid kpi-grid-4 mb-6">
+      <div class="kpi-card"><div class="kpi-content"><span class="kpi-label">New assets</span><div class="kpi-value text-success"><%= preview.counts.create %></div><span class="text-xs text-muted mt-1 block">Will be added</span></div></div>
+      <div class="kpi-card"><div class="kpi-content"><span class="kpi-label">Updates</span><div class="kpi-value text-primary"><%= preview.counts.update %></div><span class="text-xs text-muted mt-1 block">Existing assets changed</span></div></div>
+      <div class="kpi-card"><div class="kpi-content"><span class="kpi-label">Skipped</span><div class="kpi-value"><%= preview.counts.skip %></div><span class="text-xs text-muted mt-1 block">Already registered</span></div></div>
+      <div class="kpi-card"><div class="kpi-content"><span class="kpi-label">Errors</span><div class="kpi-value <%= preview.counts.error ? 'text-danger' : '' %>"><%= preview.counts.error %></div><span class="text-xs text-muted mt-1 block"><%= preview.counts.error ? 'Not imported' : 'None found' %></span></div></div>
+    </div>
+
+    <div class="card imp-card mb-6">
+      <div class="imp-review-head">
+        <span class="imp-file-icon"><i class="uil uil-file-alt"></i></span>
+        <div class="imp-review-text">
+          <strong><%= preview.fileName %></strong>
+          <span class="text-xs text-muted"><%= plural(totalRows, 'row') %> checked<% if (importable) { %> &middot; <%= plural(importable, 'row') %> ready to import<% } %></span>
+        </div>
+      </div>
+
+      <div class="card-body imp-review-body">
+        <% ((preview.options && preview.options.notes) || []).forEach(function (n) { %>
+          <div class="imp-notice imp-notice-info"><i class="uil uil-info-circle"></i><span><%= n %></span></div>
+        <% }); %>
+        <% if (preview.counts.error) { %>
+          <div class="imp-notice imp-notice-warn">
+            <i class="uil uil-exclamation-triangle"></i>
+            <span><%= plural(preview.counts.error, 'row has', 'rows have') %> errors and will not be imported. Fix them in your file and upload it again, or import the other rows now.</span>
+          </div>
+        <% } %>
+        <% if (!importable) { %>
+          <div class="imp-notice imp-notice-warn">
+            <i class="uil uil-info-circle"></i>
+            <span>There is nothing to import from this file. Check the notes below, fix the file and upload it again.</span>
+          </div>
+        <% } else { %>
+          <div class="imp-notice imp-notice-info">
+            <i class="uil uil-shield-check"></i>
+            <span>The import runs as one step: if anything fails, nothing is saved and you can try again.</span>
+          </div>
+          <form action="/assets/import/<%= preview.id %>/confirm" method="POST" id="impConfirmForm" data-imp-confirm data-rows="<%= importable %>"
+                data-confirm="Add <%= plural(preview.counts.create, 'new asset') %> and update <%= plural(preview.counts.update, 'existing asset') %>?"
+                data-confirm-title="Import assets" data-confirm-ok="Import" data-confirm-tone="primary">
+            <%- include('../../partials/import-progress', { progressId: 'impConfirmProgress' }) %>
+          </form>
+        <% } %>
+      </div>
+
+      <div class="imp-card-footer" data-imp-actions>
+        <a href="/assets/import" class="btn btn-secondary"><i class="uil uil-redo"></i><span>Upload a different file</span></a>
+        <% if (importable) { %>
+          <button type="submit" form="impConfirmForm" class="btn btn-primary" data-imp-submit>
+            <i class="uil uil-check"></i><span>Import <%= plural(importable, 'row') %></span>
+          </button>
+        <% } %>
       </div>
     </div>
 
     <div class="card">
-      <div class="card-header"><h2 class="card-title">2. Upload your file</h2></div>
-      <div class="card-body">
-        <form action="/assets/import" method="POST" enctype="multipart/form-data">
-          <div class="form-group mb-4">
-            <label for="file" class="form-label">Spreadsheet (.xlsx or .csv, up to 5 MB and 5,000 rows)</label>
-            <input type="file" id="file" name="file" class="form-input" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required>
-          </div>
-          <div class="form-row-2 mb-4">
-            <div class="form-group">
-              <span class="form-label">If a tag or serial number is already registered</span>
-              <label class="form-check"><input type="radio" name="onDuplicate" value="skip" class="form-check-input" checked><span class="form-check-label">Skip that row</span></label>
-              <label class="form-check"><input type="radio" name="onDuplicate" value="update" class="form-check-input"><span class="form-check-label">Update the existing asset</span></label>
-            </div>
-            <div class="form-group">
-              <span class="form-label">Rows without an asset tag</span>
-              <label class="form-check"><input type="checkbox" name="autoTag" value="on" class="form-check-input" checked><span class="form-check-label">Generate tags (AST-0001…)</span></label>
-            </div>
-          </div>
-          <button type="submit" class="btn btn-primary"><i class="uil uil-upload"></i><span>Check file</span></button>
-          <span class="text-xs text-muted">Nothing is saved until you confirm the preview.</span>
-        </form>
-      </div>
-    </div>
-  <% } else { %>
-    <div class="kpi-grid mb-6">
-      <div class="kpi-card"><div class="kpi-content"><span class="kpi-label">To add</span><div class="kpi-value text-success"><%= preview.counts.create %></div></div></div>
-      <div class="kpi-card"><div class="kpi-content"><span class="kpi-label">To update</span><div class="kpi-value text-primary"><%= preview.counts.update %></div></div></div>
-      <div class="kpi-card"><div class="kpi-content"><span class="kpi-label">Skipped</span><div class="kpi-value"><%= preview.counts.skip %></div></div></div>
-      <div class="kpi-card"><div class="kpi-content"><span class="kpi-label">With errors</span><div class="kpi-value <%= preview.counts.error ? 'text-danger' : '' %>"><%= preview.counts.error %></div></div></div>
-    </div>
-
-    <div class="card mb-6">
-      <div class="card-header">
-        <h2 class="card-title">Preview of <%= preview.fileName %></h2>
-      </div>
-      <div class="card-body">
-        <% ((preview.options && preview.options.notes) || []).forEach(function (n) { %><p class="form-hint mb-2"><%= n %></p><% }); %>
-        <% if (preview.counts.error) { %>
-          <p class="text-sm mb-2">Rows with errors are not imported. Fix them in your file and upload it again, or import the valid rows now.</p>
-        <% } %>
-        <div class="form-actions-between">
-          <a href="/assets/import" class="btn btn-secondary">Upload a different file</a>
-          <% if (preview.counts.create + preview.counts.update > 0) { %>
-            <form action="/assets/import/<%= preview.id %>/confirm" method="POST" class="inline-form">
-              <button type="submit" class="btn btn-primary" data-confirm="Import <%= preview.counts.create %> new and update <%= preview.counts.update %> existing asset(s)?" data-confirm-tone="primary">
-                <i class="uil uil-check"></i><span>Import <%= preview.counts.create + preview.counts.update %> row(s)</span>
-              </button>
-            </form>
+      <div class="imp-filter" aria-label="Filter rows">
+        <button type="button" class="imp-chip is-active" data-imp-filter="all" aria-pressed="true">All <span><%= totalRows %></span></button>
+        <% [['create', 'New'], ['update', 'Updates'], ['skip', 'Skipped'], ['error', 'Errors']].forEach(function (f) { %>
+          <% if (preview.counts[f[0]]) { %>
+            <button type="button" class="imp-chip imp-chip-<%= f[0] %>" data-imp-filter="<%= f[0] %>" aria-pressed="false"><%= f[1] %> <span><%= preview.counts[f[0]] %></span></button>
           <% } %>
-        </div>
+        <% }); %>
       </div>
       <div class="card-body-table">
         <div class="table-responsive">
-          <table class="table">
+          <table class="table imp-table">
             <thead><tr><th>Row</th><th>Result</th><th>Name</th><th>Tag / serial</th><th>Owner</th><th>Project</th><th>Notes</th></tr></thead>
             <tbody>
               <% preview.rows.forEach(function (r) { %>
-                <tr>
-                  <td data-label="Row"><%= r.rowNumber %></td>
+                <tr data-imp-row="<%= r.action %>" class="<%= r.action === 'error' ? 'imp-row-error' : '' %>">
+                  <td data-label="Row" class="text-muted"><%= r.rowNumber %></td>
                   <td data-label="Result"><span class="badge <%= actionBadge[r.action][0] %>"><%= actionBadge[r.action][1] %></span></td>
-                  <td data-label="Name"><%= r.name || '—' %></td>
+                  <td data-label="Name" class="cell-primary"><strong><%= r.name || '—' %></strong></td>
                   <td data-label="Tag / serial"><%= r.assetTag || '—' %><% if (r.serialNumber) { %><span class="text-xs text-muted block">S/N <%= r.serialNumber %></span><% } %></td>
                   <td data-label="Owner"><%= r.owner %></td>
                   <td data-label="Project"><%= r.projectCode || '—' %></td>
                   <td data-label="Notes" class="<%= r.action === 'error' ? 'text-danger' : 'text-muted' %>">
-                    <% (r.messages || []).forEach(function (m) { %><span class="block text-xs"><%= m %></span><% }); %>
+                    <% if ((r.messages || []).length) { %>
+                      <% r.messages.forEach(function (m) { %><span class="block text-xs"><%= m %></span><% }); %>
+                    <% } else { %>—<% } %>
                   </td>
                 </tr>
               <% }); %>
             </tbody>
           </table>
         </div>
+        <p class="imp-filter-empty hidden" data-imp-filter-empty>No rows in this group.</p>
       </div>
     </div>
   <% } %>
 </div>
+<script src="/js/asset-import.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1.0' %>"></script>

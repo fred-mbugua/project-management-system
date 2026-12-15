@@ -38,6 +38,22 @@ function handleFailure(req: Request, res: Response, outcome: { status: string; e
   return true;
 }
 
+/** The import page script sends Accept: application/json and shows progress itself. */
+function wantsJson(req: Request): boolean {
+  return Boolean(req.xhr || req.headers.accept?.includes('application/json'));
+}
+
+/** Redirect a form post, or tell the import page script where to go next. */
+function importReply(req: Request, res: Response, url: string, error?: string): void {
+  if (wantsJson(req)) {
+    if (error) res.status(400).json({ ok: false, message: error, redirect: url });
+    else res.json({ ok: true, redirect: url });
+    return;
+  }
+  if (error) req.flash('error', error);
+  res.redirect(url);
+}
+
 export class AssetController {
   index = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -261,12 +277,11 @@ export class AssetController {
   uploadImport = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       if (!req.tenantId) {
-        res.redirect('/assets');
+        importReply(req, res, '/assets');
         return;
       }
       if (!req.file) {
-        req.flash('error', 'Choose a .csv or .xlsx file to import.');
-        res.redirect('/assets/import');
+        importReply(req, res, '/assets/import', 'Choose a .csv or .xlsx file to import.');
         return;
       }
       const outcome = await AssetTransferService.preview({
@@ -280,12 +295,15 @@ export class AssetController {
         },
       });
       if (outcome.status !== 'OK') {
-        req.flash('error', outcome.error);
-        res.redirect('/assets/import');
+        importReply(req, res, '/assets/import', outcome.error);
         return;
       }
-      res.redirect(`/assets/import/${encodeURIComponent(outcome.importId)}`);
+      importReply(req, res, `/assets/import/${encodeURIComponent(outcome.importId)}`);
     } catch (error) {
+      if (wantsJson(req)) {
+        res.status(500).json({ ok: false, message: 'Something went wrong while checking the file. Please try again.' });
+        return;
+      }
       next(error);
     }
   };
@@ -311,14 +329,18 @@ export class AssetController {
   confirmImport = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       if (!req.tenantId) {
-        res.redirect('/assets');
+        importReply(req, res, '/assets');
         return;
       }
       const importId = String(req.params.importId);
       const outcome = await AssetTransferService.confirm({ user: req.user, tenantId: req.tenantId, importId });
       if (outcome.status !== 'OK') {
-        req.flash('error', outcome.status === 'NOT_FOUND' ? 'That import has expired. Upload the file again.' : outcome.error || 'The import failed.');
-        res.redirect(outcome.status === 'NOT_FOUND' ? '/assets/import' : `/assets/import/${encodeURIComponent(importId)}`);
+        importReply(
+          req,
+          res,
+          outcome.status === 'NOT_FOUND' ? '/assets/import' : `/assets/import/${encodeURIComponent(importId)}`,
+          outcome.status === 'NOT_FOUND' ? 'That import has expired. Upload the file again.' : outcome.error || 'The import failed.'
+        );
         return;
       }
       await ActionLogService.record(req, {
@@ -329,11 +351,16 @@ export class AssetController {
         metadata: { created: outcome.created, updated: outcome.updated },
       });
       req.flash('success', `Import complete: ${outcome.created} added, ${outcome.updated} updated.`);
-      res.redirect('/assets');
+      importReply(req, res, '/assets');
     } catch (error) {
+      if (wantsJson(req)) {
+        res.status(500).json({ ok: false, message: 'Something went wrong while importing. Nothing was saved; please try again.' });
+        return;
+      }
       next(error);
     }
   };
+
 
   /** Confirm that unlinked client assets belong to a client (from the client page). */
   linkClient = async (req: Request, res: Response, next: NextFunction): Promise<void> => {

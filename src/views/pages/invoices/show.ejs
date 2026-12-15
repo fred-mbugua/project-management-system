@@ -408,13 +408,13 @@
       <table class="invoice-table">
         <thead>
           <tr>
-            <th>Item description</th>
-            <th class="text-center">Qty</th>
-            <th class="text-right"><%= isTaxInclusive ? 'Unit price (tax incl.)' : 'Unit price' %></th>
+            <th class="inv-desc">Item description</th>
+            <th class="inv-num">Qty</th>
+            <th class="inv-num"><%= isTaxInclusive ? 'Unit price (tax incl.)' : 'Unit price' %></th>
             <% if (df.showTaxBreakdown !== false && hasInvoiceVat) { %>
-              <th class="text-right"><%= isTaxInclusive ? 'VAT (16% Incl.)' : 'VAT (16%)' %></th>
+              <th class="inv-num"><%= isTaxInclusive ? 'VAT (16% Incl.)' : 'VAT (16%)' %></th>
             <% } %>
-            <th class="text-right">Amount</th>
+            <th class="inv-num">Amount</th>
           </tr>
         </thead>
         <tbody>
@@ -435,13 +435,13 @@
                   : (isTaxInclusive ? enteredLine : (enteredLine + itemTax));
               %>
               <tr>
-                <td><strong><%= item.description %></strong></td>
-                <td class="text-center"><%= item.quantity %></td>
-                <td class="text-right"><%= fmtMoney(itemPrice) %></td>
+                <td class="inv-desc"><strong><%= item.description %></strong></td>
+                <td class="inv-num"><%= item.quantity %></td>
+                <td class="inv-num"><%= fmtMoney(itemPrice) %></td>
                 <% if (df.showTaxBreakdown !== false && hasInvoiceVat) { %>
-                  <td class="text-right"><%= fmtMoney(itemTax) %></td>
+                  <td class="inv-num"><%= fmtMoney(itemTax) %></td>
                 <% } %>
-                <td class="text-right font-semibold"><%= fmtMoney(itemTotal) %></td>
+                <td class="inv-num font-semibold"><%= fmtMoney(itemTotal) %></td>
               </tr>
             <% }); %>
           <% } else { %>

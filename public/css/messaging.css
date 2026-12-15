@@ -30,6 +30,12 @@
 .sms-field-wide { grid-column: 1 / -1; }
 .sms-provider-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
 
+/* The wrapper fieldset (disables the form for non-admins) must not draw the
+   browser's default groove border, padding or min-content width. */
+.sms-settings-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.sms-settings-fieldset > .form-actions { margin-top: 0; }
+.sms-check-list { display: flex; flex-direction: column; gap: var(--space-1); }
+
 /* ── Simple CSS bar charts ─────────────────────────────────────────── */
 .msg-bar-chart {
   display: flex;

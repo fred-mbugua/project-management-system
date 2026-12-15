@@ -714,6 +714,16 @@ a.kpi-card-link:hover {
 .notice-banner-success, .alert-success { background: var(--success-light); border-color: transparent !important; }
 .notice-banner-info, .alert-info { background: var(--info-light); border-color: transparent !important; }
 
+/* Floating toasts sit over page content, so in dark mode the translucent
+   tints let whatever is underneath bleed through. Give them a solid surface
+   with a stronger tint on top, plus a shadow to lift them off the page. */
+[data-theme="dark"] .alerts-container .alert { box-shadow: var(--shadow-lg); }
+[data-theme="dark"] .alerts-container .alert-success { background: linear-gradient(rgba(95, 167, 124, 0.24), rgba(95, 167, 124, 0.24)), var(--bg-elevated); }
+[data-theme="dark"] .alerts-container .alert-warning { background: linear-gradient(rgba(214, 154, 58, 0.24), rgba(214, 154, 58, 0.24)), var(--bg-elevated); }
+[data-theme="dark"] .alerts-container .alert-error,
+[data-theme="dark"] .alerts-container .alert-danger { background: linear-gradient(rgba(217, 116, 106, 0.24), rgba(217, 116, 106, 0.24)), var(--bg-elevated); }
+[data-theme="dark"] .alerts-container .alert-info { background: linear-gradient(rgba(111, 147, 189, 0.26), rgba(111, 147, 189, 0.26)), var(--bg-elevated); }
+
 .notice-banner-title { font-size: var(--text-base); font-weight: 600; color: var(--text-primary); }
 .notice-banner-text { font-size: var(--text-sm); color: var(--text-secondary); }
 

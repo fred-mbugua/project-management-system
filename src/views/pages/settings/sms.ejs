@@ -64,7 +64,7 @@
 
   <form action="/settings/sms" method="POST" class="form-stack mb-6" id="smsSettingsForm">
     <!-- TODO(security): Enforce CSRF synchronizer token when global CSRF middleware is enabled -->
-    <fieldset class="form-stack" <%= canManage ? '' : 'disabled' %>>
+    <fieldset class="form-stack sms-settings-fieldset" <%= canManage ? '' : 'disabled' %>>
     <div class="card">
       <div class="card-header flex-between flex-wrap gap-2">
         <div>
@@ -203,6 +203,7 @@
         </div>
       </div>
       <div class="card-body form-stack">
+        <div class="sms-check-list">
         <label class="form-check">
           <input type="checkbox" name="autoInvoiceReminders" class="form-check-input" value="1" <%= settings.autoInvoiceReminders ? 'checked' : '' %>>
           <span class="form-check-label">Send the payment link by SMS when recurring invoices are issued and when they fall due</span>
@@ -211,6 +212,7 @@
           <input type="checkbox" name="paymentReceipts" class="form-check-input" value="1" <%= settings.paymentReceipts ? 'checked' : '' %>>
           <span class="form-check-label">Send an SMS confirmation when a client payment is received</span>
         </label>
+        </div>
         <div>
           <label class="form-label">Sample SMS</label>
           <div class="msg-preview-box"><%= tenant ? tenant.name : 'Your Company' %>: Hi Jane, invoice INV-2026-0001 of KES 25,000.00 is ready, due 15 Dec 2026. Pay online: <%= appUrl.replace(/\/$/, '') %>/pay/abc123</div>

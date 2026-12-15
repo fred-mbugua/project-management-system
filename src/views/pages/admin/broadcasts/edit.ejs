@@ -65,48 +65,56 @@
         <div class="card-body">
           <div class="rich-editor" data-rich-editor data-target="htmlBody">
             <div class="rich-toolbar" role="toolbar" aria-label="Formatting">
-              <select class="form-select rich-block" data-cmd="formatBlock" aria-label="Paragraph style">
-                <option value="p">Paragraph</option>
-                <option value="h1">Heading 1</option>
-                <option value="h2">Heading 2</option>
-                <option value="h3">Heading 3</option>
-                <option value="blockquote">Quote</option>
-                <option value="pre">Code block</option>
-              </select>
-              <span class="rich-sep"></span>
-              <button type="button" data-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold"><i class="uil uil-bold"></i></button>
-              <button type="button" data-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i class="uil uil-italic"></i></button>
-              <button type="button" data-cmd="underline" title="Underline (Ctrl+U)" aria-label="Underline"><i class="uil uil-underline"></i></button>
-              <button type="button" data-cmd="strikeThrough" title="Strikethrough" aria-label="Strikethrough"><i class="uil uil-text-strike-through"></i></button>
-              <label class="rich-color" title="Text colour"><i class="uil uil-font"></i><input type="color" data-cmd="foreColor" value="#1f2937" aria-label="Text colour"></label>
-              <label class="rich-color" title="Highlight"><i class="uil uil-brush-alt"></i><input type="color" data-cmd="hiliteColor" value="#fef08a" aria-label="Highlight colour"></label>
-              <span class="rich-sep"></span>
-              <button type="button" data-cmd="justifyLeft" title="Align left" aria-label="Align left"><i class="uil uil-align-left"></i></button>
-              <button type="button" data-cmd="justifyCenter" title="Center" aria-label="Center"><i class="uil uil-align-center"></i></button>
-              <button type="button" data-cmd="justifyRight" title="Align right" aria-label="Align right"><i class="uil uil-align-right"></i></button>
-              <span class="rich-sep"></span>
-              <button type="button" data-cmd="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list"><i class="uil uil-list-ul"></i></button>
-              <button type="button" data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list"><i class="uil uil-list-ol"></i></button>
-              <button type="button" data-cmd="outdent" title="Decrease indent" aria-label="Decrease indent"><i class="uil uil-left-indent"></i></button>
-              <button type="button" data-cmd="indent" title="Increase indent" aria-label="Increase indent"><i class="uil uil-right-indent-alt"></i></button>
-              <span class="rich-sep"></span>
-              <button type="button" data-action="link" title="Insert link (Ctrl+K)" aria-label="Insert link"><i class="uil uil-link"></i></button>
-              <button type="button" data-cmd="unlink" title="Remove link" aria-label="Remove link"><i class="uil uil-link-broken"></i></button>
-              <button type="button" data-action="button" title="Insert call-to-action button" aria-label="Insert button"><i class="uil uil-square-shape"></i></button>
-              <button type="button" data-action="image" title="Insert image from URL" aria-label="Insert image"><i class="uil uil-image"></i></button>
-              <button type="button" data-cmd="insertHorizontalRule" title="Divider" aria-label="Divider"><i class="uil uil-minus"></i></button>
-              <span class="rich-sep"></span>
-              <select class="form-select rich-token" data-action="token" aria-label="Insert personalisation">
-                <option value="">Personalise…</option>
-                <option value="{{first_name}}">First name</option>
-                <option value="{{organization}}">Organization</option>
-                <option value="{{email}}">Email</option>
-              </select>
-              <span class="rich-sep"></span>
-              <button type="button" data-cmd="removeFormat" title="Clear formatting" aria-label="Clear formatting"><i class="uil uil-eraser"></i></button>
-              <button type="button" data-cmd="undo" title="Undo" aria-label="Undo"><i class="uil uil-corner-up-left"></i></button>
-              <button type="button" data-cmd="redo" title="Redo" aria-label="Redo"><i class="uil uil-corner-up-right"></i></button>
-              <button type="button" data-action="source" title="Edit HTML" aria-label="Edit HTML" aria-pressed="false"><i class="uil uil-brackets-curly"></i></button>
+              <div class="rich-group">
+                <select class="form-select rich-block" data-cmd="formatBlock" data-no-search aria-label="Paragraph style">
+                  <option value="p">Paragraph</option>
+                  <option value="h1">Heading 1</option>
+                  <option value="h2">Heading 2</option>
+                  <option value="h3">Heading 3</option>
+                  <option value="blockquote">Quote</option>
+                  <option value="pre">Code block</option>
+                </select>
+              </div>
+              <div class="rich-group">
+                <button type="button" data-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold"><i class="uil uil-bold"></i></button>
+                <button type="button" data-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i class="uil uil-italic"></i></button>
+                <button type="button" data-cmd="underline" title="Underline (Ctrl+U)" aria-label="Underline"><i class="uil uil-underline"></i></button>
+                <button type="button" data-cmd="strikeThrough" title="Strikethrough" aria-label="Strikethrough"><i class="uil uil-text-strike-through"></i></button>
+                <label class="rich-color" title="Text colour"><i class="uil uil-font"></i><input type="color" data-cmd="foreColor" value="#1f2937" aria-label="Text colour"></label>
+                <label class="rich-color" title="Highlight"><i class="uil uil-brush-alt"></i><input type="color" data-cmd="hiliteColor" value="#fef08a" aria-label="Highlight colour"></label>
+              </div>
+              <div class="rich-group">
+                <button type="button" data-cmd="justifyLeft" title="Align left" aria-label="Align left"><i class="uil uil-align-left"></i></button>
+                <button type="button" data-cmd="justifyCenter" title="Center" aria-label="Center"><i class="uil uil-align-center"></i></button>
+                <button type="button" data-cmd="justifyRight" title="Align right" aria-label="Align right"><i class="uil uil-align-right"></i></button>
+              </div>
+              <div class="rich-group">
+                <button type="button" data-cmd="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list"><i class="uil uil-list-ul"></i></button>
+                <button type="button" data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list"><i class="uil uil-list-ol"></i></button>
+                <button type="button" data-cmd="outdent" title="Decrease indent" aria-label="Decrease indent"><i class="uil uil-left-indent"></i></button>
+                <button type="button" data-cmd="indent" title="Increase indent" aria-label="Increase indent"><i class="uil uil-right-indent-alt"></i></button>
+              </div>
+              <div class="rich-group">
+                <button type="button" data-action="link" title="Insert link (Ctrl+K)" aria-label="Insert link"><i class="uil uil-link"></i></button>
+                <button type="button" data-cmd="unlink" title="Remove link" aria-label="Remove link"><i class="uil uil-link-broken"></i></button>
+                <button type="button" data-action="button" title="Insert call-to-action button" aria-label="Insert button"><i class="uil uil-square-shape"></i></button>
+                <button type="button" data-action="image" title="Insert image from URL" aria-label="Insert image"><i class="uil uil-image"></i></button>
+                <button type="button" data-cmd="insertHorizontalRule" title="Divider" aria-label="Divider"><i class="uil uil-minus"></i></button>
+              </div>
+              <div class="rich-group">
+                <select class="form-select rich-token" data-action="token" data-no-search aria-label="Insert personalisation">
+                  <option value="">Personalise…</option>
+                  <option value="{{first_name}}">First name</option>
+                  <option value="{{organization}}">Organization</option>
+                  <option value="{{email}}">Email</option>
+                </select>
+              </div>
+              <div class="rich-group">
+                <button type="button" data-cmd="removeFormat" title="Clear formatting" aria-label="Clear formatting"><i class="uil uil-text-fields"></i></button>
+                <button type="button" data-cmd="undo" title="Undo" aria-label="Undo"><i class="uil uil-corner-up-left"></i></button>
+                <button type="button" data-cmd="redo" title="Redo" aria-label="Redo"><i class="uil uil-corner-up-right"></i></button>
+                <button type="button" data-action="source" title="Edit HTML" aria-label="Edit HTML" aria-pressed="false"><i class="uil uil-brackets-curly"></i></button>
+              </div>
             </div>
             <div class="rich-surface" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Email body"></div>
             <textarea class="rich-source form-input font-mono text-xs hidden" rows="18" aria-label="Email HTML"></textarea>
@@ -148,15 +156,18 @@
           </div>
 
           <% if (plans.length) { %>
-            <div class="form-group">
-              <label class="form-label" for="planIds">Plans (optional)</label>
-              <select id="planIds" name="planIds" class="form-select" multiple size="<%= Math.min(5, plans.length) %>" data-audience-input>
+            <fieldset class="form-group plan-chip-field">
+              <legend class="form-label">Plans (optional)</legend>
+              <div class="plan-chips" role="group" aria-describedby="planIdsHint">
                 <% plans.forEach(function(p) { %>
-                  <option value="<%= p.id %>" <%= (f.planIds || []).includes(p.id) ? 'selected' : '' %>><%= p.name %></option>
+                  <label class="plan-chip">
+                    <input type="checkbox" name="planIds" value="<%= p.id %>" <%= (f.planIds || []).includes(p.id) ? 'checked' : '' %> data-audience-input>
+                    <span><i class="uil uil-check" aria-hidden="true"></i><%= p.name %></span>
+                  </label>
                 <% }); %>
-              </select>
-              <p class="form-hint">Leave empty for every plan.</p>
-            </div>
+              </div>
+              <p class="form-hint" id="planIdsHint">Leave all unselected to include every plan.</p>
+            </fieldset>
           <% } %>
 
           <label class="form-check"><input type="checkbox" name="includeInactiveTenants" value="1" class="form-check-input" <%= f.includeInactiveTenants ? 'checked' : '' %> data-audience-input><span class="form-check-label text-sm">Include suspended / expired organizations</span></label>
@@ -199,8 +210,13 @@
           <div id="testResult" class="hidden"></div>
 
           <div class="form-group">
-            <label class="form-label" for="scheduledAt">Schedule for (your local time)</label>
-            <input type="datetime-local" id="scheduledAt" name="scheduledAt" class="form-input" data-utc-value="<%= scheduledLocal %>">
+            <label class="form-label" for="scheduledAtDate">Schedule for (your local time)</label>
+            <div class="fb-datetime-pair" data-datetime-pair>
+              <input type="hidden" id="scheduledAt" name="scheduledAt" data-dt-hidden data-utc-value="<%= scheduledLocal %>">
+              <input type="date" class="form-input" id="scheduledAtDate" data-dt-date placeholder="Send date">
+              <input type="time" class="form-input" id="scheduledAtTime" data-dt-time placeholder="Time">
+            </div>
+            <p class="form-hint">Pick both a date and a time, then click Schedule.</p>
           </div>
 
           <div class="form-stack">

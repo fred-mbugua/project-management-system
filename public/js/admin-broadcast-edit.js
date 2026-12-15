@@ -94,20 +94,34 @@
     subject.addEventListener('input', function () { subjectCount.textContent = subject.value.length; });
   }
 
-  // ── Schedule field: show stored UTC time in local time ────────────
+  // ── Schedule field: shared date + time picker, shown in local time ──
+  // The stored value is UTC ("YYYY-MM-DDTHH:MM"). Fill the date and time inputs
+  // before the shared pickers initialise (on DOMContentLoaded) so they keep it.
   var tz = document.getElementById('tzOffset');
   if (tz) tz.value = String(new Date().getTimezoneOffset());
   var sched = document.getElementById('scheduledAt');
+  var schedDate = document.getElementById('scheduledAtDate');
+  var schedTime = document.getElementById('scheduledAtTime');
   if (sched) {
     var utc = sched.getAttribute('data-utc-value');
     if (utc) {
       var d = new Date(utc + ':00Z');
-      var local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-      sched.value = local;
+      if (!isNaN(d.getTime())) {
+        var local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        sched.value = local;
+        if (schedDate) schedDate.value = local.slice(0, 10);
+        if (schedTime) schedTime.value = local.slice(11, 16);
+      }
     }
-    var min = new Date(Date.now() + 5 * 60000);
-    sched.min = new Date(min.getTime() - min.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   }
+
+  function readSchedule() {
+    var date = schedDate ? (schedDate.value || '').trim() : '';
+    var time = schedTime ? (schedTime.value || '').trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return null;
+    return { value: date + 'T' + time, when: new Date(date + 'T' + time + ':00') };
+  }
+
   document.querySelectorAll('[data-local-time]').forEach(function (el) {
     el.textContent = new Date(el.getAttribute('data-local-time')).toLocaleString();
   });
@@ -117,11 +131,21 @@
     var intent = e.submitter ? e.submitter.value : 'save';
     var editor = window.RichEditor && window.RichEditor.instances[0];
     if (editor) editor.sync();
-    if (intent === 'schedule' && (!sched || !sched.value)) {
-      e.preventDefault();
-      if (sched) sched.focus();
-      if (window.PlatformUI) window.PlatformUI.toast('Choose the date and time to send.', 'error');
-      return;
+    if (intent === 'schedule') {
+      var picked = readSchedule();
+      var problem = !picked
+        ? 'Choose both the date and the time to send.'
+        : picked.when.getTime() < Date.now() + 4 * 60000
+          ? 'Choose a time at least 5 minutes from now.'
+          : '';
+      if (problem) {
+        e.preventDefault();
+        var focusEl = schedDate && !schedDate.value ? schedDate : schedTime;
+        if (focusEl) focusEl.focus();
+        if (window.PlatformUI) window.PlatformUI.toast(problem, 'error');
+        return;
+      }
+      if (sched) sched.value = picked.value;
     }
     if (intent === 'send') {
       var who = lastCount != null ? Number(lastCount).toLocaleString() + ' recipient(s)' : 'the selected audience';

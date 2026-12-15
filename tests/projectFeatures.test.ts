@@ -5,6 +5,11 @@ import * as XLSX from 'xlsx';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const ejs = require('ejs') as { renderFile: (filePath: string, data: Record<string, any>) => Promise<string> };
 
+jest.mock('puppeteer-core', () => ({
+  __esModule: true,
+  default: {},
+}));
+
 jest.mock('uuid', () => ({
   v4: () => '12345678-1234-4123-8123-123456789012',
 }));
@@ -571,6 +576,8 @@ describe('EJS Template Rendering & XSS Escaping Verification', () => {
     const commonHelpers = {
       hasModuleAccess: () => true,
       formatKES: (v: number) => `KES ${v.toFixed(2)}`,
+      // Provided to every view by the app's global res.locals middleware
+      humanize: (v: unknown) => String(v ?? '').replace(/_/g, ' ').toLowerCase(),
     };
 
     const editHtml = await ejs.renderFile(path.join(viewsRoot, 'pages/projects/edit.ejs'), {

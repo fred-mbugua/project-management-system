@@ -47,8 +47,8 @@
 
     if (btnReset && roleSelect) {
       btnReset.addEventListener('click', function () {
-        if (confirmBeforeReset && window.PlatformUI && typeof window.PlatformUI.confirm === 'function') {
-          window.PlatformUI.confirm(
+        if (confirmBeforeReset && window.PlatformUI && typeof window.PlatformUI.ask === 'function') {
+          window.PlatformUI.ask(
             'Overwrite current custom permissions with the default preset for ' + roleSelect.value + '?',
             { title: 'Apply role preset', confirmText: 'Apply preset', danger: false }
           ).then(function (ok) {

@@ -879,7 +879,7 @@
 
   const ActionModals = {
     init: function () {
-      var modalIds = ['modalAddTask', 'modalUploadDocument', 'modalAssignMember'];
+      var modalIds = ['modalAddTask', 'modalUploadDocument', 'modalAssignMember', 'modalInvitePeople'];
 
       function openModal(modal) {
         if (!modal) return;

@@ -34,7 +34,7 @@
               <option value="">Internal / no client</option>
               <% if (clients && clients.length > 0) { %>
                 <% clients.forEach(function(c) { %>
-                  <option value="<%= c.id %>"><%= c.name %></option>
+                  <option value="<%= c.id %>" data-email="<%= c.email || '' %>"><%= c.name %></option>
                 <% }); %>
               <% } %>
             </select>
@@ -69,6 +69,27 @@
           <textarea class="form-input" id="description" name="description" rows="4" placeholder="Detail the deliverable scope, milestones, or technical requirements..."></textarea>
         </div>
 
+        <fieldset class="collab-invite-fieldset form-stack">
+          <legend>Invite people (optional)</legend>
+          <div class="form-group">
+            <label class="form-label" for="teamInviteEmails">Team members' emails</label>
+            <textarea class="form-input" id="teamInviteEmails" name="teamInviteEmails" rows="2" placeholder="name@company.com, partner@another-firm.com"></textarea>
+            <p class="form-hint">Anyone can be invited, including people outside your organization. They get an email, and existing users also get a notification.</p>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="teamInviteRole">Their project role</label>
+            <input type="text" class="form-input" id="teamInviteRole" name="teamInviteRole" maxlength="100" placeholder="e.g. Contributor">
+          </div>
+          <label class="form-check">
+            <input type="checkbox" class="form-check-input" id="inviteClient" name="inviteClient">
+            <span class="form-check-label text-sm">Invite the client to this project's workspace (comment-only; they can view, pay and download the project's invoices)</span>
+          </label>
+          <div class="form-group">
+            <label class="form-label" for="clientInviteEmail">Client contact email</label>
+            <input type="email" class="form-input" id="clientInviteEmail" name="clientInviteEmail" maxlength="255" placeholder="Filled from the selected client">
+          </div>
+        </fieldset>
+
         <div class="form-actions">
           <a href="/projects" class="btn btn-secondary">Cancel</a>
           <button type="submit" class="btn btn-primary" id="btn-save-project">
@@ -80,3 +101,6 @@
     </div>
   </div>
 </div>
+
+<link rel="stylesheet" href="/css/project-collab.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+<script src="/js/project-collab.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

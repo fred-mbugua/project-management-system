@@ -181,3 +181,22 @@ export function pricingCurrencyMiddleware(isProduction: boolean) {
     next();
   };
 }
+
+/**
+ * USD amount for a subscription invoice. A fixed USD plan price covers only the plan, so any
+ * platform SMS charges on the invoice (stored in KES) are converted and added on top.
+ */
+export function resolveSubscriptionInvoiceUsd(
+  kesTotal: number | string | null | undefined,
+  invoice: { plan_price_usd?: number | string | null; sms_charges_amount?: number | string | null },
+  exchangeRate: number = 130,
+  minUsd: number = 0.5
+): number {
+  const smsKes = parseFloat(String(invoice?.sms_charges_amount ?? 0)) || 0;
+  const fixedUsd = parseFloat(String(invoice?.plan_price_usd ?? ''));
+  if (Number.isFinite(fixedUsd) && fixedUsd > 0 && smsKes > 0) {
+    const safeRate = Number.isFinite(exchangeRate) && exchangeRate > 0 ? exchangeRate : 130;
+    return Math.round((fixedUsd + smsKes / safeRate) * 100) / 100;
+  }
+  return resolveUsdPrice(kesTotal, invoice?.plan_price_usd, exchangeRate, minUsd);
+}

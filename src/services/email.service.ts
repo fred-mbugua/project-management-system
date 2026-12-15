@@ -70,6 +70,8 @@ export interface SendEmailOptions {
   fromName?: string;
   replyTo?: string;
   attachments?: EmailAttachment[];
+  /** Extra headers (e.g. List-Unsubscribe for broadcasts). CR/LF are stripped from values. */
+  headers?: Record<string, string>;
 }
 
 export interface SmtpTransportConfig {
@@ -294,6 +296,7 @@ export class EmailService {
       text: string;
       html: string;
       attachments?: EmailAttachment[];
+      headers?: Record<string, string>;
     }
   ): Promise<{ ok: boolean; messageId?: string; error?: string; transient?: boolean }> {
     const totalAttempts = this.maxRetries + 1;
@@ -398,6 +401,11 @@ export class EmailService {
       text: options.text || '',
       html: options.html,
       attachments: options.attachments,
+      headers: options.headers
+        ? Object.fromEntries(
+            Object.entries(options.headers).map(([k, v]) => [sanitizeHeaderValue(k), sanitizeHeaderValue(String(v))])
+          )
+        : undefined,
     });
     return { ok: res.ok, transient: res.transient, error: res.error };
   }
@@ -1064,6 +1072,79 @@ export class EmailService {
     <div class="email-footer">
       Official Subscription Confirmation &bull; Free Style Code Technologies Ltd<br>
       Thank you for choosing our platform for your business operations.
+    </div>
+  </div>
+</body>
+</html>`;
+  }
+
+  /**
+   * Project invitation email (team member or client) with an accept link.
+   */
+  generateProjectInviteEmailHtml(params: {
+    tenantName: string;
+    inviterName: string;
+    projectName: string;
+    projectCode?: string | null;
+    accessRole: 'MEMBER' | 'CLIENT';
+    roleInProject?: string | null;
+    message?: string | null;
+    acceptUrl: string;
+    expiresOnFormatted: string;
+    hasAccount: boolean;
+    platformName: string;
+  }): string {
+    const isClient = params.accessRole === 'CLIENT';
+    const roleLine = isClient
+      ? 'as a client. You will be able to follow progress, leave notes and propose changes, and view, pay and download the invoices for this project.'
+      : `as ${params.roleInProject ? `<strong>${this.escape(params.roleInProject)}</strong>` : 'a team member'}.`;
+    const accountLine = params.hasAccount
+      ? `Sign in with your existing ${this.escape(params.platformName)} account to accept.`
+      : `You will be asked to set a password for your free ${this.escape(params.platformName)} account when you accept.`;
+
+    return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #f8fafc; color: #1e293b; margin: 0; padding: 0; }
+    .email-container { max-width: 620px; margin: 24px auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .email-header { background: #4f46e5; color: #ffffff; padding: 28px 24px; text-align: center; }
+    .email-header h1 { margin: 0; font-size: 21px; font-weight: 700; }
+    .email-header p { margin: 6px 0 0 0; opacity: 0.95; font-size: 14px; }
+    .email-body { padding: 28px 24px; font-size: 14px; line-height: 1.6; color: #334155; }
+    .project-box { background: #f8fafc; border-radius: 8px; padding: 16px 20px; margin: 18px 0; border: 1px solid #e2e8f0; }
+    .project-name { font-size: 17px; font-weight: 700; color: #0f172a; }
+    .project-code { font-size: 12px; color: #64748b; margin-top: 2px; }
+    .note-box { border-left: 3px solid #4f46e5; padding: 8px 14px; margin: 18px 0; color: #475569; background: #f5f3ff; white-space: pre-wrap; }
+    .btn-container { text-align: center; margin: 26px 0; }
+    .accept-btn { display: inline-block; background: #4f46e5; color: #ffffff !important; text-decoration: none; padding: 14px 34px; border-radius: 8px; font-weight: 700; font-size: 15px; }
+    .muted { font-size: 12px; color: #64748b; }
+    .email-footer { background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 18px 24px; font-size: 12px; color: #64748b; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="email-container">
+    <div class="email-header">
+      <h1>You're invited to a project</h1>
+      <p>${this.escape(params.tenantName)}</p>
+    </div>
+    <div class="email-body">
+      <p><strong>${this.escape(params.inviterName)}</strong> invited you to join this project ${roleLine}</p>
+      <div class="project-box">
+        <div class="project-name">${this.escape(params.projectName)}</div>
+        ${params.projectCode ? `<div class="project-code">${this.escape(params.projectCode)}</div>` : ''}
+      </div>
+      ${params.message ? `<div class="note-box">${this.escape(params.message)}</div>` : ''}
+      <div class="btn-container">
+        <a href="${this.escape(params.acceptUrl)}" class="accept-btn" target="_blank">Review invitation &rarr;</a>
+      </div>
+      <p>${accountLine}</p>
+      <p class="muted">This invitation expires on ${this.escape(params.expiresOnFormatted)}. If you were not expecting it, you can ignore this email.<br>
+      Link: <a href="${this.escape(params.acceptUrl)}" style="color: #4f46e5;">${this.escape(params.acceptUrl)}</a></p>
+    </div>
+    <div class="email-footer">
+      Sent by ${this.escape(params.platformName)} on behalf of ${this.escape(params.tenantName)}
     </div>
   </div>
 </body>

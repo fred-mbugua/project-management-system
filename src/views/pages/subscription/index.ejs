@@ -737,6 +737,9 @@
                   <td data-label="Due date"><%= new Date(inv.due_date).toLocaleDateString() %></td>
                   <td data-label="Amount">
                     <strong class="text-primary"><%= formatKES(inv.total_amount) %></strong>
+                    <% if (Number(inv.sms_charges_amount || 0) > 0) { %>
+                      <div class="text-xs text-muted">incl. SMS <%= formatKES(inv.sms_charges_amount) %></div>
+                    <% } %>
                   </td>
                   <td data-label="Status">
                     <% if (inv.status === 'PAID') { %>

@@ -1,0 +1,290 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Workspace SMS messaging: own SMS gateway or paid platform SMS
+     ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const v = typeof assetVersion !== 'undefined' ? assetVersion : '4.0';
+  const mode = settings.providerMode;
+  const price = Number(platform.pricePerSms).toFixed(2);
+  const selectedProvider = settings.provider || 'AFRICASTALKING';
+  const statusBadge = { QUEUED: 'badge-info', SENDING: 'badge-info', SENT: 'badge-success', SIMULATED: 'badge-subtle', FAILED: 'badge-danger', CANCELLED: 'badge-subtle' };
+  const fmtKes = (n) => 'KES ' + Number(n || 0).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+%>
+<link rel="stylesheet" href="/css/calendar.css?v=<%= v %>">
+<link rel="stylesheet" href="/css/messaging.css?v=<%= v %>">
+
+<div class="sms-settings-page">
+  <div class="page-header mb-6">
+    <div class="page-title-group">
+      <h1 class="page-title">SMS messaging</h1>
+      <p class="text-sm text-muted m-0">Send invoice payment links, reminders and payment confirmations to clients by SMS.</p>
+    </div>
+    <div class="page-actions">
+      <a href="/settings" class="btn btn-secondary">
+        <i class="uil uil-arrow-left"></i>
+        <span>Organization settings</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div class="kpi-grid mb-6">
+    <div class="kpi-card">
+      <div class="kpi-info">
+        <span class="kpi-label">Status</span>
+        <span class="kpi-value text-base">
+          <% if (status.ready) { %><span class="badge badge-success">Ready</span><% } else if (!status.enabled) { %><span class="badge badge-subtle">Off</span><% } else { %><span class="badge badge-warning">Action needed</span><% } %>
+        </span>
+        <span class="kpi-change text-xs"><%= status.ready ? (mode === 'PLATFORM' ? 'Platform SMS (billed per SMS)' : 'Your own ' + (status.providerName || 'gateway')) : (status.reason || '') %></span>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-info">
+        <span class="kpi-label">SMS sent (<%= usageMonth %>)</span>
+        <span class="kpi-value"><%= monthStats.sent.toLocaleString() %></span>
+        <span class="kpi-change text-xs"><%= monthStats.segments.toLocaleString() %> SMS parts · <%= monthStats.failed %> failed · <%= monthStats.queued %> queued</span>
+      </div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-info">
+        <span class="kpi-label">Platform SMS charges (<%= usageMonth %>)</span>
+        <span class="kpi-value"><%= fmtKes(monthStats.cost) %></span>
+        <span class="kpi-change text-xs">Unbilled balance: <%= fmtKes(status.unbilledAmount) %></span>
+      </div>
+    </div>
+  </div>
+
+  <% if (!canManage) { %>
+    <div class="notice-banner notice-banner-info mb-6">
+      <i class="uil uil-lock notice-banner-icon"></i>
+      <div class="notice-banner-content">
+        <p class="notice-banner-text m-0">Only the workspace admin can change SMS settings.</p>
+      </div>
+    </div>
+  <% } %>
+
+  <form action="/settings/sms" method="POST" class="form-stack mb-6" id="smsSettingsForm">
+    <!-- TODO(security): Enforce CSRF synchronizer token when global CSRF middleware is enabled -->
+    <fieldset class="form-stack" <%= canManage ? '' : 'disabled' %>>
+    <div class="card">
+      <div class="card-header flex-between flex-wrap gap-2">
+        <div>
+          <h2 class="card-title">SMS delivery</h2>
+          <p class="text-xs text-muted m-0">Choose how your SMS messages are sent.</p>
+        </div>
+        <label class="form-check">
+          <input type="checkbox" name="smsEnabled" class="form-check-input" value="1" <%= settings.smsEnabled ? 'checked' : '' %>>
+          <span class="form-check-label font-semibold">Enable SMS</span>
+        </label>
+      </div>
+
+      <div class="card-body form-stack">
+        <div class="msg-mode-grid">
+          <label class="msg-mode-card<%= mode === 'TENANT_CUSTOM' ? ' is-selected' : '' %>" data-sms-mode-card="TENANT_CUSTOM">
+            <input type="radio" name="providerMode" value="TENANT_CUSTOM" class="form-check-input mt-1" <%= mode === 'TENANT_CUSTOM' ? 'checked' : '' %>>
+            <div>
+              <div class="text-sm font-semibold">Use my own SMS gateway</div>
+              <div class="text-xs text-muted">Connect your Africa's Talking, Texin, TextSMS, Mobile Sasa, Twilio or other SMS account. You pay your provider directly; the platform does not charge for these messages.</div>
+            </div>
+          </label>
+
+          <label class="msg-mode-card<%= mode === 'PLATFORM' ? ' is-selected' : '' %><%= status.platformAvailable ? '' : ' is-disabled' %>" data-sms-mode-card="PLATFORM">
+            <input type="radio" name="providerMode" value="PLATFORM" class="form-check-input mt-1" <%= mode === 'PLATFORM' ? 'checked' : '' %> <%= status.platformAvailable || mode === 'PLATFORM' ? '' : 'disabled' %>>
+            <div>
+              <div class="text-sm font-semibold">Use platform SMS (paid) &mdash; KES <%= price %> per SMS</div>
+              <div class="text-xs text-muted">
+                No setup needed. Each SMS is charged separately and added to your
+                <%= status.billingMode === 'PAY_PER_DOC' ? 'next document payment' : 'next subscription invoice' %>.
+                <% if (!status.platformAvailable) { %><strong>Not currently offered by the platform.</strong><% } %>
+              </div>
+            </div>
+          </label>
+        </div>
+
+        <!-- Platform SMS pricing notice & consent: always shown when platform SMS is selected -->
+        <div id="smsPlatformBox" class="form-stack <%= mode === 'PLATFORM' ? '' : 'hidden' %>">
+          <div class="notice-banner notice-banner-warning">
+            <i class="uil uil-receipt notice-banner-icon"></i>
+            <div class="notice-banner-content">
+              <strong class="notice-banner-title">Platform SMS pricing and billing</strong>
+              <ul class="sms-pricing-list text-sm m-0">
+                <li><strong>KES <%= price %> per SMS.</strong> One SMS holds up to 160 standard characters (70 if the text has emoji or special characters). Longer messages are sent as several SMS and each part is charged.</li>
+                <li>A typical payment-link reminder is 1&ndash;2 SMS (KES <%= price %>&ndash;<%= (Number(price) * 2).toFixed(2) %>).</li>
+                <% if (status.billingMode === 'PAY_PER_DOC') { %>
+                  <li>Charges are added to your <strong>next pay-per-document payment</strong> (the M-Pesa prompt shows the total).</li>
+                <% } else { %>
+                  <li>Charges are added as a separate line to your <strong>next subscription invoice</strong>.</li>
+                <% } %>
+                <li>Only delivered-to-gateway messages are charged; failed sends are free.</li>
+                <li>Unbilled charges are capped at <%= fmtKes(platform.maxUnbilledAmount) %>; sending pauses at the cap until your next invoice is paid.</li>
+                <li>Every manual send asks you to confirm the charge. Automatic reminders and receipts use the consent below.</li>
+              </ul>
+              <% if (status.consentValid) { %>
+                <p class="text-xs text-success mt-2 m-0">
+                  <i class="uil uil-check-circle"></i>
+                  Accepted on <%= new Date(status.consentAt).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %> at KES <%= Number(status.consentPrice).toFixed(2) %> per SMS.
+                </p>
+              <% } else { %>
+                <% if (status.consentAt) { %>
+                  <p class="text-xs text-danger mt-2 m-0">The platform SMS price has changed since you last accepted it. Accept the new price to keep sending.</p>
+                <% } %>
+                <label class="form-check mt-3">
+                  <input type="checkbox" name="platformConsent" id="smsPlatformConsent" class="form-check-input" value="1">
+                  <span class="form-check-label text-sm font-semibold">
+                    I agree that <%= tenant ? tenant.name : 'my organization' %> will be billed KES <%= price %> per SMS sent through platform SMS, as described above.
+                  </span>
+                </label>
+              <% } %>
+            </div>
+          </div>
+        </div>
+
+        <!-- Own gateway credentials -->
+        <div id="smsCustomBox" class="form-stack <%= mode === 'TENANT_CUSTOM' ? '' : 'hidden' %>">
+          <div class="form-group">
+            <label for="smsProvider" class="form-label">SMS provider</label>
+            <select id="smsProvider" name="provider" class="form-select">
+              <% providers.forEach(function(p) { %>
+                <option value="<%= p.key %>" <%= selectedProvider === p.key ? 'selected' : '' %>><%= p.name %> (<%= p.region %>)</option>
+              <% }); %>
+            </select>
+          </div>
+
+          <% providers.forEach(function(p) { const isSel = selectedProvider === p.key; %>
+            <fieldset class="sms-provider-fields form-stack<%= isSel ? '' : ' hidden' %>" data-provider-fields="<%= p.key %>" <%= isSel ? '' : 'disabled' %>>
+              <p class="text-xs text-muted m-0">
+                <%= p.description %>
+                <% if (p.docsUrl) { %><a href="<%= p.docsUrl %>" target="_blank" rel="noopener noreferrer" class="text-primary">API docs</a><% } %>
+              </p>
+              <div class="sms-field-grid">
+                <% p.fields.forEach(function(f) {
+                     const id = 'cfg_' + p.key + '_' + f.key;
+                     const current = isSel ? (settings.config[f.key] || '') : '';
+                     const value = current || f.defaultValue || '';
+                     const hasSaved = isSel && f.secret && savedSecrets.includes(f.key);
+                %>
+                  <div class="form-group<%= f.type === 'textarea' ? ' sms-field-wide' : '' %>">
+                    <label class="form-label" for="<%= id %>"><%= f.label %><%= f.required ? ' *' : '' %></label>
+                    <% if (f.type === 'select') { %>
+                      <select id="<%= id %>" name="cfg_<%= f.key %>" class="form-select">
+                        <% f.options.forEach(function(o) { %>
+                          <option value="<%= o.value %>" <%= value === o.value ? 'selected' : '' %>><%= o.label %></option>
+                        <% }); %>
+                      </select>
+                    <% } else if (f.type === 'textarea') { %>
+                      <textarea id="<%= id %>" name="cfg_<%= f.key %>" class="form-input font-mono text-xs" rows="6"><%= value %></textarea>
+                    <% } else if (f.secret) { %>
+                      <input type="password" id="<%= id %>" name="cfg_<%= f.key %>" class="form-input font-mono text-xs" autocomplete="new-password"
+                        placeholder="<%= hasSaved ? 'Saved - leave blank to keep' : (f.placeholder || '') %>">
+                    <% } else { %>
+                      <input type="<%= f.type === 'url' ? 'url' : 'text' %>" id="<%= id %>" name="cfg_<%= f.key %>" class="form-input" value="<%= value %>" placeholder="<%= f.placeholder || '' %>">
+                    <% } %>
+                    <% if (f.hint) { %><p class="form-hint"><%= f.hint %></p><% } %>
+                  </div>
+                <% }); %>
+              </div>
+            </fieldset>
+          <% }); %>
+
+          <% if (mode === 'PLATFORM' && settings.platformConsentAt) { %>
+            <label class="form-check">
+              <input type="checkbox" name="withdrawConsent" class="form-check-input" value="1">
+              <span class="form-check-label text-sm">Also withdraw my consent to platform SMS charges</span>
+            </label>
+          <% } %>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Automatic SMS</h2>
+          <p class="text-xs text-muted m-0">Manual reminders can always add an SMS from the invoice page.</p>
+        </div>
+      </div>
+      <div class="card-body form-stack">
+        <label class="form-check">
+          <input type="checkbox" name="autoInvoiceReminders" class="form-check-input" value="1" <%= settings.autoInvoiceReminders ? 'checked' : '' %>>
+          <span class="form-check-label">Send the payment link by SMS when recurring invoices are issued and when they fall due</span>
+        </label>
+        <label class="form-check">
+          <input type="checkbox" name="paymentReceipts" class="form-check-input" value="1" <%= settings.paymentReceipts ? 'checked' : '' %>>
+          <span class="form-check-label">Send an SMS confirmation when a client payment is received</span>
+        </label>
+        <div>
+          <label class="form-label">Sample SMS</label>
+          <div class="msg-preview-box"><%= tenant ? tenant.name : 'Your Company' %>: Hi Jane, invoice INV-2026-0001 of KES 25,000.00 is ready, due 15 Dec 2026. Pay online: <%= appUrl.replace(/\/$/, '') %>/pay/abc123</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Test -->
+    <div class="card">
+      <div class="card-body form-stack">
+        <div class="inline-action-row">
+          <div class="form-group">
+            <label for="smsTestPhone" class="form-label">Test phone number (leave blank to only verify credentials)</label>
+            <input type="text" id="smsTestPhone" class="form-input" placeholder="e.g. 254712345678">
+          </div>
+          <button type="button" class="btn btn-secondary inline-action-btn" id="btnTestSms">
+            <i class="uil uil-mobile-android"></i>
+            <span>Test SMS</span>
+          </button>
+        </div>
+        <p class="form-hint m-0<%= mode === 'PLATFORM' ? '' : ' hidden' %>" id="smsTestPlatformHint">With platform SMS a test message is charged like any other SMS.</p>
+        <div id="smsTestResult" class="hidden"></div>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary" data-loading-text="Saving...">
+        <i class="uil uil-save"></i>
+        <span>Save SMS settings</span>
+      </button>
+    </div>
+    </fieldset>
+  </form>
+
+  <!-- Recent SMS log -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Recent SMS</h2>
+        <p class="text-xs text-muted m-0">The last 25 messages from this workspace.</p>
+      </div>
+    </div>
+    <div class="card-body-table">
+      <% if (recent.length) { %>
+        <div class="table-responsive">
+          <table class="table">
+            <thead>
+              <tr><th>When</th><th>To</th><th>Type</th><th>Via</th><th>Parts</th><th>Status</th><th>Charge</th></tr>
+            </thead>
+            <tbody>
+              <% recent.forEach(function(m) { %>
+                <tr>
+                  <td data-label="When"><%= new Date(m.createdAt).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %></td>
+                  <td data-label="To" class="font-mono text-xs">+<%= m.recipient %></td>
+                  <td data-label="Type"><%= humanize(m.eventType) %></td>
+                  <td data-label="Via"><%= m.providerMode === 'PLATFORM' ? 'Platform' : (m.provider ? humanize(m.provider) : 'Own gateway') %></td>
+                  <td data-label="Parts"><%= m.segments %></td>
+                  <td data-label="Status">
+                    <span class="badge <%= statusBadge[m.status] || 'badge-subtle' %>" <% if (m.errorMessage) { %>title="<%= m.errorMessage %>"<% } %>><%= humanize(m.status) %></span>
+                  </td>
+                  <td data-label="Charge"><%= m.billable ? fmtKes(m.cost) + (m.billingStatus === 'BILLED' ? ' (billed)' : m.billingStatus === 'WAIVED' ? ' (waived)' : '') : '—' %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        <div class="empty-state">
+          <div class="empty-state-icon"><i class="uil uil-comment-alt-message"></i></div>
+          <h4 class="empty-state-title">No SMS sent yet</h4>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<script src="/js/sms-settings.js?v=<%= v %>"></script>

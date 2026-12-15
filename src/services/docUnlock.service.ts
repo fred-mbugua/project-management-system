@@ -10,6 +10,8 @@ import { Request, Response } from 'express';
 import appConfig from '../config/app';
 import PlatformPaymentSettingsModel, { isPlaceholderCredential } from '../models/platformSettings.model';
 import { DocUnlockModel, DocUnlockType } from '../models/docUnlock.model';
+import { SmsModel } from '../models/sms.model';
+import { SubscriptionModel } from '../models/subscription.model';
 import { formatMpesaAccountReference, formatMpesaTransactionDesc } from '../utils/mpesa';
 import logger from '../utils/logger';
 
@@ -253,10 +255,24 @@ export async function initiateDocumentUnlockStk(params: {
     return { success: true, alreadyPaid: true, message: 'This document is already paid and unlocked.' };
   }
 
-  const amount = Math.max(
+  const docAmount = Math.max(
     1,
     Math.round(params.docType === 'INVOICE' ? settings.payPerInvoicePrice : settings.payPerQuotationPrice)
   );
+
+  // Pay-per-document workspaces settle platform SMS charges together with their next document payment.
+  const smsReserveRef = `TMP_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
+  let smsCharges = { amount: 0, count: 0 };
+  try {
+    const allowance = await SubscriptionModel.getTenantNotificationAllowance(params.tenantId);
+    if (allowance.billingMode === 'PAY_PER_DOC') {
+      smsCharges = await SmsModel.reserveForDocUnlock(params.tenantId, smsReserveRef);
+    }
+  } catch (err: any) {
+    if (err?.code !== '42P01') throw err;
+  }
+  // M-Pesa only accepts whole shillings.
+  const amount = docAmount + Math.ceil(smsCharges.amount);
 
   let checkoutRequestId = `WS_DOC_${Date.now()}_${Math.floor(100 + Math.random() * 900)}`;
   let isSimulated = true;
@@ -303,12 +319,15 @@ export async function initiateDocumentUnlockStk(params: {
       error: err?.response?.data || err?.message,
     });
     if (settings.mpesaEnvironment === 'production') {
+      if (smsCharges.count) await SmsModel.releaseDocUnlockReservation(smsReserveRef).catch(() => undefined);
       return {
         success: false,
         message: 'Could not reach Safaricom M-Pesa right now. Please try again in a moment.',
       };
     }
   }
+
+  if (smsCharges.count) await SmsModel.rekeyDocUnlockReservation(smsReserveRef, checkoutRequestId);
 
   await DocUnlockModel.recordPendingUnlockPaymentTx({
     tenantId: params.tenantId,
@@ -319,14 +338,18 @@ export async function initiateDocumentUnlockStk(params: {
     amount,
     phoneNumber: cleanPhone,
     checkoutRequestId,
+    smsChargesAmount: smsCharges.count ? Math.ceil(smsCharges.amount) : 0,
   });
 
+  const smsNote = smsCharges.count
+    ? ` This includes KES ${Math.ceil(smsCharges.amount)} for ${smsCharges.count} platform SMS sent since your last payment.`
+    : '';
   return {
     success: true,
     isSimulated,
     checkoutRequestId,
     amount,
-    message: `M-Pesa prompt for KES ${amount} sent to ${cleanPhone}. Enter your M-Pesa PIN to unlock ${params.docNumber}.`,
+    message: `M-Pesa prompt for KES ${amount} sent to ${cleanPhone}. Enter your M-Pesa PIN to unlock ${params.docNumber}.${smsNote}`,
   };
 }
 
@@ -344,7 +367,7 @@ export async function markDocumentUnlocked(params: {
 }): Promise<boolean> {
   const cleanRef = String(params.mpesaReceipt || `UNLOCK_${Date.now()}`).trim().toUpperCase().slice(0, 120);
 
-  return DocUnlockModel.markDocumentUnlockedTx({
+  const unlocked = await DocUnlockModel.markDocumentUnlockedTx({
     docType: params.docType,
     docId: params.docId,
     tenantId: params.tenantId,
@@ -353,6 +376,12 @@ export async function markDocumentUnlocked(params: {
     checkoutRequestId: params.checkoutRequestId || null,
     amount: params.amount ?? null,
   });
+  if (unlocked && params.checkoutRequestId) {
+    await SmsModel.settleDocUnlockReservation(params.checkoutRequestId).catch((err) =>
+      unlockLogger.warn('Could not settle SMS charges for document unlock', { error: err?.message })
+    );
+  }
+  return unlocked;
 }
 
 /**
@@ -470,6 +499,7 @@ export async function handleDarajaDocUnlockCallback(req: Request, res: Response)
       });
     } else {
       await DocUnlockModel.markUnlockPaymentFailed(checkoutId);
+      await SmsModel.releaseDocUnlockReservation(checkoutId).catch(() => undefined);
     }
 
     res.status(200).json({ ResultCode: 0, ResultDesc: 'Accepted' });

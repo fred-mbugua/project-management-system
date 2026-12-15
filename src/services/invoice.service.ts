@@ -35,6 +35,7 @@ import { reconcilePlatformC2bForDocUnlock } from './platformMpesaC2b.service';
 import storageService from './storage.service';
 import { emailService } from './email.service';
 import { whatsappService } from './whatsapp.service';
+import { SmsService, SmsTemplates } from './sms.service';
 import { NotificationQuotaService } from './notificationQuota.service';
 import { NotificationModel } from '../models/notification.model';
 import { TenantModel } from '../models/tenant.model';
@@ -931,9 +932,13 @@ export class InvoiceService {
     user: any;
     tenantId?: string;
     invoiceId: string;
-    channel: 'email' | 'whatsapp' | 'both';
+    /** 'none' = SMS only. */
+    channel: 'email' | 'whatsapp' | 'both' | 'none';
     overrideEmail?: string;
     overridePhone?: string;
+    sms?: boolean;
+    /** The sender accepted the platform SMS charge for this send. */
+    smsConsent?: boolean;
   }): Promise<{
     statusCode: number;
     payload: {
@@ -972,6 +977,47 @@ export class InvoiceService {
 
     const problems: string[] = [];
     const targets: string[] = [];
+    let smsSummary: { attempted: boolean; queued: boolean; cost?: number; error?: string; needsConsent?: boolean } | undefined;
+    if (params.sms) {
+      smsSummary = { attempted: true, queued: false };
+      if (!recipientPhone) {
+        smsSummary.error = 'No client phone number available.';
+      } else {
+        const baseUrl = (process.env.APP_URL || appConfig.appUrl || 'http://localhost:3000').replace(/\/$/, '');
+        const amountNum = parseFloat(String(invoice.balance_due || invoice.total_amount || 0));
+        const smsRes = await SmsService.queueSms({
+          tenantId: invoice.tenant_id,
+          to: recipientPhone,
+          message: SmsTemplates.invoiceReminder({
+            tenantName: tenant.name,
+            clientName: invoice.client_name || invoice.recipient_name || 'Client',
+            invoiceNumber: invoice.invoice_number,
+            amount: formatCurrency(amountNum, invoice.currency || tenant.defaultCurrency),
+            dueDate: invoice.due_date
+              ? new Date(invoice.due_date).toLocaleDateString('en-KE', { year: 'numeric', month: 'short', day: 'numeric' })
+              : 'on receipt',
+            paymentUrl: invoice.public_token ? `${baseUrl}/pay/${invoice.public_token}` : `${baseUrl}/invoices/${invoice.id}`,
+            isOverdue: invoice.status === 'OVERDUE',
+          }),
+          eventType: 'MANUAL_INVOICE',
+          entityType: 'INVOICE',
+          entityId: invoice.id,
+          requestedByUserId: params.user?.id || null,
+          consent: Boolean(params.smsConsent),
+        });
+        smsSummary.queued = smsRes.queued;
+        smsSummary.cost = smsRes.cost;
+        smsSummary.error = smsRes.error;
+        smsSummary.needsConsent = smsRes.needsConsent;
+      }
+      if (smsSummary.queued) {
+        targets.push(
+          `SMS (${recipientPhone})${smsSummary.cost ? ` - KES ${smsSummary.cost.toFixed(2)} will be billed` : ''}`
+        );
+      } else {
+        problems.push(`SMS: ${smsSummary.error}`);
+      }
+    }
     if (wantEmail) {
       if (!recipientEmail) problems.push('Email: No client email address available.');
       else if (!isPlausibleEmail(recipientEmail)) problems.push('Email: The email address is not valid.');
@@ -983,11 +1029,15 @@ export class InvoiceService {
       else targets.push(`WhatsApp (${recipientPhone})`);
     }
     if (!targets.length) {
-      return { statusCode: 400, payload: { success: false, message: problems.join(' ') || 'Could not dispatch reminder.' } };
+      return {
+        statusCode: 400,
+        payload: { success: false, message: problems.join(' ') || 'Could not dispatch reminder.', sms: smsSummary } as any,
+      };
     }
 
     // Delivery (SMTP / WhatsApp API calls, with retries) runs on the background worker.
-    await JobQueue.enqueue(
+    const hasQueuedChannel = targets.some((t) => t.startsWith('Email') || t.startsWith('WhatsApp'));
+    if (params.channel !== 'none' && hasQueuedChannel) await JobQueue.enqueue(
       'invoice.reminder',
       {
         invoiceId: invoice.id,
@@ -1006,6 +1056,7 @@ export class InvoiceService {
         success: true,
         queued: true,
         message: `Payment reminder is being sent via ${targets.join(' and ')}.${problems.length ? ' Notice: ' + problems.join(' ') : ''}`,
+        sms: smsSummary,
       } as any,
     };
   }

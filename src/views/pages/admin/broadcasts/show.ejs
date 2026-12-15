@@ -1,0 +1,158 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Super Admin: Email broadcast report
+     ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const v = typeof assetVersion !== 'undefined' ? assetVersion : '4.0';
+  const b = broadcast;
+  const s = report.stats;
+  const pct = (a, n) => (n > 0 ? (Math.round((a / n) * 1000) / 10) + '%' : '—');
+  const statusBadge = { DRAFT: 'badge-subtle', SCHEDULED: 'badge-info', SENDING: 'badge-warning', PAUSED: 'badge-warning', SENT: 'badge-success', CANCELLED: 'badge-danger' };
+  const catLabel = Object.fromEntries(categories.map((c) => [c.value, c.label]));
+  const audLabel = Object.fromEntries(audiences.map((a) => [a.value, a.label]));
+  const fmtDate = (d) => d ? new Date(d).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+  const progress = s.recipients ? Math.round(((s.sent + s.failed + s.cancelled) / s.recipients) * 100) : 0;
+  const maxTimeline = Math.max(1, ...report.timeline.map((t) => t.opens + t.clicks));
+  const maxLink = Math.max(1, ...report.topLinks.map((l) => l.clicks));
+%>
+<link rel="stylesheet" href="/css/messaging.css?v=<%= v %>">
+
+<div class="broadcast-report-page" id="broadcastReport" data-broadcast-id="<%= b.id %>" data-status="<%= b.status %>">
+  <div class="page-header mb-6">
+    <div class="page-title-group">
+      <h1 class="page-title"><%= b.name %> <span class="badge <%= statusBadge[b.status] %>" id="statusBadge"><%= humanize(b.status) %></span></h1>
+      <p class="text-sm text-muted m-0">
+        <%= catLabel[b.category] || b.category %> · <%= audLabel[b.audience] || b.audience %> ·
+        <%= b.status === 'SCHEDULED' ? 'Scheduled for ' + fmtDate(b.scheduledAt) : 'Started ' + fmtDate(b.startedAt) %>
+        <% if (b.completedAt) { %> · Finished <%= fmtDate(b.completedAt) %><% } %>
+      </p>
+    </div>
+    <div class="page-actions flex gap-2 flex-wrap">
+      <a href="/admin/broadcasts" class="btn btn-secondary"><i class="uil uil-arrow-left"></i><span>All broadcasts</span></a>
+      <a href="/admin/broadcasts/<%= b.id %>/preview" target="_blank" rel="noopener" class="btn btn-secondary"><i class="uil uil-eye"></i><span>View email</span></a>
+      <% if (['DRAFT','SCHEDULED'].includes(b.status)) { %>
+        <a href="/admin/broadcasts/<%= b.id %>/edit" class="btn btn-secondary"><i class="uil uil-edit"></i><span>Edit</span></a>
+      <% } %>
+      <% if (b.status === 'SENDING') { %>
+        <form method="POST" action="/admin/broadcasts/<%= b.id %>/pause"><button class="btn btn-secondary" type="submit"><i class="uil uil-pause"></i><span>Pause</span></button></form>
+      <% } %>
+      <% if (b.status === 'PAUSED') { %>
+        <form method="POST" action="/admin/broadcasts/<%= b.id %>/resume"><button class="btn btn-primary" type="submit"><i class="uil uil-play"></i><span>Resume</span></button></form>
+      <% } %>
+      <% if (b.status === 'SCHEDULED') { %>
+        <form method="POST" action="/admin/broadcasts/<%= b.id %>/unschedule"><button class="btn btn-secondary" type="submit"><i class="uil uil-calendar-slash"></i><span>Unschedule</span></button></form>
+      <% } %>
+      <% if (['SENDING','PAUSED','SCHEDULED'].includes(b.status)) { %>
+        <form method="POST" action="/admin/broadcasts/<%= b.id %>/cancel" data-confirm="Cancel this broadcast? Recipients not yet emailed will be skipped."><button class="btn btn-danger" type="submit"><i class="uil uil-times-circle"></i><span>Cancel</span></button></form>
+      <% } %>
+      <form method="POST" action="/admin/broadcasts/<%= b.id %>/duplicate"><button class="btn btn-secondary" type="submit"><i class="uil uil-copy"></i><span>Duplicate</span></button></form>
+      <% if (['DRAFT','CANCELLED'].includes(b.status)) { %>
+        <form method="POST" action="/admin/broadcasts/<%= b.id %>/delete" data-confirm="Delete this broadcast permanently?"><button class="btn btn-danger" type="submit"><i class="uil uil-trash-alt"></i><span>Delete</span></button></form>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (['SENDING','PAUSED'].includes(b.status) || (b.status === 'SENT' && s.recipients)) { %>
+    <div class="card mb-6">
+      <div class="card-body">
+        <div class="flex-between text-sm mb-2">
+          <span><strong id="progressText"><%= (s.sent + s.failed).toLocaleString() %></strong> of <%= s.recipients.toLocaleString() %> processed</span>
+          <span id="progressPct"><%= progress %>%</span>
+        </div>
+        <div class="msg-progress"><span id="progressBar" data-w="<%= progress %>"></span></div>
+        <% if (b.status === 'SENDING') { %><p class="text-xs text-muted mt-2 m-0">Sending in the background; this page refreshes the numbers automatically.</p><% } %>
+      </div>
+    </div>
+  <% } %>
+
+  <div class="kpi-grid mb-6">
+    <div class="kpi-card"><div class="kpi-info"><span class="kpi-label">Delivered</span><span class="kpi-value" data-stat="sent"><%= s.sent.toLocaleString() %></span><span class="kpi-change text-xs"><%= s.recipients.toLocaleString() %> recipients · <%= b.skippedCount %> skipped (unsubscribed)</span></div></div>
+    <div class="kpi-card"><div class="kpi-info"><span class="kpi-label">Open rate</span><span class="kpi-value"><%= pct(s.opened, s.sent) %></span><span class="kpi-change text-xs"><%= s.opened.toLocaleString() %> unique · <%= s.totalOpens.toLocaleString() %> total opens</span></div></div>
+    <div class="kpi-card"><div class="kpi-info"><span class="kpi-label">Click rate</span><span class="kpi-value"><%= pct(s.clicked, s.sent) %></span><span class="kpi-change text-xs"><%= s.clicked.toLocaleString() %> unique · click-to-open <%= pct(s.clicked, s.opened) %></span></div></div>
+    <div class="kpi-card"><div class="kpi-info"><span class="kpi-label">Failed / unsubscribed</span><span class="kpi-value"><span data-stat="failed"><%= s.failed %></span> / <%= s.unsubscribed %></span><span class="kpi-change text-xs">Bounce rate <%= pct(s.failed, s.sent + s.failed) %> · unsubscribe rate <%= pct(s.unsubscribed, s.sent) %></span></div></div>
+  </div>
+  <p class="text-xs text-muted mb-6">Open rates are estimates: some mail apps block tracking images, and some privacy features open every email automatically.</p>
+
+  <div class="grid-2-col mb-6 broadcast-dash-grid">
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Engagement over time</h2></div>
+      <div class="card-body">
+        <% if (report.timeline.length) { %>
+          <div class="msg-bar-chart" role="img" aria-label="Opens and clicks per hour">
+            <% report.timeline.forEach(function(t) { %>
+              <div class="msg-bar-col" title="<%= t.hour %>: <%= t.opens %> opens, <%= t.clicks %> clicks">
+                <div class="msg-bar-stack" data-h="<%= Math.round(((t.opens + t.clicks) / maxTimeline) * 100) %>">
+                  <span class="msg-bar is-click" data-grow="<%= t.clicks %>"></span>
+                  <span class="msg-bar is-open" data-grow="<%= t.opens %>"></span>
+                </div>
+              </div>
+            <% }); %>
+          </div>
+          <p class="text-xs text-muted mt-2 m-0"><span class="msg-legend is-open"></span> First opens <span class="msg-legend is-click"></span> Clicks (hourly, <%= report.timeline[0].hour %> &ndash; <%= report.timeline[report.timeline.length - 1].hour %>)</p>
+        <% } else { %><p class="text-sm text-muted m-0">No opens or clicks yet.</p><% } %>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Top links</h2></div>
+      <div class="card-body">
+        <% if (report.topLinks.length) { %>
+          <div class="form-stack">
+            <% report.topLinks.forEach(function(l) { %>
+              <div>
+                <div class="flex-between text-xs"><span class="truncate" title="<%= l.url %>"><%= l.url %></span><span><strong><%= l.clicks %></strong> (<%= l.uniqueClicks %> people)</span></div>
+                <div class="msg-progress is-thin"><span data-w="<%= Math.round((l.clicks / maxLink) * 100) %>"></span></div>
+              </div>
+            <% }); %>
+          </div>
+        <% } else { %><p class="text-sm text-muted m-0">No link clicks yet.</p><% } %>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2-col mb-6 broadcast-dash-grid">
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">By user role</h2></div>
+      <div class="card-body-table">
+        <% if (report.byRole.length) { %>
+          <div class="table-responsive"><table class="table">
+            <thead><tr><th>Role</th><th>Recipients</th><th>Opened</th><th>Clicked</th></tr></thead>
+            <tbody>
+              <% report.byRole.forEach(function(r) { %>
+                <tr><td data-label="Role"><%= humanize(r.role) %></td><td data-label="Recipients"><%= r.recipients %></td><td data-label="Opened"><%= pct(r.opened, r.recipients) %></td><td data-label="Clicked"><%= pct(r.clicked, r.recipients) %></td></tr>
+              <% }); %>
+            </tbody>
+          </table></div>
+        <% } else { %><div class="card-body"><p class="text-sm text-muted m-0">No recipients yet.</p></div><% } %>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header flex-between">
+        <h2 class="card-title">Delivery failures</h2>
+        <a href="/admin/broadcasts/<%= b.id %>/export" class="btn btn-secondary btn-sm"><i class="uil uil-file-download"></i><span>Export recipients (CSV)</span></a>
+      </div>
+      <div class="card-body-table">
+        <% if (report.failures.length) { %>
+          <div class="table-responsive"><table class="table">
+            <thead><tr><th>Email</th><th>Attempts</th><th>Error</th></tr></thead>
+            <tbody>
+              <% report.failures.forEach(function(f) { %>
+                <tr><td data-label="Email"><%= f.email %></td><td data-label="Attempts"><%= f.attempts %></td><td data-label="Error" class="text-xs"><%= f.error %></td></tr>
+              <% }); %>
+            </tbody>
+          </table></div>
+        <% } else { %><div class="card-body"><p class="text-sm text-muted m-0">No failed deliveries.</p></div><% } %>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Subject: <%= b.subject %></h2></div>
+    <div class="card-body">
+      <iframe src="/admin/broadcasts/<%= b.id %>/preview" title="Email content" sandbox="" class="broadcast-preview-frame" loading="lazy"></iframe>
+    </div>
+  </div>
+</div>
+
+<script src="/js/msg-charts.js?v=<%= v %>"></script>
+<script src="/js/admin-broadcast-show.js?v=<%= v %>"></script>

@@ -20,7 +20,7 @@ import { buildCsv, buildPdf, buildXlsx, formatMoney, ReportColumn, ReportMeta } 
 
 export type DatePreset = '7d' | '30d' | '90d' | '12m' | 'ytd' | 'custom';
 export type ExportFormat = 'csv' | 'xlsx' | 'pdf';
-export type ExportDataset = 'revenue' | 'client-payments' | 'tenant-usage';
+export type ExportDataset = 'revenue' | 'client-payments' | 'tenant-usage' | 'geography';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RANGE_DAYS = 3 * 366;
@@ -45,6 +45,47 @@ export interface AnalyticsFilters {
   status: LedgerStatus;
   stream: string | null;
   page: number;
+  /** ISO 3166-1 alpha-2 code, or 'ZZ' for visits with no known country */
+  country: string | null;
+  /** State / region name within the selected country */
+  region: string | null;
+  /** Free-text search over country (and region) names in the Geography section */
+  geoSearch: string;
+}
+
+// ──────────────────────────────────────────────
+// Country names
+// ──────────────────────────────────────────────
+
+let regionNames: Intl.DisplayNames | null = null;
+try {
+  regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
+} catch {
+  regionNames = null;
+}
+
+/** 'KE' -> 'Kenya'; 'ZZ' / unknown -> 'Unknown' */
+export function countryName(code: string | null | undefined): string {
+  const c = String(code || '').toUpperCase();
+  if (!c || c === 'ZZ') return 'Unknown';
+  try {
+    const name = regionNames?.of(c);
+    return name && name !== c ? name : c;
+  } catch {
+    return c;
+  }
+}
+
+export function regionLabel(region: string | null | undefined): string {
+  return region ? region : 'Unknown';
+}
+
+/** Case- and accent-insensitive "contains" match */
+function matchesSearch(haystack: string[], needle: string): boolean {
+  if (!needle) return true;
+  const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const n = fold(needle);
+  return haystack.some((h) => fold(h).includes(n));
 }
 
 // ──────────────────────────────────────────────
@@ -142,6 +183,11 @@ export function parseFilters(req: Request, tenantIds: Set<string>): AnalyticsFil
   const statusRaw = pickString(q.status) as LedgerStatus;
   const streamRaw = pickString(q.stream);
   const page = Math.max(1, parseInt(pickString(q.page) || '1', 10) || 1);
+  const countryRaw = pickString(q.country).toUpperCase();
+  const country = /^[A-Z]{2}$/.test(countryRaw) ? countryRaw : null;
+  // A region only makes sense inside a country
+  const regionRaw = pickString(q.region).replace(/[\u0000-\u001f\u007f<>"]/g, '').slice(0, 100);
+  const region = country && regionRaw ? regionRaw : null;
 
   return {
     preset,
@@ -161,6 +207,9 @@ export function parseFilters(req: Request, tenantIds: Set<string>): AnalyticsFil
     status: ['all', 'paid', 'outstanding', 'failed'].includes(statusRaw) ? statusRaw : 'all',
     stream: /^[A-Z_]{2,40}$/.test(streamRaw) ? streamRaw : null,
     page,
+    country,
+    region,
+    geoSearch: pickString(q.geoq).slice(0, 60),
   };
 }
 
@@ -174,8 +223,51 @@ function delta(current: number, previous: number): number | null {
 // Dashboard view model
 // ──────────────────────────────────────────────
 
+export interface GeoViewRow extends AnalyticsModel.GeoRow {
+  name: string;
+  share: number; // % of all tracked page views in the period
+}
+
+/** Countries (or regions of one country) with display names, search and share of traffic */
+async function buildGeography(f: AnalyticsFilters) {
+  const [countryRows, regionRows] = await Promise.all([
+    AnalyticsModel.getGeoBreakdown({ level: 'country', from: f.from, to: f.to, tenantId: f.tenantId }),
+    f.country
+      ? AnalyticsModel.getGeoBreakdown({ level: 'region', from: f.from, to: f.to, tenantId: f.tenantId, country: f.country })
+      : Promise.resolve([] as AnalyticsModel.GeoRow[]),
+  ]);
+
+  const totalAll = countryRows.reduce((a, r) => a + r.totalViews, 0);
+  const countries: GeoViewRow[] = countryRows.map((r) => ({
+    ...r,
+    name: countryName(r.key),
+    share: totalAll ? Math.round((r.totalViews / totalAll) * 1000) / 10 : 0,
+  }));
+  const countryTotal = regionRows.reduce((a, r) => a + r.totalViews, 0);
+  const regions: GeoViewRow[] = regionRows.map((r) => ({
+    ...r,
+    name: regionLabel(r.key),
+    share: countryTotal ? Math.round((r.totalViews / countryTotal) * 1000) / 10 : 0,
+  }));
+
+  const knownRegionViews = regionRows.filter((r) => r.key).reduce((a, r) => a + r.totalViews, 0);
+
+  return {
+    // Every country seen in the period: feeds the filter dropdown
+    countryOptions: countries.map((c) => ({ code: c.key, name: c.name, views: c.totalViews })),
+    countries: countries.filter((c) => matchesSearch([c.name, c.key], f.geoSearch)),
+    regions: regions.filter((r) => matchesSearch([r.name, r.regionCode || ''], f.geoSearch)),
+    // Region options always list every region of the country, regardless of the search box
+    regionOptions: regions.filter((r) => r.key).map((r) => r.key),
+    totalCountries: countries.filter((c) => c.key !== 'ZZ').length,
+    selectedCountryName: f.country ? countryName(f.country) : null,
+    regionCoverage: countryTotal ? Math.round((knownRegionViews / countryTotal) * 1000) / 10 : null,
+  };
+}
+
 export async function buildDashboard(f: AnalyticsFilters) {
-  const range = { from: f.from, to: f.to, granularity: f.granularity, tenantId: f.tenantId };
+  const geo = { country: f.country, region: f.region };
+  const range = { from: f.from, to: f.to, granularity: f.granularity, tenantId: f.tenantId, ...geo };
   const ledgerFilters = { from: f.from, to: f.to, tenantId: f.tenantId, search: f.search || null, status: f.status, stream: f.stream };
   const ledgerOffset = (f.page - 1) * LEDGER_PAGE_SIZE;
 
@@ -200,21 +292,22 @@ export async function buildDashboard(f: AnalyticsFilters) {
     snapshot,
     byMethod,
     ledger,
+    geography,
   ] = await Promise.all([
     AnalyticsModel.getWebTrafficSeries(range),
     AnalyticsModel.getAppUsageSeries(range),
-    AnalyticsModel.getTrafficTotals(f.from, f.to, f.tenantId),
-    AnalyticsModel.getTrafficTotals(f.prevFrom, f.prevTo, f.tenantId),
-    AnalyticsModel.getWebBreakdown('path', f.from, f.to, 12),
-    AnalyticsModel.getWebBreakdown('referrer_host', f.from, f.to, 8),
-    AnalyticsModel.getWebBreakdown('utm_source', f.from, f.to, 8),
-    AnalyticsModel.getWebBreakdown('device', f.from, f.to, 5),
-    AnalyticsModel.getWebBreakdown('browser', f.from, f.to, 6),
-    AnalyticsModel.getWebBreakdown('country', f.from, f.to, 8),
-    AnalyticsModel.getWebBreakdown('path', f.from, f.to, 5, ['PORTAL']),
-    AnalyticsModel.getTopAppModules(f.from, f.to, f.tenantId, 10),
+    AnalyticsModel.getTrafficTotals(f.from, f.to, f.tenantId, geo),
+    AnalyticsModel.getTrafficTotals(f.prevFrom, f.prevTo, f.tenantId, geo),
+    AnalyticsModel.getWebBreakdown('path', f.from, f.to, 12, ['WEB'], geo),
+    AnalyticsModel.getWebBreakdown('referrer_host', f.from, f.to, 8, ['WEB'], geo),
+    AnalyticsModel.getWebBreakdown('utm_source', f.from, f.to, 8, ['WEB'], geo),
+    AnalyticsModel.getWebBreakdown('device', f.from, f.to, 5, ['WEB'], geo),
+    AnalyticsModel.getWebBreakdown('browser', f.from, f.to, 6, ['WEB'], geo),
+    AnalyticsModel.getWebBreakdown('country', f.from, f.to, 8, ['WEB'], geo),
+    AnalyticsModel.getWebBreakdown('path', f.from, f.to, 5, ['PORTAL'], geo),
+    AnalyticsModel.getTopAppModules(f.from, f.to, f.tenantId, 10, geo),
     AnalyticsModel.getConsentStats(f.from, f.to),
-    AnalyticsModel.getTenantUsage({ from: f.from, to: f.to, tenantId: f.tenantId, search: f.search || null, sort: f.sort, limit: 50 }),
+    AnalyticsModel.getTenantUsage({ from: f.from, to: f.to, tenantId: f.tenantId, search: f.search || null, sort: f.sort, limit: 50, ...geo }),
     AnalyticsModel.getRevenueSeries(range),
     AnalyticsModel.getBillingTotals(f.from, f.to, f.tenantId),
     AnalyticsModel.getBillingTotals(f.prevFrom, f.prevTo, f.tenantId),
@@ -223,6 +316,7 @@ export async function buildDashboard(f: AnalyticsFilters) {
     f.ledger === 'client-payments'
       ? AnalyticsModel.getClientPaymentsLedger(ledgerFilters, LEDGER_PAGE_SIZE, ledgerOffset)
       : AnalyticsModel.getRevenueLedger(ledgerFilters, LEDGER_PAGE_SIZE, ledgerOffset),
+    buildGeography(f),
   ]);
 
   const revenueTotal = billing.subscriptionRevenue + billing.ppdInvoiceRevenue + billing.ppdQuotationRevenue;
@@ -271,6 +365,7 @@ export async function buildDashboard(f: AnalyticsFilters) {
     billing,
     snapshot,
     byMethod,
+    geography,
     ledger: {
       kind: f.ledger,
       rows: ledger.rows as Array<RevenueLedgerRow | ClientPaymentRow>,
@@ -409,6 +504,30 @@ const TENANT_USAGE_COLUMNS: ReportColumn<TenantUsageRow>[] = [
   { header: 'Client payment volume', type: 'text', value: (r) => formatVolume(r.clientPaymentsVolume), pdfWidth: 1.4, xlsxWidth: 30 },
 ];
 
+const geoColumns = (level: 'country' | 'region'): ReportColumn<GeoViewRow>[] => [
+  level === 'country'
+    ? { header: 'Country', type: 'text', value: (r) => r.name, pdfWidth: 1.8, xlsxWidth: 26 }
+    : { header: 'State / region', type: 'text', value: (r) => r.name, pdfWidth: 1.8, xlsxWidth: 26 },
+  level === 'country'
+    ? { header: 'Code', type: 'text', value: (r) => (r.key === 'ZZ' ? '' : r.key), pdfWidth: 0.5, xlsxWidth: 7 }
+    : { header: 'Region code', type: 'text', value: (r) => r.regionCode || '', pdfWidth: 0.7, xlsxWidth: 12 },
+  { header: 'Website page views', type: 'int', value: (r) => r.webViews, pdfWidth: 1, xlsxWidth: 18 },
+  { header: 'Website visitors', type: 'int', value: (r) => r.webVisitors, pdfWidth: 1, xlsxWidth: 16 },
+  { header: 'App page views', type: 'int', value: (r) => r.appViews, pdfWidth: 1, xlsxWidth: 15 },
+  { header: 'Active users', type: 'int', value: (r) => r.activeUsers, pdfWidth: 0.9, xlsxWidth: 12 },
+  { header: 'Active organizations', type: 'int', value: (r) => r.activeTenants, pdfWidth: 1, xlsxWidth: 19 },
+  { header: 'Payment portal views', type: 'int', value: (r) => r.portalViews, pdfWidth: 1, xlsxWidth: 20 },
+  { header: 'Total page views', type: 'int', value: (r) => r.totalViews, pdfWidth: 1, xlsxWidth: 16 },
+  { header: 'Share of views (%)', type: 'text', value: (r) => r.share.toFixed(1), pdfWidth: 0.8, xlsxWidth: 16 },
+];
+
+function geoFilterMeta(f: AnalyticsFilters): Array<[string, string]> {
+  const out: Array<[string, string]> = [];
+  if (f.country) out.push(['Country', countryName(f.country)]);
+  if (f.region) out.push(['State / region', f.region]);
+  return out;
+}
+
 export async function buildExport(
   f: AnalyticsFilters,
   dataset: ExportDataset,
@@ -425,9 +544,35 @@ export async function buildExport(
   let baseName: string;
   let sheetName: string;
 
-  if (dataset === 'tenant-usage') {
+  if (dataset === 'geography') {
+    const geo = await buildGeography(f);
+    const level = f.country ? 'region' : 'country';
+    rows = level === 'region' ? geo.regions : geo.countries;
+    columns = geoColumns(level);
+    const sum = (key: keyof AnalyticsModel.GeoRow) => rows.reduce((a: number, r: GeoViewRow) => a + Number(r[key] || 0), 0);
+    meta = {
+      title: level === 'region' ? `Usage by state / region: ${countryName(f.country)}` : 'Usage by country',
+      subtitle: 'Website visits, app usage and payment portal views by approximate visitor location',
+      filters: [
+        ['Period', `${f.startDate} to ${f.endDate} (EAT)`],
+        ['Organization', tenantName || 'All organizations'],
+        ...geoFilterMeta({ ...f, region: null }),
+        ...(f.geoSearch ? [['Location search', f.geoSearch] as [string, string]] : []),
+      ],
+      totals: [
+        [level === 'region' ? 'States / regions' : 'Countries', String(rows.length)],
+        ['Website page views', sum('webViews').toLocaleString('en-KE')],
+        ['App page views', sum('appViews').toLocaleString('en-KE')],
+        ['Total page views', sum('totalViews').toLocaleString('en-KE')],
+      ],
+      generatedAt,
+    };
+    baseName = level === 'region' ? `usage-by-region-${String(f.country).toLowerCase()}` : 'usage-by-country';
+    sheetName = level === 'region' ? 'By region' : 'By country';
+  } else if (dataset === 'tenant-usage') {
     rows = await AnalyticsModel.getTenantUsage({
       from: f.from, to: f.to, tenantId: f.tenantId, search: f.search || null, sort: f.sort, limit: null,
+      country: f.country, region: f.region,
     });
     columns = TENANT_USAGE_COLUMNS;
     const revenue = rows.reduce((a: number, r: TenantUsageRow) => a + r.platformRevenue, 0);
@@ -438,6 +583,7 @@ export async function buildExport(
       filters: [
         ['Period', `${f.startDate} to ${f.endDate} (EAT)`],
         ['Organization', tenantName || 'All organizations'],
+        ...geoFilterMeta(f),
         ...(f.search ? [['Search', f.search] as [string, string]] : []),
         ['Sorted by', humanize(f.sort)],
       ],

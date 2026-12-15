@@ -30,6 +30,8 @@ import { runPaymentOptionsMigration } from './migrate_payment_options';
 import { runPushNotificationsMigration } from './migrate_push_notifications';
 import { runAnalyticsMigration } from './migrate_analytics';
 import { runBackgroundJobsMigration } from './migrate_background_jobs';
+import { runProjectCollaborationMigration } from './migrate_project_collaboration';
+import { runSmsAndBroadcastsMigration } from './migrate_sms_and_broadcasts';
 
 const migrateLogger = logger.child('Migrate');
 
@@ -67,6 +69,8 @@ export async function runMigration(closePool: boolean = true): Promise<void> {
     await runPushNotificationsMigration();
     await runAnalyticsMigration();
     await runBackgroundJobsMigration();
+    await runProjectCollaborationMigration();
+    await runSmsAndBroadcastsMigration();
 
     migrateLogger.info('✅ All database migrations completed successfully!');
   } catch (error: any) {

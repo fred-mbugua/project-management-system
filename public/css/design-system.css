@@ -157,6 +157,19 @@
   --text-sidebar-active: #F2F0EB;
   --text-sidebar-section: #9C978D;
 
+  /* Brand orange, toned down for dark surfaces. The light-mode values
+     glare against #161513, so the dark theme uses a muted burnt orange
+     that still passes AA with white text (#B4581F ≈ 4.7:1). */
+  --primary-400: #D9894F;
+  --primary-500: #C0652C;
+  --primary-600: #B4581F;
+  --primary-700: #9A4A19;
+  --primary-800: #7E3D16;
+  --primary: var(--primary-600);
+  --primary-hover: var(--primary-700);
+  --brand-primary: var(--primary-500);
+  --primary-subtle: rgba(192, 101, 44, 0.14);
+
   --border-color: #302E29;
   --border-color-strong: #403D37;
 

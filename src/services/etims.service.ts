@@ -11,8 +11,7 @@
 //      KRA receipt signature, verification URL and QR.
 // ══════════════════════════════════════════════════════════════════════
 
-import { PoolClient } from 'pg';
-import { query, withTransaction } from '../config/database';
+import { EtimsModel } from '../models/etims.model';
 import { encryptSecret, decryptSecret } from '../utils/crypto';
 import { calculateLineItem, normalizePricingMode } from '../utils/taxCalculator';
 import { TaxType } from '../models/types';
@@ -73,10 +72,8 @@ export function etimsTaxCode(taxType: string, rate: number): EtimsTaxCode | null
   }
 }
 
-async function loadTenant(tenantId: string, client?: PoolClient) {
-  const runner = client ? client.query.bind(client) : query;
-  const res = await runner(`SELECT * FROM tenants WHERE id = $1`, [tenantId]);
-  return res.rows[0] || null;
+function loadTenant(tenantId: string) {
+  return EtimsModel.findTenant(tenantId);
 }
 
 function credentialsFor(tenant: any): EtimsCredentials {
@@ -115,12 +112,7 @@ export class EtimsService {
       return { success: false, message: 'Enter the item classification code from KRA’s list (8–10 digits).' };
     }
 
-    await query(
-      `UPDATE tenants SET tax_einvoicing_status = 'PENDING', etims_environment = $2, etims_branch_id = $3,
-         etims_device_serial = $4, etims_item_class_code = $5, etims_last_error = NULL, updated_at = NOW()
-       WHERE id = $1`,
-      [tenantId, environment, branchId, deviceSerial, itemClassCode]
-    );
+    await EtimsModel.markActivationPending(tenantId, { environment, branchId, deviceSerial, itemClassCode });
 
     const creds: EtimsCredentials = { environment, tin, branchId };
     const init = await EtimsClient.initialize(creds, deviceSerial);
@@ -134,13 +126,11 @@ export class EtimsService {
       return { success: false, message, status: 'FAILED' };
     }
 
-    await query(
-      `UPDATE tenants SET tax_einvoicing_status = 'ACTIVE', tax_einvoicing_activated_at = NOW(),
-         etims_cmc_key = $2, etims_sdc_id = $3, etims_mrc_no = $4, etims_registered_items = '{}'::jsonb,
-         etims_last_error = NULL, updated_at = NOW()
-       WHERE id = $1`,
-      [tenantId, encryptSecret(info.cmcKey), info.sdcId || null, info.mrcNo || null]
-    );
+    await EtimsModel.markActivated(tenantId, {
+      encryptedCmcKey: encryptSecret(info.cmcKey),
+      sdcId: info.sdcId || null,
+      mrcNo: info.mrcNo || null,
+    });
 
     etimsLogger.info('eTIMS activated', { tenantId, environment, branchId, sdcId: info.sdcId });
     return {
@@ -151,20 +141,12 @@ export class EtimsService {
   }
 
   static async disconnect(tenantId: string): Promise<EtimsOutcome> {
-    await query(
-      `UPDATE tenants SET tax_einvoicing_status = 'NOT_CONFIGURED', tax_einvoicing_activated_at = NULL,
-         etims_cmc_key = NULL, etims_sdc_id = NULL, etims_mrc_no = NULL, etims_last_error = NULL, updated_at = NOW()
-       WHERE id = $1`,
-      [tenantId]
-    );
+    await EtimsModel.markDisconnected(tenantId);
     return { success: true, status: 'NOT_CONFIGURED', message: 'eTIMS disconnected. New invoices will not be sent to KRA.' };
   }
 
   private static async markFailed(tenantId: string, message: string): Promise<void> {
-    await query(
-      `UPDATE tenants SET tax_einvoicing_status = 'FAILED', etims_cmc_key = NULL, etims_last_error = $2, updated_at = NOW() WHERE id = $1`,
-      [tenantId, message.slice(0, 1000)]
-    );
+    await EtimsModel.markActivationFailed(tenantId, message.slice(0, 1000));
   }
 
   // ── Item registration ───────────────────────────────────────────────
@@ -204,7 +186,7 @@ export class EtimsService {
 
     registered[taxCode] = itemCode;
     tenant.etims_registered_items = registered;
-    await query(`UPDATE tenants SET etims_registered_items = $2::jsonb WHERE id = $1`, [tenant.id, JSON.stringify(registered)]);
+    await EtimsModel.saveRegisteredItems(tenant.id, registered);
     return { ok: true, itemCode };
   }
 
@@ -212,41 +194,21 @@ export class EtimsService {
 
   /** Claims an invoice for sending; returns false if another worker has it or it is already done. */
   private static async claim(invoiceId: string): Promise<boolean> {
-    const res = await query(
-      `UPDATE invoices SET etims_status = 'SENDING', etims_last_attempt_at = NOW(), etims_attempts = etims_attempts + 1
-       WHERE id = $1 AND (etims_status IS NULL OR etims_status IN ('PENDING', 'FAILED'))
-       RETURNING id`,
-      [invoiceId]
-    );
-    return (res.rowCount || 0) > 0;
+    return EtimsModel.claimInvoice(invoiceId);
   }
 
   private static async fail(invoiceId: string, message: string, finalStatus: 'FAILED' | 'SKIPPED' = 'FAILED'): Promise<EtimsOutcome> {
-    await query(`UPDATE invoices SET etims_status = $2, etims_error = $3 WHERE id = $1`, [invoiceId, finalStatus, message.slice(0, 1000)]);
+    await EtimsModel.markInvoiceFailed(invoiceId, finalStatus, message.slice(0, 1000));
     return { success: false, status: finalStatus, message };
   }
 
   /** Allocates the next sequential KRA invoice number once per invoice; retries reuse it. */
   private static async allocateInvoiceNo(invoiceId: string, tenantId: string): Promise<number> {
-    return withTransaction(async (client) => {
-      const existing = await client.query(`SELECT etims_invoice_no FROM invoices WHERE id = $1 FOR UPDATE`, [invoiceId]);
-      if (existing.rows[0]?.etims_invoice_no) return Number(existing.rows[0].etims_invoice_no);
-      const seq = await client.query(
-        `UPDATE tenants SET etims_next_invoice_no = etims_next_invoice_no + 1 WHERE id = $1 RETURNING etims_next_invoice_no - 1 AS no`,
-        [tenantId]
-      );
-      const no = Number(seq.rows[0].no);
-      await client.query(`UPDATE invoices SET etims_invoice_no = $2 WHERE id = $1`, [invoiceId, no]);
-      return no;
-    });
+    return EtimsModel.allocateInvoiceNo(invoiceId, tenantId);
   }
 
   static async submitInvoice(invoiceId: string): Promise<EtimsOutcome> {
-    const invRes = await query(
-      `SELECT i.*, c.name AS client_name FROM invoices i LEFT JOIN clients c ON c.id = i.client_id WHERE i.id = $1`,
-      [invoiceId]
-    );
-    const invoice = invRes.rows[0];
+    const invoice = await EtimsModel.findInvoiceWithClient(invoiceId);
     if (!invoice) return { success: false, message: 'Invoice not found.' };
     if (invoice.etims_status === 'SENT') return { success: true, status: 'SENT', message: 'Already accepted by KRA.' };
 
@@ -264,8 +226,8 @@ export class EtimsService {
     }
 
     const creds = credentialsFor(tenant);
-    const itemsRes = await query(`SELECT * FROM invoice_items WHERE invoice_id = $1 ORDER BY sort_order ASC, id ASC`, [invoiceId]);
-    if (!itemsRes.rows.length) return this.fail(invoiceId, 'Invoice has no line items.', 'SKIPPED');
+    const items = await EtimsModel.findInvoiceItems(invoiceId);
+    if (!items.length) return this.fail(invoiceId, 'Invoice has no line items.', 'SKIPPED');
 
     const pricingMode = normalizePricingMode(invoice.pricing_mode);
     const buckets: Record<EtimsTaxCode, { taxable: number; tax: number }> = {
@@ -273,7 +235,7 @@ export class EtimsService {
     };
     const itemList: Record<string, unknown>[] = [];
 
-    for (const [index, row] of itemsRes.rows.entries()) {
+    for (const [index, row] of items.entries()) {
       const line = calculateLineItem({
         description: row.description,
         quantity: Number(row.quantity),
@@ -375,13 +337,13 @@ export class EtimsService {
 
     const receiptNo = Number(res.data.totRcptNo ?? res.data.curRcptNo ?? invcNo);
     const verifyUrl = etimsVerificationUrl(creds.environment, creds.tin, creds.branchId, res.data.rcptSign);
-    await query(
-      `UPDATE invoices SET etims_status = 'SENT', etims_error = NULL, etims_submitted_at = NOW(),
-         etims_receipt_no = $2, etims_internal_data = $3, etims_verification_hash = $4, etims_qr_payload = $5,
-         etims_sdc_datetime = $6
-       WHERE id = $1`,
-      [invoiceId, receiptNo, res.data.intrlData || null, res.data.rcptSign, verifyUrl, res.data.sdcDateTime || null]
-    );
+    await EtimsModel.markInvoiceSent(invoiceId, {
+      receiptNo,
+      internalData: res.data.intrlData || null,
+      signature: res.data.rcptSign,
+      verifyUrl,
+      sdcDateTime: res.data.sdcDateTime || null,
+    });
     etimsLogger.info('Invoice accepted by KRA eTIMS', { invoiceId, invcNo, receiptNo });
     return { success: true, status: 'SENT', message: `Accepted by KRA (receipt ${receiptNo}).` };
   }
@@ -395,27 +357,12 @@ export class EtimsService {
 
   /** Sends invoices issued since activation that KRA has not accepted yet. */
   static async runQueue(limit = 25): Promise<number> {
-    // Release invoices stuck mid-send (process restarted during a request)
-    await query(`UPDATE invoices SET etims_status = 'FAILED', etims_error = COALESCE(etims_error, 'Interrupted while sending; will retry.')
-                 WHERE etims_status = 'SENDING' AND etims_last_attempt_at < NOW() - INTERVAL '10 minutes'`);
-
-    const due = await query(
-      `SELECT i.id FROM invoices i
-         JOIN tenants t ON t.id = i.tenant_id
-        WHERE t.tax_einvoicing_status = 'ACTIVE'
-          AND i.created_at >= t.tax_einvoicing_activated_at
-          AND i.status NOT IN ('DRAFT', 'CANCELLED', 'VOID')
-          AND (i.etims_status IS NULL OR i.etims_status = 'PENDING'
-               OR (i.etims_status = 'FAILED' AND i.etims_attempts < $1
-                   AND (i.etims_last_attempt_at IS NULL OR i.etims_last_attempt_at < NOW() - (INTERVAL '5 minutes' * i.etims_attempts))))
-        ORDER BY i.created_at ASC
-        LIMIT $2`,
-      [MAX_ATTEMPTS, limit]
-    );
+    await EtimsModel.releaseStuckInvoices();
+    const dueIds = await EtimsModel.findQueuedInvoiceIds(MAX_ATTEMPTS, limit);
 
     let sent = 0;
-    for (const row of due.rows) {
-      const outcome = await this.submitInvoice(row.id);
+    for (const id of dueIds) {
+      const outcome = await this.submitInvoice(id);
       if (outcome.success) sent += 1;
     }
     return sent;

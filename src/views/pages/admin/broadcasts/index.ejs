@@ -1,0 +1,139 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Super Admin: Email broadcasts dashboard
+     ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const v = typeof assetVersion !== 'undefined' ? assetVersion : '4.0';
+  const pct = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
+  const statusBadge = { DRAFT: 'badge-subtle', SCHEDULED: 'badge-info', SENDING: 'badge-warning', PAUSED: 'badge-warning', SENT: 'badge-success', CANCELLED: 'badge-danger' };
+  const catLabel = Object.fromEntries(categories.map((c) => [c.value, c.label]));
+  const maxMonthly = Math.max(1, ...stats.monthly.map((m) => m.sent));
+  const fmtDate = (d) => d ? new Date(d).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+%>
+<link rel="stylesheet" href="/css/messaging.css?v=<%= v %>">
+
+<div class="broadcasts-page">
+  <div class="page-header mb-6">
+    <div class="page-title-group">
+      <h1 class="page-title">Email broadcasts</h1>
+      <p class="text-sm text-muted m-0">Send promotions, notices, maintenance alerts and changelog updates to organization owners or every user.</p>
+    </div>
+    <div class="page-actions">
+      <a href="/admin/broadcasts/new" class="btn btn-primary"><i class="uil uil-plus"></i><span>New broadcast</span></a>
+    </div>
+  </div>
+
+  <div class="kpi-grid mb-6">
+    <div class="kpi-card"><div class="kpi-info">
+      <span class="kpi-label">Emails delivered (30 days)</span>
+      <span class="kpi-value"><%= stats.sent30d.toLocaleString() %></span>
+      <span class="kpi-change text-xs"><%= stats.campaigns %> campaigns · <%= stats.scheduled %> scheduled · <%= stats.sending %> sending</span>
+    </div></div>
+    <div class="kpi-card"><div class="kpi-info">
+      <span class="kpi-label">Open rate (30 days)</span>
+      <span class="kpi-value"><%= pct(stats.opened30d, stats.sent30d) %>%</span>
+      <span class="kpi-change text-xs"><%= stats.opened30d.toLocaleString() %> unique opens</span>
+    </div></div>
+    <div class="kpi-card"><div class="kpi-info">
+      <span class="kpi-label">Click rate (30 days)</span>
+      <span class="kpi-value"><%= pct(stats.clicked30d, stats.sent30d) %>%</span>
+      <span class="kpi-change text-xs"><%= stats.clicked30d.toLocaleString() %> unique clickers</span>
+    </div></div>
+    <div class="kpi-card"><div class="kpi-info">
+      <span class="kpi-label">Reachable audience</span>
+      <span class="kpi-value"><%= stats.audienceAll.toLocaleString() %></span>
+      <span class="kpi-change text-xs"><%= stats.audienceOwners.toLocaleString() %> organization owners · <%= stats.unsubscribedTotal.toLocaleString() %> unsubscribed</span>
+    </div></div>
+  </div>
+
+  <div class="grid-2-col mb-6 broadcast-dash-grid">
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Delivered, opened and clicked by month</h2></div>
+      <div class="card-body">
+        <% if (stats.monthly.length) { %>
+          <div class="msg-bar-chart msg-bar-chart-grouped" role="img" aria-label="Monthly delivered, opened and clicked emails">
+            <% stats.monthly.forEach(function(m) { %>
+              <div class="msg-bar-col" title="<%= m.month %>: <%= m.sent %> delivered, <%= m.opened %> opened, <%= m.clicked %> clicked">
+                <div class="msg-bar-group">
+                  <span class="msg-bar" data-h="<%= Math.round((m.sent / maxMonthly) * 100) %>"></span>
+                  <span class="msg-bar is-open" data-h="<%= Math.round((m.opened / maxMonthly) * 100) %>"></span>
+                  <span class="msg-bar is-click" data-h="<%= Math.round((m.clicked / maxMonthly) * 100) %>"></span>
+                </div>
+                <span class="msg-bar-label"><%= m.month %></span>
+              </div>
+            <% }); %>
+          </div>
+          <p class="text-xs text-muted mt-2 m-0"><span class="msg-legend"></span> Delivered <span class="msg-legend is-open"></span> Opened <span class="msg-legend is-click"></span> Clicked</p>
+        <% } else { %>
+          <p class="text-sm text-muted m-0">Reports appear here after your first broadcast.</p>
+        <% } %>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Recent unsubscribes</h2></div>
+      <div class="card-body-table">
+        <% if (unsubscribes.length) { %>
+          <div class="table-responsive"><table class="table">
+            <thead><tr><th>Email</th><th>From campaign</th><th>When</th></tr></thead>
+            <tbody>
+              <% unsubscribes.forEach(function(u) { %>
+                <tr><td data-label="Email"><%= u.email %></td><td data-label="From campaign"><%= u.broadcast_name || '—' %></td><td data-label="When"><%= fmtDate(u.created_at) %></td></tr>
+              <% }); %>
+            </tbody>
+          </table></div>
+        <% } else { %><div class="card-body"><p class="text-sm text-muted m-0">No one has unsubscribed.</p></div><% } %>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header flex-between flex-wrap gap-2">
+      <h2 class="card-title">Campaigns</h2>
+      <form method="GET" action="/admin/broadcasts" class="inline-filter-form flex gap-2 flex-wrap">
+        <input type="search" name="q" class="form-input" placeholder="Search name or subject" value="<%= filters.q %>">
+        <select name="status" class="form-select">
+          <option value="">All statuses</option>
+          <% ['DRAFT','SCHEDULED','SENDING','PAUSED','SENT','CANCELLED'].forEach(function(s) { %>
+            <option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= humanize(s) %></option>
+          <% }); %>
+        </select>
+        <button type="submit" class="btn btn-secondary"><i class="uil uil-filter"></i><span>Filter</span></button>
+      </form>
+    </div>
+    <div class="card-body-table">
+      <% if (broadcasts.length) { %>
+        <div class="table-responsive"><table class="table">
+          <thead><tr><th>Campaign</th><th>Type</th><th>Status</th><th>When</th><th>Delivered</th><th>Opened</th><th>Clicked</th><th>Unsubs</th><th></th></tr></thead>
+          <tbody>
+            <% broadcasts.forEach(function(b) { %>
+              <tr>
+                <td data-label="Campaign">
+                  <a href="/admin/broadcasts/<%= b.id %><%= ['DRAFT','SCHEDULED'].includes(b.status) ? '/edit' : '' %>" class="font-semibold"><%= b.name %></a>
+                  <div class="text-xs text-muted"><%= b.subject %></div>
+                </td>
+                <td data-label="Type"><%= catLabel[b.category] || b.category %></td>
+                <td data-label="Status"><span class="badge <%= statusBadge[b.status] %>"><%= humanize(b.status) %></span></td>
+                <td data-label="When" class="text-xs"><%= b.status === 'SCHEDULED' ? 'Scheduled ' + fmtDate(b.scheduledAt) : fmtDate(b.startedAt || b.createdAt) %></td>
+                <td data-label="Delivered"><%= b.sentCount.toLocaleString() %><% if (b.totalRecipients) { %><span class="text-xs text-muted"> / <%= b.totalRecipients.toLocaleString() %></span><% } %></td>
+                <td data-label="Opened"><%= b.sentCount ? pct(b.uniqueOpens, b.sentCount) + '%' : '—' %></td>
+                <td data-label="Clicked"><%= b.sentCount ? pct(b.uniqueClicks, b.sentCount) + '%' : '—' %></td>
+                <td data-label="Unsubs"><%= b.unsubscribes %></td>
+                <td data-label=""><a href="/admin/broadcasts/<%= b.id %>" class="btn btn-ghost btn-sm" title="Report"><i class="uil uil-chart-bar"></i></a></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table></div>
+        <%- include('../../../partials/pagination') %>
+      <% } else { %>
+        <div class="empty-state">
+          <div class="empty-state-icon"><i class="uil uil-megaphone"></i></div>
+          <h4 class="empty-state-title">No broadcasts yet</h4>
+          <p class="empty-state-text">Create your first announcement, promotion or changelog email.</p>
+          <a href="/admin/broadcasts/new" class="btn btn-primary mt-3"><i class="uil uil-plus"></i><span>New broadcast</span></a>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<script src="/js/msg-charts.js?v=<%= v %>"></script>

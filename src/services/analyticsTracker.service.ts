@@ -42,6 +42,8 @@ interface PageViewRow {
   device: string;
   browser: string;
   country: string | null;
+  region: string | null;
+  regionCode: string | null;
   statusCode: number;
   durationMs: number;
 }
@@ -146,6 +148,40 @@ function referrerHost(req: Request): string | null {
   }
 }
 
+/**
+ * Reads a header that may carry UTF-8 bytes decoded as latin1 by Node
+ * (e.g. Cloudflare's cf-region "MÃ¼nchen" -> "München").
+ */
+function readGeoHeader(req: Request, names: string[], maxLength: number): string | null {
+  for (const name of names) {
+    const raw = req.headers[name];
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    if (typeof value !== 'string') continue;
+    let text = value.trim();
+    if (!text) continue;
+    if (/[\u0080-ÿ]/.test(text)) {
+      const decoded = Buffer.from(text, 'latin1').toString('utf8');
+      if (!decoded.includes('�')) text = decoded;
+    }
+    // Keep printable text only; never trust header content
+    text = text.replace(/[\u0000-\u001f\u007f<>"]/g, '').trim();
+    if (text) return text.slice(0, maxLength);
+  }
+  return null;
+}
+
+/**
+ * Approximate location from CDN / proxy geo headers. No IP lookup happens here.
+ * Cloudflare sends cf-region / cf-region-code when the "Add visitor location
+ * headers" managed transform is enabled; nginx GeoIP2 setups can send X-Region.
+ */
+function resolveRegion(req: Request): { region: string | null; regionCode: string | null } {
+  const region = readGeoHeader(req, ['cf-region', 'x-region', 'x-geo-region', 'x-geoip-region'], 100);
+  let regionCode = readGeoHeader(req, ['cf-region-code', 'x-region-code', 'x-geo-region-code'], 10);
+  if (regionCode && !/^[A-Za-z0-9-]{1,10}$/.test(regionCode)) regionCode = null;
+  return { region, regionCode: regionCode ? regionCode.toUpperCase() : null };
+}
+
 function resolveSection(req: Request, path: string): TrafficSection {
   if (path === '/pay' || path.startsWith('/pay/')) return 'PORTAL';
   if (path === '/' || PUBLIC_PREFIXES.some((p) => path.startsWith(p))) return 'WEB';
@@ -235,6 +271,7 @@ export function analyticsTrackerMiddleware(req: Request, res: Response, next: Ne
         device: detectDevice(ua),
         browser: detectBrowser(ua),
         country: extractCountryCodeFromHeaders(req.headers),
+        ...resolveRegion(req),
         statusCode: res.statusCode,
         durationMs: Number((process.hrtime.bigint() - startedAt) / BigInt(1_000_000)),
       });

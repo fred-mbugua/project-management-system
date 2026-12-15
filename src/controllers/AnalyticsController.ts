@@ -16,7 +16,7 @@ const analyticsLogger = logger.child('AnalyticsController');
 
 /** Builds query strings that keep the current filters while overriding some */
 function makeQueryBuilder(req: Request) {
-  const keep = ['preset', 'startDate', 'endDate', 'granularity', 'tenant', 'q', 'sort', 'ledger', 'status', 'stream', 'page'];
+  const keep = ['preset', 'startDate', 'endDate', 'granularity', 'tenant', 'q', 'sort', 'ledger', 'status', 'stream', 'page', 'country', 'region', 'geoq'];
   return (overrides: Record<string, string | number | null | undefined> = {}): string => {
     const params = new URLSearchParams();
     for (const key of keep) {
@@ -51,6 +51,7 @@ export class AnalyticsController {
         formatVolume: AnalyticsService.formatVolume,
         streamLabel: AnalyticsService.streamLabel,
         methodLabel: AnalyticsService.methodLabel,
+        countryName: AnalyticsService.countryName,
         chartData: {
           granularity: filters.granularity,
           web: data.webSeries,
@@ -68,7 +69,7 @@ export class AnalyticsController {
     try {
       const datasetRaw = String(req.query.dataset || 'revenue');
       const formatRaw = String(req.query.format || 'csv');
-      const dataset: ExportDataset = (['revenue', 'client-payments', 'tenant-usage'].includes(datasetRaw) ? datasetRaw : 'revenue') as ExportDataset;
+      const dataset: ExportDataset = (['revenue', 'client-payments', 'tenant-usage', 'geography'].includes(datasetRaw) ? datasetRaw : 'revenue') as ExportDataset;
       const format: ExportFormat = (['csv', 'xlsx', 'pdf'].includes(formatRaw) ? formatRaw : 'csv') as ExportFormat;
 
       const tenantOptions = await AnalyticsService.getTenantOptions();
@@ -83,7 +84,15 @@ export class AnalyticsController {
         entityType: 'ANALYTICS',
         entityId: dataset,
         description: `Exported ${result.rowCount} ${dataset} records as ${format.toUpperCase()} (${filters.startDate} to ${filters.endDate})`,
-        metadata: { dataset, format, tenantId: filters.tenantId, search: filters.search || null, status: filters.status },
+        metadata: {
+          dataset,
+          format,
+          tenantId: filters.tenantId,
+          search: filters.search || null,
+          status: filters.status,
+          country: filters.country,
+          region: filters.region,
+        },
       });
 
       res.setHeader('Content-Type', result.contentType);

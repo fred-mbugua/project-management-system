@@ -11,6 +11,7 @@ import { requireAuth } from '../middleware/auth';
 import { requireSuperAdmin } from '../middleware/rbac';
 import { limiters } from '../middleware/rateLimit';
 import { queueController } from '../controllers/QueueController';
+import { adminMessagingController as msg } from '../controllers/AdminMessagingController';
 
 const router = Router();
 
@@ -49,6 +50,25 @@ router.post('/notifications/test-email', limiters.outboundMessaging, adminContro
 router.post('/notifications/test-whatsapp', limiters.outboundMessaging, adminController.testPlatformWhatsapp);
 // TODO(security): Enforce CSRF synchronizer token when global CSRF middleware is enabled
 router.post('/notifications/whatsapp-webhook/rotate', adminController.rotatePlatformWhatsappWebhook);
+
+// Platform SMS providers, pricing & usage
+router.get('/sms', msg.smsIndex);
+router.post('/sms', msg.smsUpdate);
+router.post('/sms/test', limiters.outboundMessaging, msg.smsTest);
+
+// Email broadcasts (promotions, notices, changelog)
+router.get('/broadcasts', msg.broadcastsIndex);
+router.get('/broadcasts/new', msg.broadcastNew);
+router.post('/broadcasts/new', msg.broadcastSave);
+router.post('/broadcasts/audience-count', msg.broadcastAudienceCount);
+router.post('/broadcasts/render-preview', msg.broadcastRenderPreview);
+router.post('/broadcasts/test', limiters.outboundMessaging, msg.broadcastTest);
+router.get('/broadcasts/:id', msg.broadcastShow);
+router.get('/broadcasts/:id/edit', msg.broadcastEdit);
+router.post('/broadcasts/:id/edit', msg.broadcastSave);
+router.get('/broadcasts/:id/preview', msg.broadcastPreview);
+router.get('/broadcasts/:id/export', msg.broadcastExport);
+router.post('/broadcasts/:id/:action', msg.broadcastAction);
 
 // Platform Analytics (traffic, tenant usage, billing & payment exports)
 router.get('/analytics', analyticsController.index);

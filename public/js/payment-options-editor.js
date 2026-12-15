@@ -72,7 +72,7 @@
     var form = hidden.closest('form');
 
     var initial = null;
-    try { initial = JSON.parse(dataEl ? dataEl.textContent : 'null'); } catch (e) { initial = null; }
+    try { initial = JSON.parse(dataEl ? dataEl.getAttribute('data-json') || 'null' : 'null'); } catch (e) { initial = null; }
     if (!Array.isArray(initial)) {
       var legacy = root.getAttribute('data-legacy-bank-details') || '';
       initial = legacy.trim() ? [{ id: uid(), title: 'Bank transfer', html: legacyToHtml(legacy), enabled: true }] : [];
@@ -167,14 +167,11 @@
       item.querySelector('[data-pay-remove]').addEventListener('click', function () {
         var title = item.querySelector('.pay-option-title').value.trim();
         var go = function () { item.remove(); refresh(); };
-        if (window.PlatformUI && typeof window.PlatformUI.confirm === 'function') {
-          window.PlatformUI.confirm(
-            'Remove ' + (title ? '"' + title + '"' : 'this payment option') + '? It will disappear from invoices after you save.',
-            { title: 'Remove payment option', confirmText: 'Remove', danger: true }
-          ).then(function (ok) { if (ok) go(); });
-        } else if (window.confirm('Remove this payment option?')) {
-          go();
-        }
+        if (!window.PlatformUI) return;
+        window.PlatformUI.ask(
+          'Remove ' + (title ? '"' + title + '"' : 'this payment option') + '? It will disappear from invoices after you save.',
+          { title: 'Remove payment option', confirmText: 'Remove', danger: true }
+        ).then(function (ok) { if (ok) go(); });
       });
       item.querySelectorAll('[data-pay-move]').forEach(function (btn) {
         btn.addEventListener('click', function () {

@@ -5,6 +5,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { AuditAction, TaxPricingMode } from '../models/types';
 import { InvoiceService } from '../services/invoice.service';
+import { SmsService } from '../services/sms.service';
 import { EtimsService } from '../services/etims.service';
 import { buildEtimsBlock, isTaxEinvoicingActive } from '../utils/taxEinvoicing';
 import { isDocumentLocked, shouldRequireDocPayment } from '../services/docUnlock.service';
@@ -194,10 +195,12 @@ export class InvoiceController {
       const docUnlockPrice = Math.max(1, Math.round(platformSettings.payPerInvoicePrice || 10));
 
       const etims = await buildEtimsBlock(invoice);
+      const smsStatus = await SmsService.getTenantSmsStatus(invoice.tenant_id).catch(() => null);
       res.render('pages/invoices/show', {
         title: `Invoice ${invoice.invoice_number}`,
         invoice,
         etims,
+        smsStatus,
         etimsActive: isTaxEinvoicingActive(invoice),
         items,
         payments,
@@ -727,8 +730,14 @@ export class InvoiceController {
     try {
       const invoiceId = String(req.params.id);
       const rawChannel = String(req.body?.channel || 'email').toLowerCase();
-      const channel: 'email' | 'whatsapp' | 'both' =
-        rawChannel === 'whatsapp' || rawChannel === 'both' ? rawChannel : 'email';
+      const truthy = (v: any) => v === true || v === 'true' || v === '1' || v === 'on';
+      const sms = rawChannel === 'sms' || truthy(req.body?.sms);
+      const channel: 'email' | 'whatsapp' | 'both' | 'none' =
+        rawChannel === 'sms' || rawChannel === 'none'
+          ? 'none'
+          : rawChannel === 'whatsapp' || rawChannel === 'both'
+            ? rawChannel
+            : 'email';
 
       const outcome = await InvoiceService.sendPaymentReminder({
         user: req.user,
@@ -737,6 +746,8 @@ export class InvoiceController {
         channel,
         overrideEmail: typeof req.body?.email === 'string' ? req.body.email : undefined,
         overridePhone: typeof req.body?.phone === 'string' ? req.body.phone : undefined,
+        sms,
+        smsConsent: truthy(req.body?.smsConsent),
       });
 
       if (outcome.payload.success) {
@@ -744,8 +755,8 @@ export class InvoiceController {
           action: AuditAction.UPDATE,
           entityType: 'INVOICE',
           entityId: invoiceId,
-          description: `Sent invoice payment reminder (${channel})`,
-          metadata: { channel, email: outcome.payload.email, whatsapp: outcome.payload.whatsapp },
+          description: `Sent invoice payment reminder (${channel}${sms ? ' + sms' : ''})`,
+          metadata: { channel, sms, email: outcome.payload.email, whatsapp: outcome.payload.whatsapp, smsResult: (outcome.payload as any).sms },
         });
       }
 

@@ -419,7 +419,7 @@ img { max-width: 100%; display: block; }
 
 /* ── Footer ───────────────────────────────────── */
 .landing-footer { background: var(--bg-surface); border-top: 1px solid var(--border-light); padding: 56px 24px 28px; }
-.footer-container { max-width: var(--wrap); margin: 0 auto 40px; display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 40px; }
+.footer-container { max-width: var(--wrap); margin: 0 auto 40px; display: grid; grid-template-columns: 1.6fr repeat(4, 1fr); gap: 32px; }
 .footer-col-brand p { margin-top: 14px; font-size: 0.9rem; color: var(--text-muted); max-width: 34ch; }
 .footer-col-title { font-size: 0.8rem; font-weight: 600; color: var(--ink); margin-bottom: 14px; letter-spacing: 0; }
 .footer-links { list-style: none; display: grid; gap: 9px; }
@@ -679,6 +679,7 @@ img { max-width: 100%; display: block; }
   .detail-grid { grid-template-columns: repeat(2, 1fr); }
   .pricing-grid { grid-template-columns: 1fr; max-width: 520px; }
   .footer-container { grid-template-columns: 1fr 1fr; }
+  .footer-col-brand { grid-column: 1 / -1; }
   .cta-banner-card { grid-template-columns: 1fr; }
 }
 
@@ -768,3 +769,41 @@ img { max-width: 100%; display: block; }
   color: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
+
+/* ── Marketing mock-ups: positions, colours & spacing (no inline styles in views) ── */
+.mk-l-1 { left: 1%; }
+.mk-l-2 { left: 2%; }
+.mk-l-14 { left: 14%; }
+.mk-l-18 { left: 18%; }
+.mk-l-30 { left: 30%; }
+.mk-l-36 { left: 36%; }
+.mk-l-40 { left: 40%; }
+.mk-l-44 { left: 44%; }
+.mk-l-46 { left: 46%; }
+.mk-l-52 { left: 52%; }
+.mk-l-66 { left: 66%; }
+.mk-l-80 { left: 80%; }
+.mk-l-82 { left: 82%; }
+.mk-l-84 { left: 84%; }
+.mk-w-14 { width: 14%; }
+.mk-w-15 { width: 15%; }
+.mk-w-22 { width: 22%; }
+.mk-w-24 { width: 24%; }
+.mk-w-28 { width: 28%; }
+.mk-w-30 { width: 30%; }
+.mk-w-34 { width: 34%; }
+.mk-bg-0f766e { background: #0f766e; }
+.mk-accent-0f766e { --doc-accent: #0f766e; }
+.mk-bg-1e293b { background: #1e293b; }
+.mk-accent-1e293b { --doc-accent: #1e293b; }
+.mk-bg-1e3a5f { background: #1e3a5f; }
+.mk-accent-1e3a5f { --doc-accent: #1e3a5f; }
+.mk-bg-7c2d12 { background: #7c2d12; }
+.mk-accent-7c2d12 { --doc-accent: #7c2d12; }
+.mk-bg-c85206 { background: #c85206; }
+.mk-accent-c85206 { --doc-accent: #c85206; }
+.mk-row-label-110 { grid-template-columns: 110px 1fr; }
+.mk-pt-88 { padding-top: 88px; }
+.mk-pt-0 { padding-top: 0; }
+.mk-justify-center { justify-content: center; }
+.mk-mt-18 { margin-top: 18px; }

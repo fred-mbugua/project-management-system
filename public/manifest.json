@@ -2,10 +2,13 @@
   "name": "PM & ERP SaaS - Free Invoices & Projects",
   "short_name": "PM & ERP",
   "description": "Free Invoices, Quotation Generator & Project Management System. Generate PDF invoices, track client projects, and accept M-Pesa payments.",
+  "id": "/dashboard",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#0F172A",
-  "theme_color": "#e8650a",
+  "display_override": ["standalone", "minimal-ui"],
+  "prefer_related_applications": false,
+  "background_color": "#161513",
+  "theme_color": "#161513",
   "orientation": "any",
   "scope": "/",
   "categories": ["business", "productivity", "finance"],
@@ -61,7 +64,13 @@
       "purpose": "any"
     },
     {
-      "src": "/icons/maskable-icon-512x512.png",
+      "src": "/icons/maskable-icon-192x192.png?v=4",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/maskable-icon-512x512.png?v=4",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

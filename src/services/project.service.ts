@@ -15,6 +15,7 @@ import {
   UserRole,
 } from '../models';
 import { SubscriptionModel } from '../models/subscription.model';
+import { ProjectParticipantModel } from '../models/projectCollaboration.model';
 import storageService from './storage.service';
 import { JobQueue } from '../queue/jobQueue';
 import { isAssignedProjectsOnly, hasModulePermission } from '../middleware/rbac';
@@ -69,6 +70,29 @@ export class ProjectService {
       return false;
     }
     return true;
+  }
+
+  /** Tenant users, plus outside collaborators invited to this project, can own its tasks. */
+  static async isAssignableUser(userId: string, projectId: string, tenantId: string): Promise<boolean> {
+    if (await UserModel.existsForTenant(userId, tenantId)) return true;
+    return ProjectParticipantModel.isAssignableExternalMember(projectId, userId);
+  }
+
+  private static dispatchProgress(params: {
+    projectId: string;
+    taskId?: string | null;
+    fromStatus: string | null;
+    toStatus: string;
+    actorId?: string | null;
+  }): void {
+    if (params.fromStatus === params.toStatus) return;
+    JobQueue.dispatch('notify.projectProgress', {
+      projectId: params.projectId,
+      taskId: params.taskId || null,
+      fromStatus: params.fromStatus,
+      toStatus: params.toStatus,
+      actorId: params.actorId || null,
+    });
   }
 
   static async verifyProjectAccess(params: {
@@ -305,6 +329,13 @@ export class ProjectService {
       return { status: 'UPDATE_FAILED' as const, error: 'Project could not be updated.' };
     }
 
+    this.dispatchProgress({
+      projectId: params.projectId,
+      fromStatus: existing.status,
+      toStatus: updated.status,
+      actorId: params.user?.id,
+    });
+
     return { status: 'OK' as const, existing, updated };
   }
 
@@ -365,6 +396,13 @@ export class ProjectService {
       teamMembers,
       availableUsers: bundle.users,
       teamUsers: bundle.users,
+      assignableUsers: [
+        ...bundle.users,
+        ...(await ProjectParticipantModel.findAssignableExternalMembers(params.projectId)).map((u: any) => ({
+          ...u,
+          is_external: true,
+        })),
+      ],
       documents: bundle.documents,
       invoices: bundle.invoices,
       quotations: bundle.quotations,
@@ -406,10 +444,10 @@ export class ProjectService {
     const effectiveTenantId: string = access.project.tenant_id;
     const cleanAssignee =
       assignedToId && String(assignedToId).trim() !== '' ? String(assignedToId).trim() : null;
-    if (cleanAssignee && !(await UserModel.existsForTenant(cleanAssignee, effectiveTenantId))) {
+    if (cleanAssignee && !(await this.isAssignableUser(cleanAssignee, params.projectId, effectiveTenantId))) {
       return {
         status: 'VALIDATION_ERROR' as const,
-        error: 'Selected assignee does not belong to this organization.',
+        error: 'Selected assignee is not on this project or in this organization.',
       };
     }
 
@@ -548,10 +586,10 @@ export class ProjectService {
 
     const cleanAssignee =
       assignedToId && String(assignedToId).trim() !== '' ? String(assignedToId).trim() : null;
-    if (cleanAssignee && !(await UserModel.existsForTenant(cleanAssignee, effectiveTenantId))) {
+    if (cleanAssignee && !(await this.isAssignableUser(cleanAssignee, params.projectId, effectiveTenantId))) {
       return {
         status: 'VALIDATION_ERROR' as const,
-        error: 'Selected assignee does not belong to this organization.',
+        error: 'Selected assignee is not on this project or in this organization.',
       };
     }
 
@@ -644,6 +682,14 @@ export class ProjectService {
       return { status: 'UPDATE_FAILED' as const, error: 'Failed to update task.' };
     }
 
+    this.dispatchProgress({
+      projectId: params.projectId,
+      taskId: updatedTask.id,
+      fromStatus: existingTask.status,
+      toStatus: updatedTask.status,
+      actorId: params.user?.id,
+    });
+
     if (updatedTask.assignedToId && updatedTask.assignedToId !== existingTask.assignedToId) {
       JobQueue.dispatch('notify.taskAssigned', {
         taskId: updatedTask.id,
@@ -732,6 +778,14 @@ export class ProjectService {
         flashError: 'Failed to update task status.',
       };
     }
+
+    this.dispatchProgress({
+      projectId: params.projectId,
+      taskId: updatedTask.id,
+      fromStatus: existingTask.status,
+      toStatus: updatedTask.status,
+      actorId: params.user?.id,
+    });
 
     return {
       status: 'OK' as const,

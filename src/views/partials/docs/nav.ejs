@@ -1,0 +1,25 @@
+<%
+  const activeCategory = typeof currentCategorySlug !== 'undefined' ? currentCategorySlug : '';
+  const activeArticleUrl = typeof currentArticleUrl !== 'undefined' ? currentArticleUrl : '';
+%>
+<button type="button" class="docs-nav-toggle" aria-expanded="false" aria-controls="docsNav" data-docs-nav-toggle>
+  <i class="uil uil-list-ul" aria-hidden="true"></i> Browse all topics
+  <i class="uil uil-angle-down docs-nav-toggle-caret" aria-hidden="true"></i>
+</button>
+<nav class="docs-nav" id="docsNav" aria-label="Help centre topics">
+  <a href="/docs" class="docs-nav-home"><i class="uil uil-estate" aria-hidden="true"></i> Help centre home</a>
+  <% categories.forEach(function (cat) { %>
+    <details class="docs-nav-group" <%= cat.slug === activeCategory ? 'open' : '' %>>
+      <summary>
+        <i class="uil uil-<%= cat.icon %>" aria-hidden="true"></i>
+        <span><%= cat.title %></span>
+      </summary>
+      <ul>
+        <li><a href="<%= cat.url %>" class="docs-nav-overview<%= (cat.slug === activeCategory && !activeArticleUrl) ? ' is-active' : '' %>">Overview</a></li>
+        <% cat.articles.forEach(function (a) { %>
+          <li><a href="<%= a.url %>" class="<%= a.url === activeArticleUrl ? 'is-active' : '' %>" <%- a.url === activeArticleUrl ? 'aria-current="page"' : '' %>><%= a.title %></a></li>
+        <% }) %>
+      </ul>
+    </details>
+  <% }) %>
+</nav>

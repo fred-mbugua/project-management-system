@@ -39,6 +39,7 @@ import auditRoutes from './routes/audit.routes';
 import profileRoutes from './routes/profile.routes';
 import paymentPortalRoutes from './routes/paymentPortal.routes';
 import notificationRoutes from './routes/notification.routes';
+import { inviteRouter, workspaceRouter } from './routes/workspace.routes';
 import { handleDarajaDocUnlockCallback } from './services/docUnlock.service';
 import {
   handleDarajaC2bValidation,
@@ -61,6 +62,10 @@ import {
 } from './services/whatsappWebhook.service';
 import subscriptionRoutes from './routes/subscription.routes';
 import marketingRoutes from './routes/marketing.routes';
+import docsRoutes from './routes/docs.routes';
+import { DocsService } from './services/docs.service';
+import { seoHeaders } from './middleware/seo';
+import broadcastPublicRoutes from './routes/broadcastPublic.routes';
 import { registerStaticAssetMiddleware } from './utils/staticAssets';
 import {
   formatCurrency,
@@ -201,6 +206,9 @@ app.use((req, res, next) => {
 // Geo-aware global pricing display currency (KES for Kenya, USD outside Kenya)
 app.use(pricingCurrencyMiddleware(appConfig.nodeEnv === 'production'));
 
+// Keep private areas (tenant data, payment links, uploads) out of search engines
+app.use(seoHeaders);
+
 // Static files & PWA assets (serves Webpack-obfuscated public/obfuscated/{js,css,sw.js} in production)
 registerStaticAssetMiddleware(app, {
   publicDir: path.join(__dirname, '..', 'public'),
@@ -251,6 +259,8 @@ app.use((req, res, next) => {
   res.locals.appUrl = appConfig.appUrl;
   res.locals.currentYear = new Date().getFullYear();
   res.locals.currentPath = req.path;
+  // Help centre article for the current in-app page ("Guide for this page" in the sidebar)
+  res.locals.docsHelpUrl = DocsService.helpUrlForPath(req.path);
 
   // Currency helpers available in all templates
   res.locals.formatCurrency = formatCurrency;
@@ -284,8 +294,12 @@ app.post('/analytics/consent', handleConsent);
 
 // Public routes (no auth required)
 app.use('/', marketingRoutes);
+app.use('/docs', docsRoutes);
 app.use('/auth', authRoutes);
 app.use('/pay', paymentPortalRoutes);
+app.use('/invite', inviteRouter);
+// Email broadcast tracking & unsubscribe (public, token-based)
+app.use('/e', broadcastPublicRoutes);
 app.get('/calendar/feed/:token', calendarController.publicIcsFeed);
 app.post('/api/payments/doc-unlock/stk-callback', handleDarajaDocUnlockCallback);
 app.post('/api/payments/doc-unlock/mpesa-callback', handleDarajaDocUnlockCallback);
@@ -327,6 +341,7 @@ app.use('/profile', profileRoutes);
 app.use('/subscription', subscriptionRoutes);
 app.use('/audit-logs', auditRoutes);
 app.use('/notifications', notificationRoutes);
+app.use('/workspace', workspaceRouter);
 
 // Health check
 app.get('/health', (_req, res) => {

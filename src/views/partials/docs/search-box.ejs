@@ -1,0 +1,23 @@
+<%
+  const searchSize = typeof size !== 'undefined' ? size : 'md';
+  const searchValue = typeof value !== 'undefined' ? value : '';
+  const searchId = typeof inputId !== 'undefined' ? inputId : 'docsSearchInput';
+%>
+<form class="docs-search docs-search-<%= searchSize %>" action="/docs/search" method="get" role="search" data-docs-search>
+  <label class="sr-only" for="<%= searchId %>">Search the help centre</label>
+  <i class="uil uil-search docs-search-icon" aria-hidden="true"></i>
+  <input
+    type="search"
+    id="<%= searchId %>"
+    name="q"
+    value="<%= searchValue %>"
+    placeholder="Search guides, e.g. “record payment” or “M-Pesa”"
+    autocomplete="off"
+    maxlength="100"
+    aria-autocomplete="list"
+    aria-controls="<%= searchId %>-results"
+    aria-expanded="false"
+    data-docs-search-input>
+  <kbd class="docs-search-kbd" aria-hidden="true">/</kbd>
+  <div class="docs-search-results" id="<%= searchId %>-results" role="listbox" hidden data-docs-search-results></div>
+</form>

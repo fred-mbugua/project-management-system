@@ -98,7 +98,7 @@
 
     var payload;
     try {
-      payload = JSON.parse(dataEl.textContent || '{}');
+      payload = JSON.parse(dataEl.getAttribute('data-json') || '{}');
     } catch (_err) {
       return;
     }

@@ -358,10 +358,34 @@ export class NotificationLookupModel {
     const res = await query(
       `SELECT pm.user_id FROM project_members pm
        JOIN users u ON u.id = pm.user_id
-       WHERE pm.project_id = $1 AND u.is_active = TRUE AND u.role <> 'CLIENT_PORTAL'`,
+       WHERE pm.project_id = $1 AND u.is_active = TRUE AND u.role <> 'CLIENT_PORTAL'
+         AND pm.access_role <> 'CLIENT'`,
       [projectId]
     );
     return res.rows.map((r: any) => r.user_id);
+  }
+
+  /**
+   * Issued, unpaid project invoices due within `daysAhead` days or overdue by up to `overdueDays`,
+   * one row per (invoice, client following the project).
+   */
+  static async findClientInvoiceDueReminders(daysAhead: number, overdueDays: number): Promise<any[]> {
+    const res = await query(
+      `SELECT pm.user_id, i.id AS invoice_id, i.invoice_number, i.due_date, i.balance_due, i.total_amount,
+              i.currency, i.tenant_id, p.id AS project_id, p.name AS project_name, t.name AS tenant_name
+       FROM invoices i
+       JOIN projects p ON p.id = i.project_id
+       JOIN tenants t ON t.id = i.tenant_id AND t.is_active = TRUE
+       JOIN project_members pm ON pm.project_id = p.id
+       JOIN users u ON u.id = pm.user_id AND u.is_active = TRUE
+       WHERE i.status IN ('SENT', 'UNPAID', 'PARTIALLY_PAID', 'OVERDUE')
+         AND COALESCE(i.balance_due, i.total_amount) > 0
+         AND i.due_date <= NOW() + make_interval(days => $1)
+         AND i.due_date >= NOW() - make_interval(days => $2)
+         AND (pm.access_role = 'CLIENT' OR u.role = 'CLIENT_PORTAL')`,
+      [daysAhead, overdueDays]
+    );
+    return res.rows;
   }
 
   static async findInvoiceSummary(invoiceId: string): Promise<any | null> {

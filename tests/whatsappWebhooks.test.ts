@@ -385,7 +385,8 @@ describe('Role Separation & UI Hygiene for Platform vs Tenant WhatsApp Setup', (
       path.join(ROOT, 'src/views/pages/settings/index.ejs'),
       'utf8'
     );
-    expect(settingsView).toContain('<% if (!isPlatformAdminUser) { %>');
+    // Tenant-only cards are wrapped in a guard that excludes the platform admin
+    expect(settingsView).toMatch(/<% (?:\} else )?if \(!isPlatformAdminUser\b/);
     expect(settingsView).toContain('id="platform-admin-messaging-form"');
     expect(settingsView).toContain("include('../../partials/platform-messaging-settings'");
     expect(settingsView).toContain('id="tenantWhatsappTemplateGuide"');

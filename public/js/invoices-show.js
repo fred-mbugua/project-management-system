@@ -181,6 +181,21 @@
       });
     });
 
+    // SMS option: show the platform pricing notice whenever SMS is selected
+    (function initReminderSms() {
+      var smsEl = document.getElementById('reminderSms');
+      var channelEl = document.getElementById('reminderChannel');
+      var pricing = document.getElementById('reminderSmsPricing');
+      if (!pricing) return;
+      function sync() {
+        var on = (smsEl && smsEl.checked) || (channelEl && channelEl.value === 'sms');
+        pricing.classList.toggle('hidden', !on);
+      }
+      if (smsEl) smsEl.addEventListener('change', sync);
+      if (channelEl) channelEl.addEventListener('change', sync);
+      sync();
+    })();
+
     var reminderForm = document.getElementById('sendInvoiceReminderForm');
     if (reminderForm) {
       reminderForm.addEventListener('submit', async function (e) {
@@ -195,13 +210,29 @@
           var channelEl = document.getElementById('reminderChannel');
           var emailEl = document.getElementById('reminderEmail');
           var phoneEl = document.getElementById('reminderPhone');
+          var smsEl = document.getElementById('reminderSms');
+          var smsConsentEl = document.getElementById('reminderSmsConsent');
+          var channelValue = channelEl ? channelEl.value : 'email';
+          var wantsSms = channelValue === 'sms' || Boolean(smsEl && smsEl.checked);
+          if (wantsSms && smsConsentEl && !smsConsentEl.checked) {
+            if (feedback) {
+              feedback.className = 'notice-banner notice-banner-warning';
+              var consentP = document.createElement('p');
+              consentP.className = 'text-xs m-0';
+              consentP.textContent = 'Tick "I agree to be billed for this SMS" to send a platform SMS.';
+              feedback.replaceChildren(consentP);
+            }
+            return;
+          }
           var res = await fetch('/invoices/' + encodeURIComponent(invoiceId) + '/send-reminder', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify({
-              channel: channelEl ? channelEl.value : 'email',
+              channel: channelValue,
               email: emailEl ? emailEl.value : '',
               phone: phoneEl ? phoneEl.value : '',
+              sms: wantsSms,
+              smsConsent: Boolean(smsConsentEl && smsConsentEl.checked),
             }),
           });
           var data = await res.json();

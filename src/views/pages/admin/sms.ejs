@@ -1,0 +1,246 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Super Admin: Platform SMS providers, pricing & usage reports
+     ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const v = typeof assetVersion !== 'undefined' ? assetVersion : '4.0';
+  const t = overview.totals;
+  const fmtKes = (n) => 'KES ' + Number(n || 0).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const maxDaily = Math.max(1, ...overview.daily.map((d) => d.sent + d.failed));
+%>
+<link rel="stylesheet" href="/css/messaging.css?v=<%= v %>">
+
+<div class="admin-sms-page">
+  <div class="page-header mb-6">
+    <div class="page-title-group">
+      <h1 class="page-title">Platform SMS</h1>
+      <p class="text-sm text-muted m-0">Configure SMS gateways offered to organizations as a paid add-on, set the price per SMS and monitor usage.</p>
+    </div>
+    <div class="page-actions">
+      <a href="/admin/notifications" class="btn btn-secondary"><i class="uil uil-comment-message"></i><span>Email &amp; WhatsApp</span></a>
+      <a href="/admin/broadcasts" class="btn btn-secondary"><i class="uil uil-megaphone"></i><span>Email broadcasts</span></a>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid mb-6">
+    <div class="kpi-card"><div class="kpi-info">
+      <span class="kpi-label">Platform SMS status</span>
+      <span class="kpi-value text-base"><% if (platformAvailable) { %><span class="badge badge-success">Offered to tenants</span><% } else if (settings.platformSmsEnabled) { %><span class="badge badge-warning">No usable provider</span><% } else { %><span class="badge badge-subtle">Not offered</span><% } %></span>
+      <span class="kpi-change text-xs"><%= fmtKes(settings.pricePerSms) %> per SMS · pricing v<%= settings.pricingVersion %></span>
+    </div></div>
+    <div class="kpi-card"><div class="kpi-info">
+      <span class="kpi-label">SMS sent (<%= usageMonth %>)</span>
+      <span class="kpi-value"><%= t.sent.toLocaleString() %></span>
+      <span class="kpi-change text-xs"><%= t.platformSent.toLocaleString() %> platform · <%= t.customSent.toLocaleString() %> tenant gateways · <%= t.failed %> failed · <%= t.queued %> queued</span>
+    </div></div>
+    <div class="kpi-card"><div class="kpi-info">
+      <span class="kpi-label">Platform SMS revenue (<%= usageMonth %>)</span>
+      <span class="kpi-value"><%= fmtKes(t.revenueMonth) %></span>
+      <span class="kpi-change text-xs">Unbilled: <%= fmtKes(t.unbilledAmount) %> · Billed to date: <%= fmtKes(t.billedAmount) %></span>
+    </div></div>
+  </div>
+
+  <form action="/admin/sms" method="POST" class="form-stack mb-6" id="adminSmsForm">
+    <!-- TODO(security): Enforce CSRF synchronizer token when global CSRF middleware is enabled -->
+    <div class="card">
+      <div class="card-header flex-between flex-wrap gap-2">
+        <div>
+          <h2 class="card-title">Paid platform SMS</h2>
+          <p class="text-xs text-muted m-0">Off by default. When on, organizations may choose platform SMS instead of their own gateway; every SMS is charged and added to their billing. They must accept the price before use, and accept again whenever the price changes.</p>
+        </div>
+        <label class="form-check">
+          <input type="checkbox" name="platformSmsEnabled" class="form-check-input" value="1" <%= settings.platformSmsEnabled ? 'checked' : '' %>>
+          <span class="form-check-label font-semibold">Offer platform SMS</span>
+        </label>
+      </div>
+      <div class="card-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="pricePerSms">Price per SMS (KES) *</label>
+            <input type="number" id="pricePerSms" name="pricePerSms" class="form-input" min="1" step="0.01" required value="<%= Number(settings.pricePerSms).toFixed(2) %>">
+            <p class="form-hint">Minimum KES 1.00 per SMS part (160 characters).</p>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="defaultProvider">Primary provider</label>
+            <select id="defaultProvider" name="defaultProvider" class="form-select">
+              <option value="">First enabled provider</option>
+              <% providers.forEach(function(p) { %>
+                <option value="<%= p.def.key %>" <%= settings.defaultProvider === p.def.key ? 'selected' : '' %>><%= p.def.name %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="maxUnbilledAmount">Unbilled limit per organization (KES)</label>
+            <input type="number" id="maxUnbilledAmount" name="maxUnbilledAmount" class="form-input" min="0" step="1" value="<%= Math.round(settings.maxUnbilledAmount) %>">
+            <p class="form-hint">Platform SMS pauses for an organization at this amount until it is billed. 0 = no limit.</p>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="maxSegmentsPerMessage">Max SMS parts per message</label>
+            <input type="number" id="maxSegmentsPerMessage" name="maxSegmentsPerMessage" class="form-input" min="1" max="10" value="<%= settings.maxSegmentsPerMessage %>">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Providers -->
+    <% providers.forEach(function(p) { const key = p.def.key; %>
+      <div class="card sms-provider-card" data-provider-card="<%= key %>">
+        <div class="card-header flex-between flex-wrap gap-2">
+          <div>
+            <h2 class="card-title"><%= p.def.name %> <span class="badge badge-subtle"><%= p.def.region %></span></h2>
+            <p class="text-xs text-muted m-0"><%= p.def.description %>
+              <% if (p.def.docsUrl) { %><a href="<%= p.def.docsUrl %>" target="_blank" rel="noopener noreferrer" class="text-primary">API docs</a><% } %>
+            </p>
+            <% if (p.lastTestAt) { %>
+              <p class="text-xs m-0 mt-1 <%= p.lastTestOk ? 'text-success' : 'text-danger' %>">
+                Last test <%= new Date(p.lastTestAt).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %>: <%= p.lastTestMessage %>
+              </p>
+            <% } %>
+          </div>
+          <label class="form-check">
+            <input type="checkbox" name="p_<%= key %>_enabled" class="form-check-input" value="1" <%= p.isEnabled ? 'checked' : '' %>>
+            <span class="form-check-label font-semibold">Enabled</span>
+          </label>
+        </div>
+        <div class="card-body form-stack">
+          <div class="sms-field-grid">
+            <% p.def.fields.forEach(function(f) {
+                 const id = 'p_' + key + '_' + f.key;
+                 const value = p.config[f.key] || f.defaultValue || '';
+                 const hasSaved = f.secret && p.savedSecrets.includes(f.key);
+            %>
+              <div class="form-group<%= f.type === 'textarea' ? ' sms-field-wide' : '' %>">
+                <label class="form-label" for="<%= id %>"><%= f.label %><%= f.required ? ' *' : '' %></label>
+                <% if (f.type === 'select') { %>
+                  <select id="<%= id %>" name="<%= id %>" class="form-select">
+                    <% f.options.forEach(function(o) { %><option value="<%= o.value %>" <%= value === o.value ? 'selected' : '' %>><%= o.label %></option><% }); %>
+                  </select>
+                <% } else if (f.type === 'textarea') { %>
+                  <textarea id="<%= id %>" name="<%= id %>" class="form-input font-mono text-xs" rows="6"><%= value %></textarea>
+                <% } else if (f.secret) { %>
+                  <input type="password" id="<%= id %>" name="<%= id %>" class="form-input font-mono text-xs" autocomplete="new-password" placeholder="<%= hasSaved ? 'Saved - leave blank to keep' : (f.placeholder || '') %>">
+                <% } else { %>
+                  <input type="<%= f.type === 'url' ? 'url' : 'text' %>" id="<%= id %>" name="<%= id %>" class="form-input" value="<%= value %>" placeholder="<%= f.placeholder || '' %>">
+                <% } %>
+                <% if (f.hint) { %><p class="form-hint"><%= f.hint %></p><% } %>
+              </div>
+            <% }); %>
+          </div>
+          <div class="inline-action-row surface-inset">
+            <div class="form-group">
+              <label class="form-label" for="test_<%= key %>">Test phone (blank = verify credentials only)</label>
+              <input type="text" id="test_<%= key %>" class="form-input" placeholder="254712345678">
+            </div>
+            <button type="button" class="btn btn-secondary inline-action-btn" data-test-provider="<%= key %>">
+              <i class="uil uil-mobile-android"></i><span>Test <%= p.def.name %></span>
+            </button>
+          </div>
+          <div class="hidden" data-test-result="<%= key %>"></div>
+        </div>
+      </div>
+    <% }); %>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary" data-loading-text="Saving..."><i class="uil uil-save"></i><span>Save SMS settings</span></button>
+    </div>
+  </form>
+
+  <!-- Reports -->
+  <div class="card mb-6">
+    <div class="card-header"><h2 class="card-title">Daily SMS volume (last 30 days)</h2></div>
+    <div class="card-body">
+      <% if (overview.daily.length) { %>
+        <div class="msg-bar-chart" role="img" aria-label="Daily SMS sent and failed over the last 30 days">
+          <% overview.daily.forEach(function(d) { %>
+            <div class="msg-bar-col" title="<%= d.day %>: <%= d.sent %> sent, <%= d.failed %> failed">
+              <div class="msg-bar-stack" data-h="<%= Math.round(((d.sent + d.failed) / maxDaily) * 100) %>">
+                <span class="msg-bar is-failed" data-grow="<%= d.failed %>"></span>
+                <span class="msg-bar" data-grow="<%= d.sent %>"></span>
+              </div>
+              <span class="msg-bar-label"><%= d.day.slice(8) %></span>
+            </div>
+          <% }); %>
+        </div>
+        <p class="text-xs text-muted mt-2 m-0"><span class="msg-legend"></span> Sent <span class="msg-legend is-failed"></span> Failed</p>
+      <% } else { %>
+        <p class="text-sm text-muted m-0">No SMS sent in the last 30 days.</p>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="card mb-6">
+    <div class="card-header"><h2 class="card-title">By provider (<%= usageMonth %>)</h2></div>
+    <div class="card-body-table">
+      <% if (overview.byProvider.length) { %>
+        <div class="table-responsive"><table class="table">
+          <thead><tr><th>Provider</th><th>Mode</th><th>Sent</th><th>Failed</th><th>Success rate</th></tr></thead>
+          <tbody>
+            <% overview.byProvider.forEach(function(r) { const total = r.sent + r.failed; %>
+              <tr>
+                <td data-label="Provider"><%= humanize(r.provider) %></td>
+                <td data-label="Mode"><%= r.mode === 'PLATFORM' ? 'Platform' : 'Tenant gateway' %></td>
+                <td data-label="Sent"><%= r.sent %></td>
+                <td data-label="Failed"><%= r.failed %></td>
+                <td data-label="Success rate"><%= total ? Math.round((r.sent / total) * 100) + '%' : '—' %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table></div>
+      <% } else { %><div class="card-body"><p class="text-sm text-muted m-0">No SMS this month.</p></div><% } %>
+    </div>
+  </div>
+
+  <div class="card mb-6">
+    <div class="card-header"><h2 class="card-title">Organizations using SMS</h2></div>
+    <div class="card-body-table">
+      <% if (overview.byTenant.length) { %>
+        <div class="table-responsive"><table class="table">
+          <thead><tr><th>Organization</th><th>Billing</th><th>Mode</th><th>Consent</th><th>Sent (month)</th><th>Failed</th><th>Charges (month)</th><th>Unbilled</th></tr></thead>
+          <tbody>
+            <% overview.byTenant.forEach(function(r) { %>
+              <tr>
+                <td data-label="Organization"><strong><%= r.tenant_name %></strong></td>
+                <td data-label="Billing"><%= r.billing_mode === 'PAY_PER_DOC' ? 'Pay-per-document' : 'Subscription' %></td>
+                <td data-label="Mode">
+                  <% if (!r.sms_enabled) { %><span class="text-xs text-muted">Off</span>
+                  <% } else { %><span class="badge badge-subtle"><%= r.provider_mode === 'PLATFORM' ? 'Platform (paid)' : humanize(r.provider || 'own gateway') %></span><% } %>
+                </td>
+                <td data-label="Consent"><%= r.platform_consent_at ? new Date(r.platform_consent_at).toLocaleDateString('en-KE', { dateStyle: 'medium' }) : '—' %></td>
+                <td data-label="Sent (month)"><%= r.sent %></td>
+                <td data-label="Failed"><%= r.failed %></td>
+                <td data-label="Charges (month)"><%= fmtKes(r.month_cost) %></td>
+                <td data-label="Unbilled"><%= fmtKes(r.unbilled) %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table></div>
+      <% } else { %><div class="card-body"><p class="text-sm text-muted m-0">No organization has enabled SMS yet.</p></div><% } %>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">Recent failures</h2></div>
+    <div class="card-body-table">
+      <% if (failures.length) { %>
+        <div class="table-responsive"><table class="table">
+          <thead><tr><th>When</th><th>Organization</th><th>To</th><th>Via</th><th>Type</th><th>Error</th></tr></thead>
+          <tbody>
+            <% failures.forEach(function(f) { %>
+              <tr>
+                <td data-label="When"><%= new Date(f.updated_at).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' }) %></td>
+                <td data-label="Organization"><%= f.tenant_name || '—' %></td>
+                <td data-label="To" class="font-mono text-xs">+<%= f.recipient %></td>
+                <td data-label="Via"><%= f.provider_mode === 'PLATFORM' ? 'Platform' : 'Tenant' %> · <%= humanize(f.provider || '') %></td>
+                <td data-label="Type"><%= humanize(f.event_type) %></td>
+                <td data-label="Error" class="text-xs"><%= f.error_message %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table></div>
+      <% } else { %><div class="card-body"><p class="text-sm text-muted m-0">No failed SMS.</p></div><% } %>
+    </div>
+  </div>
+</div>
+
+<script src="/js/msg-charts.js?v=<%= v %>"></script>
+<script src="/js/admin-sms.js?v=<%= v %>"></script>

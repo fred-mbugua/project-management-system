@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 import settingsController from '../controllers/SettingsController';
+import smsSettingsController from '../controllers/SmsSettingsController';
 import { requireAuth } from '../middleware/auth';
 import { resolveTenant } from '../middleware/tenant';
 import { requireModuleAccess } from '../middleware/rbac';
@@ -12,6 +13,11 @@ const router = Router();
 router.use(requireAuth, resolveTenant);
 
 router.get('/', requireModuleAccess('settings', 'view'), settingsController.index);
+
+// SMS messaging (own gateway or paid platform SMS)
+router.get('/sms', requireModuleAccess('settings', 'view'), smsSettingsController.index);
+router.post('/sms', requireModuleAccess('settings', 'manage'), smsSettingsController.update);
+router.post('/sms/test', limiters.outboundMessaging, requireModuleAccess('settings', 'manage'), smsSettingsController.test);
 
 // Safe Multer upload middleware with flash error reporting
 const handleLogoUpload = (req: Request, res: Response, next: NextFunction) => {

@@ -956,6 +956,9 @@
             <option value="email">Email only</option>
             <option value="whatsapp">WhatsApp only</option>
             <option value="both">Email &amp; WhatsApp</option>
+            <% if (typeof smsStatus !== 'undefined' && smsStatus && smsStatus.enabled) { %>
+              <option value="sms">SMS only</option>
+            <% } %>
           </select>
         </div>
 
@@ -969,6 +972,40 @@
             <input type="text" id="reminderPhone" name="phone" class="form-input" value="<%= invClientPhone %>" placeholder="e.g. 254712345678">
           </div>
         </div>
+
+        <% if (typeof smsStatus !== 'undefined' && smsStatus && smsStatus.enabled) { %>
+          <div class="surface-inset form-stack" id="reminderSmsBox"
+               data-sms-mode="<%= smsStatus.providerMode %>"
+               data-sms-price="<%= Number(smsStatus.pricePerSms).toFixed(2) %>">
+            <label class="form-check">
+              <input type="checkbox" id="reminderSms" class="form-check-input" value="1" <%= smsStatus.ready ? '' : 'disabled' %>>
+              <span class="form-check-label font-semibold">Also send an SMS with the payment link</span>
+            </label>
+            <% if (!smsStatus.ready) { %>
+              <p class="form-hint m-0"><%= smsStatus.reason %> <a href="/settings/sms" class="text-primary font-semibold">SMS settings</a></p>
+            <% } else if (smsStatus.providerMode === 'PLATFORM') { %>
+              <div class="notice-banner notice-banner-warning hidden" id="reminderSmsPricing">
+                <i class="uil uil-receipt notice-banner-icon"></i>
+                <div class="notice-banner-content">
+                  <strong class="notice-banner-title">Platform SMS is charged</strong>
+                  <p class="notice-banner-text m-0">
+                    KES <%= Number(smsStatus.pricePerSms).toFixed(2) %> per SMS (each 160 characters counts as one SMS; a payment-link reminder is usually 1&ndash;2 SMS).
+                    <%= smsStatus.billingMode === 'PAY_PER_DOC'
+                      ? 'The charge is added to your next document payment.'
+                      : 'The charge is added to your next subscription invoice.' %>
+                    Unbilled so far: KES <%= Number(smsStatus.unbilledAmount).toFixed(2) %>.
+                  </p>
+                  <label class="form-check mt-2">
+                    <input type="checkbox" id="reminderSmsConsent" class="form-check-input" value="1">
+                    <span class="form-check-label text-xs">I agree to be billed for this SMS.</span>
+                  </label>
+                </div>
+              </div>
+            <% } else { %>
+              <p class="form-hint m-0">Sent through your own <%= smsStatus.providerName || 'SMS' %> account (not billed by the platform).</p>
+            <% } %>
+          </div>
+        <% } %>
 
         <% if (invQuota) { %>
           <div class="surface-inset text-xs text-secondary">

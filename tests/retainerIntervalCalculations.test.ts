@@ -295,12 +295,12 @@ describe('Retainer Billing Schedule - Backend Interval Calculations', () => {
   });
 
   test('formatCadenceLabel produces clear labels for all 7 frequencies', () => {
-    expect(formatCadenceLabel('WEEKLY')).toBe('Weekly (Every 7 Days)');
-    expect(formatCadenceLabel('BIWEEKLY')).toBe('Bi-Weekly (Every 14 Days)');
+    expect(formatCadenceLabel('WEEKLY')).toBe('Weekly (every 7 days)');
+    expect(formatCadenceLabel('BIWEEKLY')).toBe('Bi-weekly (every 14 days)');
     expect(formatCadenceLabel('MONTHLY')).toBe('Monthly');
-    expect(formatCadenceLabel('QUARTERLY')).toBe('Quarterly (Every 3 Months)');
-    expect(formatCadenceLabel('BIANNUAL')).toBe('Biannually (Every 6 Months)');
-    expect(formatCadenceLabel('ANNUAL')).toBe('Annually (Every 12 Months)');
+    expect(formatCadenceLabel('QUARTERLY')).toBe('Quarterly (every 3 months)');
+    expect(formatCadenceLabel('BIANNUAL')).toBe('Biannually (every 6 months)');
+    expect(formatCadenceLabel('ANNUAL')).toBe('Annually (every 12 months)');
     expect(formatCadenceLabel('CUSTOM', 1)).toBe('Every 1 Month');
     expect(formatCadenceLabel('CUSTOM', 4)).toBe('Every 4 Months');
   });
@@ -355,7 +355,7 @@ describe('Frontend BillingSchedule Parity with Backend', () => {
 
   test('Frontend returns clear error when endDate < startDate and formats local today accurately', () => {
     const errRes = ClientBillingSchedule.calculateBillingCycles('2026-12-10', 'MONTHLY', 1, '2026-12-01', '2026-12-07');
-    expect(errRes.error).toContain('Contract End Date cannot be earlier than Billing Start Date');
+    expect(errRes.error).toContain('Contract end date cannot be earlier than the billing start date');
     expect(errRes.elapsed).toHaveLength(0);
     expect(errRes.upcoming).toHaveLength(0);
 
@@ -421,7 +421,7 @@ describe('MaintenanceService & MaintenanceModel Interval Enforcement', () => {
     });
 
     expect(outcome.success).toBe(false);
-    expect(outcome.error).toContain('valid Billing Start Date');
+    expect(outcome.error).toContain('valid billing start date');
   });
 
   test('MaintenanceModel.findDueAutoInvoiceSchedules enforces end_date and getStats normalizes MRR by frequency', async () => {

@@ -1,0 +1,191 @@
+// ══════════════════════════════════════════════════════════════════════
+// Broadcast composer: live audience count, preview, test send, schedule
+// and send-now confirmation.
+// ══════════════════════════════════════════════════════════════════════
+(function () {
+  'use strict';
+
+  var form = document.getElementById('broadcastForm');
+  if (!form) return;
+
+  var PROMO_CATEGORIES = ['PROMOTION', 'CHANGELOG', 'ANNOUNCEMENT'];
+  var lastCount = null;
+
+  function formPayload() {
+    var editor = window.RichEditor && window.RichEditor.instances[0];
+    if (editor) editor.sync();
+    var payload = {};
+    new FormData(form).forEach(function (value, key) {
+      if (key === 'roles' || key === 'planIds') {
+        (payload[key] = payload[key] || []).push(value);
+      } else {
+        payload[key] = value;
+      }
+    });
+    return payload;
+  }
+
+  async function postJson(url, body) {
+    var res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+    });
+    var data = {};
+    try { data = await res.json(); } catch (e) { data = { success: false, message: 'Unexpected response.' }; }
+    return data;
+  }
+
+  // ── Audience ──────────────────────────────────────────────────────
+  var countEl = document.getElementById('audienceCount');
+  var unsubEl = document.getElementById('audienceUnsub');
+  var rolePicker = document.getElementById('rolePicker');
+  var clientPortalOpt = document.getElementById('clientPortalOpt');
+  var ignoreUnsubOpt = document.getElementById('ignoreUnsubOpt');
+  var ignoreUnsubHint = document.getElementById('ignoreUnsubHint');
+  var categoryEl = document.getElementById('bCategory');
+  var countTimer = null;
+
+  function syncAudienceUi() {
+    var audience = (form.querySelector('input[name="audience"]:checked') || {}).value;
+    if (rolePicker) rolePicker.classList.toggle('hidden', audience !== 'CUSTOM_ROLES');
+    if (clientPortalOpt) clientPortalOpt.classList.toggle('hidden', audience !== 'ALL_USERS');
+    var promo = categoryEl && PROMO_CATEGORIES.indexOf(categoryEl.value) !== -1;
+    if (ignoreUnsubOpt) {
+      ignoreUnsubOpt.classList.toggle('hidden', promo);
+      if (promo) {
+        var cb = ignoreUnsubOpt.querySelector('input');
+        if (cb) cb.checked = false;
+      }
+    }
+    if (ignoreUnsubHint) ignoreUnsubHint.classList.toggle('hidden', promo);
+  }
+
+  function refreshCount() {
+    clearTimeout(countTimer);
+    countTimer = setTimeout(async function () {
+      if (countEl) countEl.textContent = '…';
+      try {
+        var data = await postJson('/admin/broadcasts/audience-count', formPayload());
+        if (!data.success) throw new Error(data.message);
+        lastCount = data.total;
+        if (countEl) countEl.textContent = Number(data.total).toLocaleString() + ' recipient' + (data.total === 1 ? '' : 's');
+        if (unsubEl) unsubEl.textContent = data.unsubscribed ? Number(data.unsubscribed).toLocaleString() + ' excluded (unsubscribed)' : '';
+      } catch (err) {
+        if (countEl) countEl.textContent = 'Could not count';
+      }
+    }, 300);
+  }
+
+  form.querySelectorAll('[data-audience-input]').forEach(function (el) {
+    el.addEventListener('change', function () {
+      syncAudienceUi();
+      refreshCount();
+    });
+  });
+  if (categoryEl) categoryEl.addEventListener('change', function () { syncAudienceUi(); refreshCount(); });
+  syncAudienceUi();
+  refreshCount();
+
+  // ── Subject counter ───────────────────────────────────────────────
+  var subject = document.getElementById('bSubject');
+  var subjectCount = document.getElementById('subjectCount');
+  if (subject && subjectCount) {
+    subject.addEventListener('input', function () { subjectCount.textContent = subject.value.length; });
+  }
+
+  // ── Schedule field: show stored UTC time in local time ────────────
+  var tz = document.getElementById('tzOffset');
+  if (tz) tz.value = String(new Date().getTimezoneOffset());
+  var sched = document.getElementById('scheduledAt');
+  if (sched) {
+    var utc = sched.getAttribute('data-utc-value');
+    if (utc) {
+      var d = new Date(utc + ':00Z');
+      var local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      sched.value = local;
+    }
+    var min = new Date(Date.now() + 5 * 60000);
+    sched.min = new Date(min.getTime() - min.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+  document.querySelectorAll('[data-local-time]').forEach(function (el) {
+    el.textContent = new Date(el.getAttribute('data-local-time')).toLocaleString();
+  });
+
+  // ── Submit confirmations ─────────────────────────────────────────
+  form.addEventListener('submit', function (e) {
+    var intent = e.submitter ? e.submitter.value : 'save';
+    var editor = window.RichEditor && window.RichEditor.instances[0];
+    if (editor) editor.sync();
+    if (intent === 'schedule' && (!sched || !sched.value)) {
+      e.preventDefault();
+      if (sched) sched.focus();
+      if (window.PlatformUI) window.PlatformUI.toast('Choose the date and time to send.', 'error');
+      return;
+    }
+    if (intent === 'send') {
+      var who = lastCount != null ? Number(lastCount).toLocaleString() + ' recipient(s)' : 'the selected audience';
+      if (!window.confirm('Send "' + (subject ? subject.value : '') + '" to ' + who + ' now? This cannot be undone.')) {
+        e.preventDefault();
+      }
+    }
+  });
+
+  // ── Test email ───────────────────────────────────────────────────
+  var testBtn = document.getElementById('btnSendTest');
+  var testResult = document.getElementById('testResult');
+  if (testBtn) {
+    testBtn.addEventListener('click', async function () {
+      var payload = formPayload();
+      payload.testEmail = (document.getElementById('testEmail') || {}).value || '';
+      if (window.PlatformUI) window.PlatformUI.setButtonLoading(testBtn, true, 'Sending...');
+      else testBtn.disabled = true;
+      try {
+        var data = await postJson('/admin/broadcasts/test', payload);
+        if (testResult) {
+          testResult.className = 'notice-banner ' + (data.success ? 'notice-banner-success' : 'notice-banner-danger');
+          var p = document.createElement('p');
+          p.className = 'text-xs m-0';
+          p.textContent = data.message || (data.success ? 'Sent.' : 'Failed.');
+          testResult.replaceChildren(p);
+        }
+      } finally {
+        if (window.PlatformUI) window.PlatformUI.setButtonLoading(testBtn, false);
+        else testBtn.disabled = false;
+      }
+    });
+  }
+
+  // ── Preview ──────────────────────────────────────────────────────
+  var modal = document.getElementById('previewModal');
+  var frame = document.getElementById('previewFrame');
+  var previewBtn = document.getElementById('btnPreview');
+
+  function closePreview() {
+    if (!modal) return;
+    modal.classList.remove('active');
+    document.body.style.overflow = '';
+  }
+
+  if (previewBtn && modal && frame) {
+    previewBtn.addEventListener('click', async function () {
+      var data = await postJson('/admin/broadcasts/render-preview', formPayload());
+      if (!data.success) {
+        if (window.PlatformUI) window.PlatformUI.toast(data.message || 'Preview failed.', 'error');
+        return;
+      }
+      frame.srcdoc = data.html;
+      modal.classList.add('active');
+      document.body.style.overflow = 'hidden';
+    });
+    modal.querySelectorAll('[data-close-preview]').forEach(function (b) { b.addEventListener('click', closePreview); });
+    modal.addEventListener('click', function (e) { if (e.target === modal) closePreview(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePreview(); });
+    modal.querySelectorAll('[data-preview-width]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var w = b.getAttribute('data-preview-width');
+        frame.style.width = w === '100%' ? '100%' : w + 'px';
+      });
+    });
+  }
+})();

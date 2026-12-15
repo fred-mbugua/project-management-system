@@ -49,6 +49,7 @@
       <p class="analytics-period">
         <%= presetLabels[filters.preset] %> &middot; <%= fmtYmd(filters.startDate) %> – <%= fmtYmd(filters.endDate) %> (EAT)
         <% if (selectedTenant) { %>&middot; <strong><%= selectedTenant.name %></strong><% } %>
+        <% if (filters.country) { %>&middot; <i class="uil uil-map-marker" aria-hidden="true"></i> <strong><%= countryName(filters.country) %><%= filters.region ? ', ' + filters.region : '' %></strong><% } %>
       </p>
     </div>
     <div class="page-actions">
@@ -71,6 +72,7 @@
         <input type="hidden" name="status" value="<%= filters.status %>">
         <% if (filters.stream) { %><input type="hidden" name="stream" value="<%= filters.stream %>"><% } %>
         <input type="hidden" name="sort" value="<%= filters.sort %>">
+        <% if (filters.geoSearch) { %><input type="hidden" name="geoq" value="<%= filters.geoSearch %>"><% } %>
 
         <div class="form-group">
           <label class="form-label" for="f-preset">Period</label>
@@ -107,12 +109,35 @@
           </select>
         </div>
         <div class="form-group">
+          <label class="form-label" for="f-country">Country</label>
+          <select name="country" id="f-country" class="form-select" data-geo-country>
+            <option value="">All countries</option>
+            <% data.geography.countryOptions.forEach(function (c) { %>
+              <option value="<%= c.code %>" <%= filters.country === c.code ? 'selected' : '' %>><%= c.name %> (<%= fmtInt(c.views) %>)</option>
+            <% }); %>
+            <% if (filters.country && !data.geography.countryOptions.some(function (c) { return c.code === filters.country; })) { %>
+              <option value="<%= filters.country %>" selected><%= countryName(filters.country) %> (no visits)</option>
+            <% } %>
+          </select>
+        </div>
+        <% if (filters.country) { %>
+          <div class="form-group">
+            <label class="form-label" for="f-region">State / region</label>
+            <select name="region" id="f-region" class="form-select">
+              <option value="">All of <%= countryName(filters.country) %></option>
+              <% data.geography.regionOptions.forEach(function (r) { %>
+                <option value="<%= r %>" <%= filters.region === r ? 'selected' : '' %>><%= r %></option>
+              <% }); %>
+            </select>
+          </div>
+        <% } %>
+        <div class="form-group">
           <label class="form-label" for="f-q">Search</label>
           <input type="search" name="q" id="f-q" class="form-input" placeholder="Organization, document, reference…" value="<%= filters.search %>">
         </div>
         <div class="filter-buttons">
           <button type="submit" class="btn btn-primary"><i class="uil uil-filter"></i><span>Apply</span></button>
-          <% if (filters.preset !== '30d' || filters.tenantId || filters.search || filters.granularityParam !== 'auto') { %>
+          <% if (filters.preset !== '30d' || filters.tenantId || filters.search || filters.granularityParam !== 'auto' || filters.country || filters.geoSearch) { %>
             <a href="/admin/analytics" class="btn btn-subtle" title="Reset filters"><i class="uil uil-times"></i><span>Reset</span></a>
           <% } %>
         </div>
@@ -123,6 +148,7 @@
   <nav class="analytics-jump" aria-label="Analytics sections">
     <a href="#traffic">Website traffic</a>
     <a href="#usage">App usage</a>
+    <a href="#geography">Geography</a>
     <a href="#tenants">Tenants</a>
     <a href="#billing">Billing</a>
     <a href="#payments">Payment records</a>
@@ -268,8 +294,8 @@
       </div>
       <div class="card">
         <div class="card-body">
-          <h3 class="panel-title">Countries</h3>
-          <% meters(data.countries.map(function (c) { return Object.assign({}, c, { label: c.label === '(none)' ? 'Unknown' : c.label }); }), { empty: 'Country is read from the CDN (Cloudflare) header when available.' }) %>
+          <h3 class="panel-title">Countries <small><a href="#geography">see all</a></small></h3>
+          <% meters(data.countries.map(function (c) { return Object.assign({}, c, { label: countryName(c.label === '(none)' ? 'ZZ' : c.label) }); }), { empty: 'Country is read from the CDN (Cloudflare) header when available.' }) %>
           <h3 class="panel-title mt-5">Cookie consent</h3>
           <ul class="stat-list">
             <li><span class="stat-name">Accepted analytics</span><span class="stat-num"><%= fmtInt(data.consent.accepted) %></span></li>
@@ -337,16 +363,145 @@
     </div>
   </section>
 
+  <!-- ═══ Geography ═══ -->
+  <% const geo = data.geography; const geoLevel = filters.country ? 'region' : 'country'; const geoRows = geoLevel === 'region' ? geo.regions : geo.countries; const maxShare = Math.max(1, ...geoRows.map(function (r) { return r.share; })); %>
+  <section class="analytics-section" id="geography">
+    <div class="analytics-section-head">
+      <div>
+        <h2 class="analytics-section-title">Usage by location</h2>
+        <p class="analytics-section-note">
+          Approximate visitor location (country, and state or region where available), as reported by the CDN.
+          IP addresses are not stored.<% if (selectedTenant) { %> App figures are for <strong><%= selectedTenant.name %></strong> only.<% } %>
+        </p>
+        <nav class="geo-breadcrumb" aria-label="Location level">
+          <% if (filters.country) { %>
+            <a href="<%= buildQuery({ country: null, region: null, geoq: null, page: null }) %>#geography">All countries</a>
+            <i class="uil uil-angle-right" aria-hidden="true"></i>
+            <% if (filters.region) { %>
+              <a href="<%= buildQuery({ region: null, page: null }) %>#geography"><%= countryName(filters.country) %></a>
+              <i class="uil uil-angle-right" aria-hidden="true"></i>
+              <span aria-current="page"><%= filters.region %></span>
+            <% } else { %>
+              <span aria-current="page"><%= countryName(filters.country) %></span>
+            <% } %>
+          <% } else { %>
+            <span aria-current="page">All countries · <%= fmtInt(geo.totalCountries) %> seen in this period</span>
+          <% } %>
+        </nav>
+      </div>
+      <div class="ledger-filters">
+        <form method="GET" action="/admin/analytics#geography" class="ledger-filters" role="search">
+          <% ['preset','startDate','endDate','granularity','tenant','q','sort','ledger','status','stream','country','region'].forEach(function (key) { const v = { preset: filters.preset, startDate: filters.startDate, endDate: filters.endDate, granularity: filters.granularityParam, tenant: filters.tenantId, q: filters.search, sort: filters.sort, ledger: filters.ledger, status: filters.status, stream: filters.stream, country: filters.country, region: filters.region }[key]; if (v) { %>
+            <input type="hidden" name="<%= key %>" value="<%= v %>">
+          <% } }); %>
+          <label class="sr-only" for="f-geoq"><%= geoLevel === 'region' ? 'Search states or regions' : 'Search countries' %></label>
+          <span class="search-input-wrapper geo-search">
+            <i class="uil uil-search" aria-hidden="true"></i>
+            <input type="search" name="geoq" id="f-geoq" class="form-input" data-geo-search="#geoTable"
+                   placeholder="<%= geoLevel === 'region' ? 'Search state / region…' : 'Search country or code…' %>" value="<%= filters.geoSearch %>">
+          </span>
+          <button type="submit" class="btn btn-sm btn-secondary">Search</button>
+        </form>
+        <span class="export-group">
+          <span class="export-group-label">Export</span>
+          <a class="btn btn-sm btn-secondary" href="<%= exportHref('geography', 'csv') %>">CSV</a>
+          <a class="btn btn-sm btn-secondary" href="<%= exportHref('geography', 'xlsx') %>">Excel</a>
+          <a class="btn btn-sm btn-secondary" href="<%= exportHref('geography', 'pdf') %>">PDF</a>
+        </span>
+      </div>
+    </div>
+
+    <% if (geoLevel === 'region' && geo.regionCoverage !== null && geo.regionCoverage < 50) { %>
+      <div class="notice-banner notice-banner-info">
+        <i class="uil uil-info-circle notice-banner-icon" aria-hidden="true"></i>
+        <div class="notice-banner-content">
+          <strong class="notice-banner-title">State / region known for <%= geo.regionCoverage %>% of visits</strong>
+          <p class="notice-banner-text">
+            Regions are recorded from the CDN's visitor location headers. In Cloudflare, enable
+            <em>Rules → Transform Rules → Managed Transforms → Add visitor location headers</em> so new visits include the state or region.
+            Earlier visits stay under "Unknown".
+          </p>
+        </div>
+      </div>
+    <% } %>
+
+    <div class="card">
+      <div class="card-body-table">
+        <div class="table-responsive">
+          <table class="table analytics-table geo-table" id="geoTable">
+            <thead>
+              <tr>
+                <th><%= geoLevel === 'region' ? 'State / region' : 'Country' %></th>
+                <th class="num">Website views</th>
+                <th class="num">Website visitors</th>
+                <th class="num">App views</th>
+                <th class="num">Active users</th>
+                <th class="num">Active orgs</th>
+                <th class="num">Portal views</th>
+                <th class="geo-share-col">Share of views</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (geoRows.length === 0) { %>
+                <tr><td colspan="8" class="text-center py-8 text-muted">
+                  <%= filters.geoSearch ? 'No locations match “' + filters.geoSearch + '”.' : (geoLevel === 'region' ? 'No visits from ' + countryName(filters.country) + ' in this period.' : 'No location data recorded in this period yet.') %>
+                </td></tr>
+              <% } %>
+              <% geoRows.forEach(function (r) {
+                   const isSelected = geoLevel === 'region' ? (filters.region && filters.region === r.key) : false;
+                   const href = geoLevel === 'region'
+                     ? (r.key ? buildQuery({ region: r.key, page: null }) + '#geography' : null)
+                     : buildQuery({ country: r.key, region: null, geoq: null, page: null }) + '#geography'; %>
+                <tr class="<%= isSelected ? 'is-top' : '' %>" data-search="<%= (r.name + ' ' + (geoLevel === 'country' ? r.key : (r.regionCode || ''))).toLowerCase() %>">
+                  <td data-label="<%= geoLevel === 'region' ? 'State / region' : 'Country' %>" class="tenant-cell">
+                    <strong>
+                      <% if (href) { %><a href="<%= href %>" title="<%= geoLevel === 'region' ? 'Filter the whole page to ' + r.name : 'Show states / regions and filter the page to ' + r.name %>"><%= r.name %></a><% } else { %><%= r.name %><% } %>
+                    </strong>
+                    <span><%= geoLevel === 'country' ? (r.key === 'ZZ' ? 'Location not reported' : r.key) : (r.regionCode || (r.key ? '' : 'Region not reported')) %></span>
+                  </td>
+                  <td data-label="Website views" class="num"><%= fmtInt(r.webViews) %></td>
+                  <td data-label="Website visitors" class="num"><%= fmtInt(r.webVisitors) %></td>
+                  <td data-label="App views" class="num"><%= fmtInt(r.appViews) %></td>
+                  <td data-label="Active users" class="num"><%= fmtInt(r.activeUsers) %></td>
+                  <td data-label="Active orgs" class="num"><%= fmtInt(r.activeTenants) %></td>
+                  <td data-label="Portal views" class="num"><%= fmtInt(r.portalViews) %></td>
+                  <td data-label="Share of views" class="geo-share-col">
+                    <span class="geo-share">
+                      <span class="meter-track" aria-hidden="true"><span class="meter-fill" data-width="<%= Math.max(1, Math.round((r.share / maxShare) * 100)) %>"></span></span>
+                      <span class="geo-share-value"><%= r.share.toFixed(1) %>%</span>
+                    </span>
+                  </td>
+                </tr>
+              <% }); %>
+              <tr class="geo-no-match" hidden><td colspan="8" class="text-center py-8 text-muted">No locations match this search.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card-footer text-sm text-muted">
+        <% if (geoLevel === 'country') { %>
+          Select a country to see its states / regions and filter every traffic and usage figure on this page to it.
+        <% } else { %>
+          Share is of all views from <%= countryName(filters.country) %>. Select a state / region to filter the page to it.
+        <% } %>
+        Billing and payment figures are not location-based and stay unfiltered.
+      </div>
+    </div>
+  </section>
+
   <!-- ═══ Tenant leaderboard ═══ -->
   <section class="analytics-section" id="tenants">
     <div class="analytics-section-head">
       <div>
         <h2 class="analytics-section-title">Usage &amp; billing per organization</h2>
-        <p class="analytics-section-note">Activity and revenue in the selected period. Subscription status is as of today.</p>
+        <p class="analytics-section-note">
+          Activity and revenue in the selected period. Subscription status is as of today.
+          <% if (filters.country) { %>Only organizations with app activity from <strong><%= countryName(filters.country) %><%= filters.region ? ', ' + filters.region : '' %></strong> are listed; app views count visits from there, while documents and revenue are all-location totals.<% } %>
+        </p>
       </div>
       <div class="ledger-filters">
         <form method="GET" action="/admin/analytics#tenants" class="ledger-filters">
-          <% ['preset','startDate','endDate','granularity','tenant','q','ledger','status','stream'].forEach(function (key) { const v = { preset: filters.preset, startDate: filters.startDate, endDate: filters.endDate, granularity: filters.granularityParam, tenant: filters.tenantId, q: filters.search, ledger: filters.ledger, status: filters.status, stream: filters.stream }[key]; if (v) { %>
+          <% ['preset','startDate','endDate','granularity','tenant','q','ledger','status','stream','country','region','geoq'].forEach(function (key) { const v = { preset: filters.preset, startDate: filters.startDate, endDate: filters.endDate, granularity: filters.granularityParam, tenant: filters.tenantId, q: filters.search, ledger: filters.ledger, status: filters.status, stream: filters.stream, country: filters.country, region: filters.region, geoq: filters.geoSearch }[key]; if (v) { %>
             <input type="hidden" name="<%= key %>" value="<%= v %>">
           <% } }); %>
           <label class="sr-only" for="f-sort">Sort organizations by</label>
@@ -546,7 +701,7 @@
         </div>
 
         <form method="GET" action="/admin/analytics#payments" class="ledger-filters mt-4">
-          <% ['preset','startDate','endDate','granularity','tenant','q','sort','ledger'].forEach(function (key) { const v = { preset: filters.preset, startDate: filters.startDate, endDate: filters.endDate, granularity: filters.granularityParam, tenant: filters.tenantId, q: filters.search, sort: filters.sort, ledger: filters.ledger }[key]; if (v) { %>
+          <% ['preset','startDate','endDate','granularity','tenant','q','sort','ledger','country','region','geoq'].forEach(function (key) { const v = { preset: filters.preset, startDate: filters.startDate, endDate: filters.endDate, granularity: filters.granularityParam, tenant: filters.tenantId, q: filters.search, sort: filters.sort, ledger: filters.ledger, country: filters.country, region: filters.region, geoq: filters.geoSearch }[key]; if (v) { %>
             <input type="hidden" name="<%= key %>" value="<%= v %>">
           <% } }); %>
           <label class="sr-only" for="f-status">Payment status</label>

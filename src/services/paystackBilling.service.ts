@@ -19,7 +19,7 @@ import { TenantCardModel, TenantPaymentCard } from '../models/tenantCard.model';
 import emailService from './email.service';
 import appConfig from '../config/app';
 import { formatKES } from '../utils/taxCalculator';
-import { resolveUsdPrice } from '../utils/pricingCurrency';
+import { resolveUsdPrice, resolveSubscriptionInvoiceUsd } from '../utils/pricingCurrency';
 import logger from '../utils/logger';
 
 const psLogger = logger.child('PaystackBillingService');
@@ -198,7 +198,7 @@ export class PaystackBillingService {
     const currency = (settings.paystackCurrency || 'KES').toUpperCase();
     const amount =
       currency === 'USD'
-        ? resolveUsdPrice(amountKes, invoice.plan_price_usd, settings.paypalExchangeRate || 130, 0.5)
+        ? resolveSubscriptionInvoiceUsd(amountKes, invoice, settings.paypalExchangeRate || 130, 0.5)
         : amountKes;
     const amountMinor = Math.round(amount * 100);
     const email = await resolveBillingEmail(params.tenantId, invoice.tenant_email);
@@ -639,7 +639,7 @@ export class PaystackBillingService {
     const amountKes = parseFloat(String(invoice.total_amount || 0));
     const expectedAmount =
       currency === 'USD'
-        ? resolveUsdPrice(amountKes, invoice.plan_price_usd, settings.paypalExchangeRate || 130, 0.5)
+        ? resolveSubscriptionInvoiceUsd(amountKes, invoice, settings.paypalExchangeRate || 130, 0.5)
         : amountKes;
     const tolerance = currency === 'USD' ? 0.05 : 1;
     if (paidAmount < expectedAmount - tolerance) {
@@ -805,7 +805,7 @@ export class PaystackBillingService {
     const currency = (settings.paystackCurrency || 'KES').toUpperCase();
     const amount =
       currency === 'USD'
-        ? resolveUsdPrice(amountKes, invoice.plan_price_usd, settings.paypalExchangeRate || 130, 0.5)
+        ? resolveSubscriptionInvoiceUsd(amountKes, invoice, settings.paypalExchangeRate || 130, 0.5)
         : amountKes;
     const amountMinor = Math.round(amount * 100);
     const prefix = params.chargeType === 'AUTO_RENEWAL' ? 'AUTO_PS' : 'SAVED_PS';

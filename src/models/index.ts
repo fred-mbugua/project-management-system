@@ -26,3 +26,4 @@ export * from './notification.model';
 export * from './accounting.model';
 export * from './dashboard.model';
 
+export * from './etims.model';

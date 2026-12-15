@@ -23,7 +23,7 @@ import { NotificationQuotaService } from './notificationQuota.service';
 import appConfig from '../config/app';
 import logger from '../utils/logger';
 import { formatKES } from '../utils/taxCalculator';
-import { resolveUsdPrice } from '../utils/pricingCurrency';
+import { resolveUsdPrice, resolveSubscriptionInvoiceUsd } from '../utils/pricingCurrency';
 import { formatMpesaAccountReference, formatMpesaTransactionDesc } from '../utils/mpesa';
 import {
   isPlatformC2bConfigured,
@@ -364,7 +364,7 @@ export class SubscriptionService {
     const paystackConfigured = isPaystackConfigured(paymentSettings);
     const paystackCurrency = (paymentSettings.paystackCurrency || 'KES').toUpperCase();
     const exchangeRate = paymentSettings.paypalExchangeRate || 130;
-    const invoiceUsdAmount = resolveUsdPrice(invoice.total_amount, invoice.plan_price_usd, exchangeRate, 0.5);
+    const invoiceUsdAmount = resolveSubscriptionInvoiceUsd(invoice.total_amount, invoice, exchangeRate, 0.5);
     const hasFixedUsdPrice =
       invoice.plan_price_usd !== null &&
       invoice.plan_price_usd !== undefined &&
@@ -576,7 +576,7 @@ export class SubscriptionService {
     const currency = (settings.paypalCurrency || 'USD').trim().toUpperCase();
     const resolvedAmount =
       currency === 'USD'
-        ? resolveUsdPrice(totalKES, invoice.plan_price_usd, exchangeRate, 0.01)
+        ? resolveSubscriptionInvoiceUsd(totalKES, invoice, exchangeRate, 0.01)
         : Math.max(0.01, totalKES / exchangeRate);
     const amountValue = resolvedAmount.toFixed(2);
 

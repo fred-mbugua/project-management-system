@@ -82,7 +82,7 @@
           <% if (typeof logs !== 'undefined' && logs.length > 0) { %>
             <% logs.forEach(function(log) { %>
               <tr>
-                <td data-label="Timestamp" class="text-xs text-muted font-mono whitespace-nowrap">
+                <td data-label="Time" class="audit-ts text-xs text-muted font-mono whitespace-nowrap">
                   <%= new Date(log.createdAt).toLocaleString('en-KE', { 
                     year: 'numeric', month: 'short', day: 'numeric', 
                     hour: '2-digit', minute: '2-digit', second: '2-digit' 
@@ -90,7 +90,7 @@
                 </td>
                 <td data-label="User" class="cell-primary">
                   <div class="flex-align-center gap-2">
-                    <span class="avatar-initials avatar-xs">
+                    <span class="audit-user-avatar" aria-hidden="true">
                       <%= (log.userName || 'System').split(' ').map(function(n) { return n[0]; }).join('').substring(0, 2).toUpperCase() %>
                     </span>
                     <div>
@@ -99,7 +99,7 @@
                     </div>
                   </div>
                 </td>
-                <td data-label="Action">
+                <td data-label="Action" class="cell-status">
                   <% if (log.action === 'CREATE') { %>
                     <span class="badge badge-success">Create</span>
                   <% } else if (log.action === 'UPDATE') { %>
@@ -123,13 +123,15 @@
                   <% } %>
                 </td>
                 <td data-label="Description">
-                  <span class="text-sm font-medium"><%= log.description %></span>
-                  <% if (log.metadata && Object.keys(log.metadata).length > 0) { %>
-                    <details class="text-xs text-muted mt-1 cursor-pointer">
-                      <summary class="text-primary hover:underline">Metadata</summary>
-                      <pre class="bg-tertiary p-2 rounded mt-1 font-mono text-2xs overflow-auto max-h-32"><%= JSON.stringify(log.metadata, null, 2) %></pre>
-                    </details>
-                  <% } %>
+                  <div class="audit-desc">
+                    <span class="text-sm font-medium"><%= log.description %></span>
+                    <% if (log.metadata && Object.keys(log.metadata).length > 0) { %>
+                      <details class="text-xs text-muted mt-1 cursor-pointer">
+                        <summary class="text-primary hover:underline">Metadata</summary>
+                        <pre class="bg-tertiary p-2 rounded mt-1 font-mono text-2xs overflow-auto max-h-32"><%= JSON.stringify(log.metadata, null, 2) %></pre>
+                      </details>
+                    <% } %>
+                  </div>
                 </td>
                 <td data-label="Origin" class="text-xs text-muted font-mono whitespace-nowrap">
                   <%= log.ipAddress || 'Internal' %>

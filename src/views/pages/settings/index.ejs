@@ -354,7 +354,7 @@
     <!-- Payment options shown on invoices & quotations -->
     <%
       const _payOptions = Array.isArray(tenant.paymentOptions) ? tenant.paymentOptions : null;
-      const _payOptionsJson = JSON.stringify(_payOptions).replace(/</g, '\\u003c');
+      const _payOptionsJson = JSON.stringify(_payOptions);
     %>
     <div class="card mb-6" id="payment-options-card">
       <div class="card-header">
@@ -366,7 +366,7 @@
       <div class="card-body">
         <input type="hidden" name="has_payment_options" value="1">
         <input type="hidden" name="paymentOptionsJson" id="paymentOptionsJson" value="">
-        <script type="application/json" id="paymentOptionsData"><%- _payOptionsJson %></script>
+        <div id="paymentOptionsData" class="hidden" data-json="<%= _payOptionsJson %>"></div>
         <div id="paymentOptionsEditor"
              class="pay-options"
              data-legacy-bank-details="<%= _payOptions === null ? (tenant.bankDetails || '') : '' %>">
@@ -1626,6 +1626,20 @@ Thank you for your business. Please contact our accounts desk if you have any qu
           </div>
           <div id="tenantWhatsappTestResult" class="hidden"></div>
         </div>
+      </div>
+    </div>
+
+    <!-- SMS messaging (managed on its own page) -->
+    <div class="card mb-6" id="sms-settings-card">
+      <div class="card-header flex-between flex-wrap gap-2">
+        <div>
+          <h2 class="card-title">SMS messaging</h2>
+          <p class="text-xs text-muted m-0">Send payment links, reminders and payment confirmations by SMS using your own gateway (Africa's Talking, Texin, TextSMS, Mobile Sasa, Twilio or any HTTP gateway) or paid platform SMS.</p>
+        </div>
+        <a href="/settings/sms" class="btn btn-secondary btn-sm">
+          <i class="uil uil-comment-alt-message"></i>
+          <span>Manage SMS</span>
+        </a>
       </div>
     </div>
     <% } %>

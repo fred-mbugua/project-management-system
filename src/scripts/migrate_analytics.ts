@@ -35,6 +35,14 @@ export async function runAnalyticsMigration(): Promise<void> {
     )
   `);
 
+  // Approximate visitor location (from CDN geo headers, never from a stored IP)
+  await query(`
+    ALTER TABLE analytics_page_views
+      ADD COLUMN IF NOT EXISTS region VARCHAR(100),
+      ADD COLUMN IF NOT EXISTS region_code VARCHAR(10)
+  `);
+  await query(`CREATE INDEX IF NOT EXISTS idx_apv_country_occurred ON analytics_page_views (country, occurred_at)`);
+
   await query(`CREATE INDEX IF NOT EXISTS idx_apv_occurred ON analytics_page_views (occurred_at)`);
   await query(`CREATE INDEX IF NOT EXISTS idx_apv_section_occurred ON analytics_page_views (section, occurred_at)`);
   await query(`

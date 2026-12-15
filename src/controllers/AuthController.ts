@@ -4,6 +4,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { AuditAction } from '../models/types';
+import { MarketingService } from '../services/marketing.service';
 import { AuthService } from '../services/auth.service';
 import ActionLogService from '../services/actionLog.service';
 import logger from '../utils/logger';
@@ -35,6 +36,8 @@ export class AuthController {
     res.render('pages/auth/login', {
       title: 'Sign in',
       layout: 'layouts/auth',
+      metaDescription: 'Sign in to your PM & ERP SaaS workspace to manage invoices, quotations, payments and projects.',
+      canonicalUrl: `${MarketingService.getBaseUrl()}/auth/login`,
       ...viewData,
     });
   };
@@ -94,6 +97,8 @@ export class AuthController {
       res.render('pages/auth/register', {
         title: 'Create account',
         layout: 'layouts/auth',
+        metaDescription: 'Create your workspace: start a 30-day trial or pay per invoice and quotation. Invoices, M-Pesa payments, Gantt projects and calendar sync.',
+        canonicalUrl: `${MarketingService.getBaseUrl()}/auth/register`,
         ...viewData,
       });
     } catch (error) {
@@ -101,6 +106,8 @@ export class AuthController {
       res.render('pages/auth/register', {
         title: 'Create account',
         layout: 'layouts/auth',
+        metaDescription: 'Create your workspace: start a 30-day trial or pay per invoice and quotation. Invoices, M-Pesa payments, Gantt projects and calendar sync.',
+        canonicalUrl: `${MarketingService.getBaseUrl()}/auth/register`,
         plans: [],
         requestedPlan: '',
         googleConfigured: false,
@@ -226,6 +233,15 @@ export class AuthController {
       req.session.userId = result.user.id;
       req.session.tenantId = result.tenant.id;
       req.session.role = result.user.role;
+
+      // Signed up from a project invitation: finish accepting it before anything else.
+      const pendingInvite = req.session.returnTo;
+      if (typeof pendingInvite === 'string' && pendingInvite.startsWith('/invite/')) {
+        delete req.session.returnTo;
+        req.flash('success', `Welcome, ${result.firstName}! Review and accept your project invitation below.`);
+        res.redirect(pendingInvite);
+        return;
+      }
 
       if (result.isPayPerDoc) {
         const docPriceLabel =

@@ -8,6 +8,8 @@ import { SubscriptionModel } from '../models/subscription.model';
 import PlatformPaymentSettingsModel from '../models/platformSettings.model';
 import { resolveUsdPrice } from '../utils/pricingCurrency';
 import logger from '../utils/logger';
+import { DocsService } from './docs.service';
+import { PRIVATE_PATH_PREFIXES } from '../middleware/seo';
 
 const marketingLogger = logger.child('MarketingService');
 
@@ -132,70 +134,50 @@ export class MarketingService {
   static generateSitemapXml(): string {
     const baseUrl = this.getBaseUrl();
     const today = new Date().toISOString().split('T')[0];
+    type Entry = { path: string; lastmod: string; changefreq: string; priority: string };
+
+    const entries: Entry[] = [
+      { path: '/', lastmod: today, changefreq: 'daily', priority: '1.0' },
+      { path: '/free-invoice-generator', lastmod: today, changefreq: 'weekly', priority: '0.9' },
+      { path: '/free-quotation-generator', lastmod: today, changefreq: 'weekly', priority: '0.9' },
+      { path: '/free-project-management', lastmod: today, changefreq: 'weekly', priority: '0.9' },
+      { path: '/pricing', lastmod: today, changefreq: 'weekly', priority: '0.8' },
+      { path: '/auth/register', lastmod: today, changefreq: 'monthly', priority: '0.8' },
+      { path: '/auth/login', lastmod: today, changefreq: 'monthly', priority: '0.5' },
+      { path: '/privacy-policy', lastmod: today, changefreq: 'monthly', priority: '0.4' },
+      { path: '/terms-of-service', lastmod: today, changefreq: 'monthly', priority: '0.4' },
+      // Help centre
+      { path: '/docs', lastmod: DocsService.getLastUpdated(), changefreq: 'weekly', priority: '0.8' },
+    ];
+    for (const cat of DocsService.getCategories()) {
+      entries.push({ path: cat.url, lastmod: DocsService.getLastUpdated(cat.articles), changefreq: 'weekly', priority: '0.7' });
+      for (const a of cat.articles) {
+        entries.push({ path: a.url, lastmod: a.updated, changefreq: 'monthly', priority: a.popular ? '0.7' : '0.6' });
+      }
+    }
+
+    const urls = entries
+      .map(
+        (e) => `  <url>
+    <loc>${baseUrl}${e.path}</loc>
+    <lastmod>${e.lastmod}</lastmod>
+    <changefreq>${e.changefreq}</changefreq>
+    <priority>${e.priority}</priority>
+  </url>`
+      )
+      .join('\n');
+
     return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
-        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-        xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9
-        http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">
-  <url>
-    <loc>${baseUrl}/</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>1.0</priority>
-  </url>
-  <url>
-    <loc>${baseUrl}/free-invoice-generator</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>${baseUrl}/free-quotation-generator</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>${baseUrl}/free-project-management</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>${baseUrl}/pricing</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>${baseUrl}/privacy-policy</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>${baseUrl}/terms-of-service</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>${baseUrl}/auth/register</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>${baseUrl}/auth/login</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-  </url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls}
 </urlset>`;
   }
 
   static generateRobotsTxt(): string {
     const baseUrl = this.getBaseUrl();
+    const privatePaths = PRIVATE_PATH_PREFIXES.filter((p) => p !== '/health')
+      .map((p) => `Disallow: ${p.length <= 2 ? `${p}/` : p}`)
+      .join('\n');
     return `# Robots.txt for FreeStyle Code Technologies PM & ERP SaaS
 User-agent: *
 Allow: /
@@ -203,6 +185,8 @@ Allow: /free-invoice-generator
 Allow: /free-quotation-generator
 Allow: /free-project-management
 Allow: /pricing
+Allow: /docs
+Allow: /docs/
 Allow: /privacy-policy
 Allow: /terms-of-service
 Allow: /auth/login
@@ -213,21 +197,11 @@ Allow: /css/
 Allow: /js/
 Allow: /icons/
 
-# Disallow indexing of private tenant data
-Disallow: /dashboard/
-Disallow: /admin/
-Disallow: /projects/
-Disallow: /invoices/
-Disallow: /quotations/
-Disallow: /clients/
-Disallow: /team/
-Disallow: /expenses/
-Disallow: /accounting/
-Disallow: /settings/
-Disallow: /profile/
-Disallow: /subscription/
-Disallow: /audit-logs/
-Disallow: /api/
+# Search result pages are thin duplicates of the guides themselves
+Disallow: /docs/search
+
+# Private tenant data, payment links, invitations and uploads
+${privatePaths}
 
 Sitemap: ${baseUrl}/sitemap.xml
 `;

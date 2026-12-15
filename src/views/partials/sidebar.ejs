@@ -23,17 +23,34 @@
 
   <!-- Navigation Menu -->
   <nav class="sidebar-nav">
+    <%
+      // Accounts created from a project invitation have no organization: they only see shared projects.
+      const isGuestAccount =
+        typeof currentUser !== 'undefined' && currentUser && !currentUser.tenantId && currentUser.role !== 'SUPER_ADMIN';
+      const isClientAccount = typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'CLIENT_PORTAL';
+    %>
     <!-- Main Section -->
     <div class="sidebar-section">
+      <% if (!isGuestAccount) { %>
       <a href="/dashboard" class="sidebar-link<%= currentPath === '/dashboard' ? ' active' : '' %>" id="nav-dashboard">
         <i class="uil uil-apps sidebar-icon"></i>
         <span>Dashboard</span>
       </a>
+      <% } %>
+      <% if (typeof currentUser !== 'undefined' && currentUser && currentUser.role !== 'SUPER_ADMIN') { %>
+      <a href="/workspace" class="sidebar-link<%= currentPath.startsWith('/workspace') ? ' active' : '' %>" id="nav-shared-projects">
+        <i class="uil uil-share-alt sidebar-icon"></i>
+        <span>Shared projects</span>
+      </a>
+      <% } %>
     </div>
 
     <%
       const isPayPerDoc = typeof isPayPerDocMode !== 'undefined' && isPayPerDocMode;
       const canAccess = (mod) => {
+        if (isGuestAccount) return false;
+        // Clients follow their projects from Shared projects; they never get the project module itself.
+        if (isClientAccount && mod === 'projects') return false;
         if (isPayPerDoc) {
           return ['invoices', 'quotations', 'clients', 'settings'].includes(mod);
         }
@@ -180,6 +197,14 @@
         <i class="uil uil-comment-message sidebar-icon"></i>
         <span>Messaging</span>
       </a>
+      <a href="/admin/sms" class="sidebar-link<%= currentPath.startsWith('/admin/sms') ? ' active' : '' %>" id="nav-admin-sms">
+        <i class="uil uil-mobile-android sidebar-icon"></i>
+        <span>SMS</span>
+      </a>
+      <a href="/admin/broadcasts" class="sidebar-link<%= currentPath.startsWith('/admin/broadcasts') ? ' active' : '' %>" id="nav-admin-broadcasts">
+        <i class="uil uil-megaphone sidebar-icon"></i>
+        <span>Email broadcasts</span>
+      </a>
       <a href="/admin/error-logs" class="sidebar-link<%= currentPath.startsWith('/admin/error-logs') ? ' active' : '' %>" id="nav-error-logs">
         <i class="uil uil-bug sidebar-icon"></i>
         <span>Error log</span>
@@ -211,6 +236,16 @@
       <i class="uil uil-arrow-to-bottom"></i>
       <span>Install app</span>
     </button>
+
+    <!-- Help Centre (public docs, opens in a new tab so work in progress is kept) -->
+    <div class="sidebar-support-note sidebar-help-note">
+      <i class="uil uil-book-open"></i>
+      <a href="/docs" target="_blank" rel="noopener" title="Search guides and workflows in the help centre">Help &amp; docs</a>
+      <% if (typeof docsHelpUrl !== 'undefined' && docsHelpUrl) { %>
+        <span class="sidebar-help-sep" aria-hidden="true">&middot;</span>
+        <a href="<%= docsHelpUrl %>" target="_blank" rel="noopener" title="Open the guide for this page">Guide for this page</a>
+      <% } %>
+    </div>
 
     <!-- Support Contact -->
     <div class="sidebar-support-note">

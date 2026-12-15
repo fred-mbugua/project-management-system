@@ -49,6 +49,15 @@ export function loadQueueSettings(): Record<QueueName, QueueSettings> {
     },
     notifications: { concurrency: parseNonNegativeInt(env.QUEUE_NOTIFICATIONS_CONCURRENCY, 10) },
     scheduled: { concurrency: parseNonNegativeInt(env.QUEUE_SCHEDULED_CONCURRENCY, 2) },
+    sms: {
+      concurrency: parseNonNegativeInt(env.QUEUE_SMS_CONCURRENCY, 5),
+      ratePerSecond: parseNonNegativeInt(env.QUEUE_SMS_RATE_PER_SEC, 0),
+    },
+    // Broadcast batches send many emails each; keep them from crowding out transactional mail.
+    broadcast: {
+      concurrency: parseNonNegativeInt(env.QUEUE_BROADCAST_CONCURRENCY, 1),
+      ratePerSecond: parseNonNegativeInt(env.QUEUE_BROADCAST_RATE_PER_SEC, 0),
+    },
   };
 }
 

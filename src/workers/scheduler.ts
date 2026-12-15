@@ -29,6 +29,8 @@ export const SCHEDULE: ScheduleEntry[] = [
   { job: 'cron.etimsQueue', cron: '*/5 * * * *', description: 'KRA eTIMS submission queue (every 5 minutes)' },
   { job: 'cron.deadlineReminders', cron: '15 * * * *', description: 'Task & project deadline reminders (hourly at :15)' },
   { job: 'cron.notificationHousekeeping', cron: '40 3 * * *', description: 'Purge old notifications & stale push tokens (03:40 daily)' },
+  { job: 'cron.smsSweep', cron: '*/5 * * * *', description: 'Re-queue stuck SMS & release stale SMS billing reservations (every 5 minutes)' },
+  { job: 'cron.broadcasts', cron: '* * * * *', description: 'Start scheduled email broadcasts & resume stalled ones (every minute)', runOnStart: true },
   { job: 'cron.queueHousekeeping', cron: '20 4 * * *', description: 'Purge old failed jobs, scheduler slots & rate-limit buckets (04:20 daily)' },
 ];
 

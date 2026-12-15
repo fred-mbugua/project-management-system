@@ -42,6 +42,8 @@ import { InvoiceService } from '../src/services/invoice.service';
 import { QuotationService } from '../src/services/quotation.service';
 import { MaintenanceService } from '../src/services/maintenance.service';
 import { pdfService } from '../src/services/pdf.service';
+import { TenantModel } from '../src/models';
+import { resolveDocumentPaymentOptions, buildMpesaPaymentLine } from '../src/utils/paymentOptions';
 
 const mockedQuery = query as jest.MockedFunction<typeof query>;
 const mockedWithTransaction = withTransaction as jest.MockedFunction<typeof withTransaction>;
@@ -220,6 +222,9 @@ describe('Invoice, Quotation & Maintenance Services - Tax Classification & Prici
         rowCount: 1,
       } as any);
 
+    // Tenant is not connected to eTIMS, so no background transmission is queued
+    jest.spyOn(TenantModel, 'findById').mockResolvedValueOnce(null);
+
     const result = await InvoiceService.createInvoice({
       tenantId: 'tenant-1',
       invoicePrefix: 'INV',
@@ -357,6 +362,12 @@ describe('PDF Service & EJS Views - Tax Modes & Pricing Page Comparison', () => 
     hasModuleAccess: () => true,
     appName: 'Freestyle Code ERP',
     appUrl: 'https://projects.freestylecodetechnologies.com',
+    resolveDocumentPaymentOptions,
+    buildMpesaPaymentLine,
+    humanize: (v: unknown) => {
+      const text = String(v ?? '').replace(/_/g, ' ').trim().toLowerCase();
+      return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
+    },
   };
 
   test('pdfService.generateDocumentHtml renders Tax Inclusive VAT and Non-VAT accurately with XSS escaping', async () => {
@@ -494,21 +505,20 @@ describe('PDF Service & EJS Views - Tax Modes & Pricing Page Comparison', () => 
     });
 
     // All three plans differ by team seats, active projects, and file storage
-    expect(html).toContain('Team Seats');
-    expect(html).toContain('Active Projects');
-    expect(html).toContain('File Storage');
+    expect(html).toContain('Team members');
+    expect(html).toContain('Active projects');
+    expect(html).toContain('File storage');
     expect(html).toContain('1 user');
     expect(html).toContain('3 users');
     expect(html).toContain('10 users');
 
     // Every shared feature row must be included across ALL plans (count === plans.length)
     const countMatches = (needle: string) => html.split(needle).length - 1;
-    expect(html).toContain('Payment Options (M-Pesa STK Push, Paybill/Till &amp; Card)');
-    expect(html).toContain('Client Payment Portal');
-    expect(html).toContain('Recurring Maintenance &amp; SLAs');
-    expect(html).toContain('Audit Logs');
-    expect(countMatches('All Included')).toBeGreaterThanOrEqual(plans.length);
-    expect(countMatches('Full Audit Trail')).toBeGreaterThanOrEqual(plans.length);
+    expect(html).toContain('M-Pesa STK Push, Paybill/Till and card');
+    expect(html).toContain('Payment links by WhatsApp, SMS and email');
+    expect(html).toContain('Recurring maintenance and SLAs');
+    expect(html).toContain('Expenses, VAT summary and audit log');
+    expect(countMatches('cell-included')).toBeGreaterThanOrEqual(plans.length * 12);
     expect(html).not.toContain('<span class="text-muted">&mdash;</span>');
   });
 
@@ -565,7 +575,7 @@ describe('PDF Service & EJS Views - Tax Modes & Pricing Page Comparison', () => 
       taxMeta: resolveDocumentTaxMeta({ tax_type: TaxType.VAT_16, pricing_mode: TaxPricingMode.INCLUSIVE }),
     });
     expect(showInvHtml).toContain('action="/invoices/inv-1/toggle-vat"');
-    expect(showInvHtml).toContain('Unit Price (Tax Incl.)');
+    expect(showInvHtml).toContain('Unit price (tax incl.)');
     expect(showInvHtml).toContain('VAT (16% Included):');
     expect(showInvHtml).toContain('Tax Inclusive');
 

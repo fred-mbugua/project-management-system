@@ -6,6 +6,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { AuditAction } from '../models';
 import { ProjectService } from '../services/project.service';
+import { ProjectCollaborationService } from '../services/projectCollaboration.service';
 import { extractPaginationParams, calculatePagination } from '../utils/pagination';
 import ActionLogService from '../services/actionLog.service';
 import { formatKES } from '../utils/taxCalculator';
@@ -112,8 +113,21 @@ export class ProjectController {
         metadata: { name: project.name, code: project.code, budget: project.budget },
       });
 
-      req.flash('success', `Project "${project.name}" (${project.code}) created successfully.`);
-      res.redirect(`/projects/${project.id}`);
+      const invites = await ProjectCollaborationService.inviteOnProjectCreate({
+        user: req.user,
+        project,
+        body: req.body || {},
+      });
+
+      req.flash(
+        'success',
+        `Project "${project.name}" (${project.code}) created successfully.` +
+          (invites.invited ? ` ${invites.invited} invitation${invites.invited === 1 ? '' : 's'} sent.` : '')
+      );
+      if (invites.skipped.length) {
+        req.flash('warning', 'Not invited: ' + invites.skipped.map((s) => `${s.email} (${s.reason})`).join('; '));
+      }
+      res.redirect(`/projects/${project.id}${invites.invited ? '#access' : ''}`);
     } catch (error) {
       projectLogger.error('Failed to create project', { error: String(error) });
       next(error);
@@ -224,6 +238,13 @@ export class ProjectController {
   show = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const projectId = String(req.params.id);
+      const workspaceAccess = await ProjectCollaborationService.resolveWorkspaceAccess(req.user, projectId);
+      // Clients (and invited people from other organizations) use the project workspace.
+      if (workspaceAccess.kind === 'CLIENT' || workspaceAccess.kind === 'MEMBER') {
+        res.redirect(`/workspace/projects/${projectId}`);
+        return;
+      }
+
       const outcome = await ProjectService.getShowData({
         user: req.user,
         tenantId: req.tenantId,
@@ -240,6 +261,11 @@ export class ProjectController {
         return;
       }
 
+      const collaboration = await ProjectCollaborationService.getManagementPanels({
+        user: req.user,
+        project: outcome.project,
+      });
+
       res.render('pages/projects/show', {
         title: outcome.project.name,
         project: outcome.project,
@@ -253,6 +279,8 @@ export class ProjectController {
         quotations: outcome.quotations,
         expenses: outcome.expenses,
         canModifyTasks: outcome.canModifyTasks,
+        assignableUsers: outcome.assignableUsers,
+        collaboration,
         formatKES,
       });
     } catch (error) {
@@ -786,6 +814,13 @@ export class ProjectController {
         metadata: { projectId, userId: outcome.user.id, roleInProject: outcome.roleInProject },
       });
 
+      await ProjectCollaborationService.logDirectAssignment({
+        user: req.user,
+        project: outcome.project,
+        assignee: outcome.user,
+        roleInProject: outcome.roleInProject || 'Contributor',
+      });
+
       req.flash(
         'success',
         `${outcome.user.first_name} ${outcome.user.last_name} assigned to project successfully.`
@@ -804,15 +839,16 @@ export class ProjectController {
     try {
       const projectId = req.params.id as string;
       const memberId = req.params.memberId as string;
-      const outcome = await ProjectService.removeMember({
+      const outcome = await ProjectCollaborationService.removeParticipant({
+        user: req.user,
         tenantId: req.tenantId,
         projectId,
-        memberId,
+        userId: memberId,
       });
 
-      if (outcome.status === 'PROJECT_NOT_FOUND') {
+      if (outcome.status !== 'OK') {
         req.flash('error', outcome.error);
-        res.redirect('/projects');
+        res.redirect(`/projects/${projectId}`);
         return;
       }
 
@@ -820,14 +856,144 @@ export class ProjectController {
         action: AuditAction.DELETE,
         entityType: 'PROJECT_MEMBER',
         entityId: projectId,
-        description: `Removed member ${memberId} from project "${outcome.project.name}"`,
+        description: `Removed ${outcome.name} from project "${outcome.project.name}"`,
         metadata: { projectId, memberId },
       });
 
-      req.flash('success', 'Team member removed from project.');
-      res.redirect(`/projects/${projectId}`);
+      req.flash('success', `${outcome.name} no longer has access to this project.`);
+      res.redirect(`/projects/${projectId}${req.body?.returnTab === 'access' ? '#access' : ''}`);
     } catch (error) {
       projectLogger.error('Failed to remove project member', { error: String(error) });
+      next(error);
+    }
+  };
+
+  /**
+   * Invite people to the project by email (team members or clients, any account on the platform)
+   */
+  createInvites = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const projectId = String(req.params.id);
+      const body = req.body || {};
+      const outcome = await ProjectCollaborationService.createInvites({
+        user: req.user,
+        tenantId: req.tenantId,
+        projectId,
+        emails: body.emails,
+        accessRole: body.accessRole,
+        roleInProject: body.roleInProject,
+        message: body.message,
+        sendEmail: body.linkOnly !== 'on',
+      });
+
+      if (outcome.status !== 'OK') {
+        req.flash('error', outcome.error || 'Could not send invitations.');
+      } else {
+        if (outcome.created.length) {
+          await ActionLogService.record(req, {
+            action: AuditAction.CREATE,
+            entityType: 'PROJECT_INVITE',
+            entityId: projectId,
+            description: `Invited ${outcome.created.map((c) => c.email).join(', ')} to the project`,
+            metadata: { projectId, emails: outcome.created.map((c) => c.email), accessRole: body.accessRole },
+          });
+          req.flash(
+            'success',
+            body.linkOnly === 'on'
+              ? `Invitation link created for ${outcome.created.map((c) => c.email).join(', ')}. Copy it from the invitations list.`
+              : `Invitation sent to ${outcome.created.map((c) => c.email).join(', ')}.`
+          );
+        }
+        if (outcome.skipped.length) {
+          req.flash('warning', 'Not invited: ' + outcome.skipped.map((s) => `${s.email} (${s.reason})`).join('; '));
+        }
+      }
+      res.redirect(`/projects/${projectId}#access`);
+    } catch (error) {
+      projectLogger.error('Failed to create project invites', { error: String(error) });
+      next(error);
+    }
+  };
+
+  resendInvite = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const projectId = String(req.params.id);
+      const outcome = await ProjectCollaborationService.resendInvite({
+        user: req.user,
+        tenantId: req.tenantId,
+        projectId,
+        inviteId: String(req.params.inviteId),
+      });
+      if (outcome.status === 'OK') {
+        req.flash('success', `Invitation resent to ${outcome.invite.email}.`);
+      } else {
+        req.flash('error', outcome.error);
+      }
+      res.redirect(`/projects/${projectId}#access`);
+    } catch (error) {
+      projectLogger.error('Failed to resend project invite', { error: String(error) });
+      next(error);
+    }
+  };
+
+  revokeInvite = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const projectId = String(req.params.id);
+      const outcome = await ProjectCollaborationService.revokeInvite({
+        user: req.user,
+        tenantId: req.tenantId,
+        projectId,
+        inviteId: String(req.params.inviteId),
+      });
+      if (outcome.status === 'OK') {
+        await ActionLogService.record(req, {
+          action: AuditAction.DELETE,
+          entityType: 'PROJECT_INVITE',
+          entityId: outcome.invite.id,
+          description: `Revoked project invitation for ${outcome.invite.email}`,
+          metadata: { projectId },
+        });
+        req.flash('success', `Invitation for ${outcome.invite.email} revoked. The link no longer works.`);
+      } else {
+        req.flash('error', outcome.error);
+      }
+      res.redirect(`/projects/${projectId}#access`);
+    } catch (error) {
+      projectLogger.error('Failed to revoke project invite', { error: String(error) });
+      next(error);
+    }
+  };
+
+  respondToProposal = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const projectId = String(req.params.id);
+      const outcome = await ProjectCollaborationService.respondToProposal({
+        user: req.user,
+        tenantId: req.tenantId,
+        projectId,
+        feedbackId: String(req.params.feedbackId),
+        decision: req.body?.decision,
+        response: req.body?.response,
+      });
+      if (outcome.status === 'OK') {
+        req.flash('success', `Proposal ${outcome.decision === 'ACCEPTED' ? 'accepted' : 'declined'}. The client has been notified.`);
+      } else {
+        req.flash('error', outcome.error);
+      }
+      res.redirect(`/projects/${projectId}#client`);
+    } catch (error) {
+      projectLogger.error('Failed to respond to change proposal', { error: String(error) });
+      next(error);
+    }
+  };
+
+  markFeedbackRead = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const projectId = String(req.params.id);
+      const access = await ProjectService.verifyProjectAccess({ user: req.user, tenantId: req.tenantId, projectId });
+      if (access.project) await ProjectCollaborationService.markFeedbackRead(projectId);
+      res.redirect(`/projects/${projectId}#client`);
+    } catch (error) {
       next(error);
     }
   };

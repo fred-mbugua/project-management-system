@@ -6,22 +6,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <!-- Primary SEO Meta Tags -->
-  <title>
-    <%= typeof title !=='undefined' ? title
-      : 'Free Invoices, Quotation Generator & Project Management System | PM & ERP SaaS' %>
-  </title>
+  <title><%= typeof title !== 'undefined' ? title : 'Free Invoices, Quotation Generator & Project Management System | PM & ERP SaaS' %></title>
   <meta name="title"
     content="<%= typeof title !== 'undefined' ? title : 'Free Invoices, Quotation Generator & Project Management System | PM & ERP SaaS' %>">
   <meta name="description"
     content="<%= typeof metaDescription !== 'undefined' ? metaDescription : 'Invoices and quotations in any currency, payment links by WhatsApp, SMS or email, Gantt charts and calendar sync in one workspace.' %>">
   <meta name="keywords"
     content="<%= typeof metaKeywords !== 'undefined' ? metaKeywords : 'free invoices, free quotations generator, free invoice generator, free project management system, online invoicing software, quotation maker, mpesa billing, erp saas, project tracker' %>">
-  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+  <meta name="robots" content="<%= typeof robots !== 'undefined' && robots ? robots : 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1' %>">
+  <meta name="author" content="Free Style Code Technologies">
   <link rel="canonical"
     href="<%= typeof canonicalUrl !== 'undefined' ? canonicalUrl : 'https://projects.freestylecodetechnologies.com' + (typeof currentPath !== 'undefined' ? currentPath : '') %>">
 
   <!-- Open Graph / Facebook / LinkedIn -->
-  <meta property="og:type" content="website">
+  <meta property="og:type" content="<%= typeof ogType !== 'undefined' && ogType ? ogType : 'website' %>">
+  <% if (typeof articleModified !== 'undefined' && articleModified) { %>
+  <meta property="article:modified_time" content="<%= articleModified %>">
+  <meta property="article:section" content="Help Centre">
+  <% } %>
   <meta property="og:url"
     content="<%= typeof canonicalUrl !== 'undefined' ? canonicalUrl : 'https://projects.freestylecodetechnologies.com/' %>">
   <meta property="og:title"
@@ -29,6 +31,9 @@
   <meta property="og:description"
     content="<%= typeof metaDescription !== 'undefined' ? metaDescription : 'Invoices and quotations in any currency, payment links by WhatsApp, SMS or email, Gantt charts and calendar sync.' %>">
   <meta property="og:image" content="https://projects.freestylecodetechnologies.com/icons/icon-512x512.png">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta property="og:image:alt" content="PM &amp; ERP SaaS logo">
   <meta property="og:site_name" content="FreeStyle Code PM & ERP SaaS">
   <meta property="og:locale" content="en_US">
 
@@ -41,6 +46,7 @@
   <meta name="twitter:description"
     content="<%= typeof metaDescription !== 'undefined' ? metaDescription : 'Invoices and quotations in any currency, payment links by WhatsApp, SMS or email, Gantt charts and calendar sync.' %>">
   <meta name="twitter:image" content="https://projects.freestylecodetechnologies.com/icons/icon-512x512.png">
+  <meta name="twitter:image:alt" content="PM &amp; ERP SaaS logo">
 
   <!-- PWA & Mobile Meta Tags -->
   <meta name="theme-color" content="#c85206">
@@ -108,6 +114,12 @@
       <%- JSON.stringify(faqSchema) %>
     </script>
     <% } %>
+
+  <% if (typeof structuredData !== 'undefined' && Array.isArray(structuredData)) { structuredData.forEach(function (sd) { %>
+  <script type="application/ld+json"><%- JSON.stringify(sd).replace(/</g, '\\u003c') %></script>
+  <% }) } %>
+
+  <%- typeof style !== 'undefined' ? style : '' %>
 </head>
 
 <body data-pricing-currency="<%= typeof pricingCurrency !== 'undefined' && pricingCurrency === 'USD' ? 'USD' : 'KES' %>" data-needs-tz-hint="<%= typeof needsTimezoneCurrencyHint !== 'undefined' && needsTimezoneCurrencyHint ? 'true' : 'false' %>">
@@ -138,7 +150,9 @@
           <li><a href="/pricing"
               class="nav-link <%= typeof activePage !== 'undefined' && activePage === 'pricing' ? 'active' : '' %>">Pricing</a>
           </li>
-          <li><a href="/#faq" class="nav-link">FAQ</a></li>
+          <li><a href="/docs"
+              class="nav-link <%= typeof activePage !== 'undefined' && activePage === 'docs' ? 'active' : '' %>">Help</a>
+          </li>
         </ul>
       </nav>
 
@@ -174,6 +188,9 @@
             class="<%= typeof activePage !== 'undefined' && activePage === 'pricing' ? 'active' : '' %>">Pricing</a>
         </li>
         <li><a href="/#faq">FAQ</a></li>
+        <li><a href="/docs"
+            class="<%= typeof activePage !== 'undefined' && activePage === 'docs' ? 'active' : '' %>">Help centre</a>
+        </li>
       </ul>
       <div class="mobile-nav-actions">
         <% if (locals.isAuthenticated) { %>
@@ -231,6 +248,17 @@
       </div>
 
       <div>
+        <h3 class="footer-col-title">Help</h3>
+        <ul class="footer-links">
+          <li><a href="/docs" class="footer-link">Help centre &amp; docs</a></li>
+          <li><a href="/docs/getting-started/quick-start-checklist" class="footer-link">Getting started</a></li>
+          <li><a href="/docs/invoicing" class="footer-link">Invoicing guides</a></li>
+          <li><a href="/docs/payments/connect-mpesa-daraja" class="footer-link">M-Pesa setup</a></li>
+          <li><a href="/docs/troubleshooting/faq" class="footer-link">FAQ</a></li>
+        </ul>
+      </div>
+
+      <div>
         <h3 class="footer-col-title">Platform</h3>
         <ul class="footer-links">
           <li><a href="/auth/login" class="footer-link">Sign in</a></li>
@@ -264,6 +292,7 @@
 
   <!-- Mobile Navigation & FAQ Accordion Script -->
   <script src="/js/landing.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
+  <%- typeof script !== 'undefined' ? script : '' %>
 </body>
 
 </html>

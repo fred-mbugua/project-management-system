@@ -5,9 +5,9 @@
  * ══════════════════════════════════════════════════════════════════════
  */
 
-const CACHE_NAME = 'pm-erp-v16';
-const STATIC_CACHE = 'pm-erp-static-v16';
-const DYNAMIC_CACHE = 'pm-erp-dynamic-v16';
+const CACHE_NAME = 'pm-erp-v17';
+const STATIC_CACHE = 'pm-erp-static-v17';
+const DYNAMIC_CACHE = 'pm-erp-dynamic-v17';
 
 // Static assets to pre-cache on install
 const PRECACHE_ASSETS = [

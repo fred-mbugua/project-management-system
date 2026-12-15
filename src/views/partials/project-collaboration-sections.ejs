@@ -1,0 +1,204 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Project Access & Invites, and Client Feedback (staff view)
+     Included from pages/projects/show.ejs; expects the collab* locals
+     defined at the top of that page.
+     ═══════════════════════════════════════════════════════════════════ -->
+
+<!-- ── Access: people, invitations, participation log ───────── -->
+<section class="card proj-section" data-section="access">
+  <div class="proj-card-header">
+    <div class="proj-card-heading">
+      <h2 class="card-title">People with access</h2>
+      <span class="proj-card-meta"><%= collabParticipants.length %> people · <%= collabClients.length %> client<%= collabClients.length === 1 ? '' : 's' %></span>
+    </div>
+    <div class="proj-card-actions">
+      <button type="button" class="btn btn-secondary btn-xs" data-open-modal="modalInvitePeople" data-invite-role="CLIENT" data-invite-email="<%= collab.clientInviteEmail %>">
+        <i class="uil uil-user-square"></i> <span>Invite client</span>
+      </button>
+      <button type="button" class="btn btn-primary btn-xs" data-open-modal="modalInvitePeople" data-invite-role="MEMBER">
+        <i class="uil uil-envelope-add"></i> <span>Invite by email</span>
+      </button>
+    </div>
+  </div>
+
+  <% if (collabParticipants.length === 0) { %>
+    <div class="proj-empty-inline"><p class="proj-empty-sub">Nobody has been added yet. Invite your team or the client by email.</p></div>
+  <% } else { %>
+    <ul class="proj-item-list">
+      <% collabParticipants.forEach(function(p) { %>
+        <% const pName = ((p.first_name || '') + ' ' + (p.last_name || '')).trim() || p.email; %>
+        <li class="proj-item-row">
+          <div class="proj-item-main">
+            <div class="proj-item-text">
+              <div class="proj-item-title-row">
+                <strong class="proj-item-title"><%= pName %></strong>
+                <% if (p.access_role === 'CLIENT') { %>
+                  <span class="badge badge-warning proj-badge-compact">Client · comment only</span>
+                <% } else { %>
+                  <span class="badge badge-info proj-badge-compact"><%= p.role_in_project || 'Contributor' %></span>
+                <% } %>
+                <% if (p.is_external) { %><span class="badge badge-subtle proj-badge-compact" title="<%= p.user_tenant_name || 'No organization' %>">External</span><% } %>
+              </div>
+              <div class="proj-item-sub">
+                <span><%= p.email %></span>
+                <span> · joined <%= collabDateTime(p.joined_at) %></span>
+                <span> · <%= p.last_active_at ? ('last seen ' + collabDateTime(p.last_active_at)) : 'not visited yet' %></span>
+              </div>
+            </div>
+          </div>
+          <div class="proj-item-actions">
+            <form id="revokeAccessForm-<%= p.user_id %>" action="/projects/<%= project.id %>/members/<%= p.user_id %>/delete" method="POST" class="inline-form">
+              <input type="hidden" name="returnTab" value="access">
+              <button type="button" class="btn btn-xs btn-ghost-danger" title="Remove access"
+                data-confirm-form="revokeAccessForm-<%= p.user_id %>"
+                data-confirm-title="Remove access"
+                data-confirm-message="Remove <%= pName %> from this project? They will lose access immediately."
+                data-confirm-label="Remove">
+                <i class="uil uil-user-minus"></i>
+              </button>
+            </form>
+          </div>
+        </li>
+      <% }); %>
+    </ul>
+  <% } %>
+</section>
+
+<section class="card proj-section" data-section="access">
+  <div class="proj-card-header">
+    <div class="proj-card-heading">
+      <h2 class="card-title">Invitation history</h2>
+      <span class="proj-card-meta"><%= collabPendingInvites.length %> pending · <%= collabInvites.length %> total</span>
+    </div>
+  </div>
+  <% if (collabInvites.length === 0) { %>
+    <div class="proj-empty-inline"><p class="proj-empty-sub">No invitations sent yet.</p></div>
+  <% } else { %>
+    <div class="table-responsive">
+      <table class="table">
+        <thead><tr><th>Email</th><th>Access</th><th>Status</th><th>Invited</th><th>Outcome</th><th></th></tr></thead>
+        <tbody>
+          <% collabInvites.forEach(function(inv) { %>
+            <tr>
+              <td><strong><%= inv.email %></strong></td>
+              <td><%= inv.access_role === 'CLIENT' ? 'Client' : (inv.role_in_project || 'Member') %></td>
+              <td><span class="badge <%= collabStatusBadge(inv.display_status) %>"><%= humanize(inv.display_status) %></span></td>
+              <td class="text-xs">
+                <%= collabDateTime(inv.created_at) %><% if (inv.inviter_name) { %><br>by <%= inv.inviter_name %><% } %>
+                <% if (inv.send_count > 1) { %><br>sent <%= inv.send_count %> times<% } %>
+              </td>
+              <td class="text-xs">
+                <% if (inv.display_status === 'ACCEPTED') { %>Accepted <%= collabDateTime(inv.accepted_at) %>
+                <% } else if (inv.display_status === 'DECLINED') { %>Declined <%= collabDateTime(inv.declined_at) %>
+                <% } else if (inv.display_status === 'REVOKED') { %>Revoked <%= collabDateTime(inv.revoked_at) %><% if (inv.revoker_name) { %> by <%= inv.revoker_name %><% } %>
+                <% } else if (inv.display_status === 'EXPIRED') { %>Expired <%= collabDateTime(inv.expires_at) %>
+                <% } else { %>Expires <%= collabDateTime(inv.expires_at) %><% } %>
+              </td>
+              <td class="collab-invite-actions">
+                <% if (inv.display_status === 'PENDING' && inv.link) { %>
+                  <button type="button" class="btn btn-secondary btn-xs" data-copy-text="<%= inv.link %>" title="Copy invite link to share it yourself">
+                    <i class="uil uil-link"></i> <span>Copy link</span>
+                  </button>
+                <% } %>
+                <% if (inv.display_status === 'PENDING' || inv.display_status === 'EXPIRED') { %>
+                  <form action="/projects/<%= project.id %>/invites/<%= inv.id %>/resend" method="POST" class="inline-form">
+                    <button type="submit" class="btn btn-secondary btn-xs" title="Email the invitation again and extend it"><i class="uil uil-redo"></i> <span>Resend</span></button>
+                  </form>
+                  <form id="revokeInviteForm-<%= inv.id %>" action="/projects/<%= project.id %>/invites/<%= inv.id %>/revoke" method="POST" class="inline-form">
+                    <button type="button" class="btn btn-ghost-danger btn-xs"
+                      data-confirm-form="revokeInviteForm-<%= inv.id %>"
+                      data-confirm-title="Revoke invitation"
+                      data-confirm-message="Revoke the invitation for <%= inv.email %>? The link will stop working."
+                      data-confirm-label="Revoke">
+                      <i class="uil uil-ban"></i> <span>Revoke</span>
+                    </button>
+                  </form>
+                <% } %>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>
+
+<section class="card proj-section" data-section="access">
+  <div class="proj-card-header">
+    <div class="proj-card-heading">
+      <h2 class="card-title">Participation log</h2>
+      <span class="proj-card-meta">Invites, joins, removals and client activity</span>
+    </div>
+  </div>
+  <% if (collabActivity.length === 0) { %>
+    <div class="proj-empty-inline"><p class="proj-empty-sub">No activity recorded yet.</p></div>
+  <% } else { %>
+    <ol class="collab-timeline">
+      <% collabActivity.forEach(function(a) { %>
+        <li class="collab-timeline-item">
+          <span class="badge badge-subtle proj-badge-compact"><%= a.label %></span>
+          <span class="text-sm"><%= a.description %></span>
+          <span class="text-xs text-muted"><%= collabDateTime(a.created_at) %><% if (a.actor_name) { %> · <%= a.actor_name %><% } %></span>
+        </li>
+      <% }); %>
+    </ol>
+  <% } %>
+</section>
+
+<!-- ── Client feedback: notes, milestone notes, change proposals ── -->
+<section class="card proj-section" data-section="client">
+  <div class="proj-card-header">
+    <div class="proj-card-heading">
+      <h2 class="card-title">Client notes &amp; change proposals</h2>
+      <span class="proj-card-meta">Only visible to tenant admins and project managers</span>
+    </div>
+    <% if (collab.unreadFeedbackCount > 0) { %>
+      <div class="proj-card-actions">
+        <form action="/projects/<%= project.id %>/feedback/mark-read" method="POST" class="inline-form">
+          <button type="submit" class="btn btn-secondary btn-xs"><i class="uil uil-check"></i> <span>Mark all as read</span></button>
+        </form>
+      </div>
+    <% } %>
+  </div>
+  <% if (collabFeedback.length === 0) { %>
+    <div class="proj-empty-inline">
+      <p class="proj-empty-sub">
+        <%= collabClients.length ? 'The client has not posted anything yet.' : 'Invite the client from the Access & invites tab. They can leave notes on the project and its milestones, and propose changes.' %>
+      </p>
+    </div>
+  <% } else { %>
+    <ul class="proj-item-list">
+      <% collabFeedback.forEach(function(f) { %>
+        <% const author = ((f.author_first_name || '') + ' ' + (f.author_last_name || '')).trim() || f.author_email || 'Client'; %>
+        <li class="proj-item-row collab-feedback-row<%= f.read_at ? '' : ' is-unread' %>">
+          <div class="proj-item-text">
+            <div class="proj-item-title-row">
+              <% if (f.kind === 'CHANGE_REQUEST') { %>
+                <span class="badge <%= collabStatusBadge(f.status) %> proj-badge-compact">Proposal · <%= humanize(f.status) %></span>
+                <strong class="proj-item-title"><%= f.title %></strong>
+              <% } else { %>
+                <span class="badge badge-subtle proj-badge-compact"><%= f.task_id ? 'Milestone note' : 'Note' %></span>
+              <% } %>
+              <% if (f.task_title) { %><span class="text-xs text-muted">on <%= f.task_title %></span><% } %>
+              <% if (!f.read_at) { %><span class="badge badge-info proj-badge-compact">New</span><% } %>
+            </div>
+            <div class="proj-item-sub"><span><%= author %> · <%= collabDateTime(f.created_at) %></span></div>
+            <p class="text-sm collab-feedback-body"><%= f.body %></p>
+            <% if (f.response) { %>
+              <p class="collab-response"><strong><%= ((f.responder_first_name || '') + ' ' + (f.responder_last_name || '')).trim() || 'Team' %>:</strong> <%= f.response %></p>
+            <% } %>
+            <% if (f.kind === 'CHANGE_REQUEST' && f.status === 'OPEN') { %>
+              <form action="/projects/<%= project.id %>/feedback/<%= f.id %>/respond" method="POST" class="form-stack collab-respond-form">
+                <textarea class="form-input" name="response" rows="2" maxlength="5000" placeholder="Reply to the client (optional)"></textarea>
+                <div class="flex gap-2">
+                  <button type="submit" name="decision" value="ACCEPTED" class="btn btn-primary btn-xs"><i class="uil uil-check"></i> <span>Accept</span></button>
+                  <button type="submit" name="decision" value="DECLINED" class="btn btn-secondary btn-xs"><i class="uil uil-times"></i> <span>Decline</span></button>
+                </div>
+              </form>
+            <% } %>
+          </div>
+        </li>
+      <% }); %>
+    </ul>
+  <% } %>
+</section>

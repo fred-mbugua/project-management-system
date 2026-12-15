@@ -1,0 +1,55 @@
+<link rel="stylesheet" href="/css/docs.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1.0' %>">
+
+<div class="wrap docs-layout docs-layout-2col">
+  <aside class="docs-sidebar">
+    <%- include('../../partials/docs/nav') %>
+  </aside>
+
+  <div class="docs-main">
+    <%- include('../../partials/docs/breadcrumbs') %>
+    <header class="docs-page-head">
+      <h1 class="docs-title"><%= query ? 'Search results' : 'Search the help centre' %></h1>
+    </header>
+
+    <%- include('../../partials/docs/search-box', { size: 'lg', inputId: 'docsPageSearch', value: query }) %>
+
+    <% if (query) { %>
+      <p class="docs-search-summary" role="status">
+        <%= results.length %> result<%= results.length === 1 ? '' : 's' %> for <strong>“<%= query %>”</strong>
+      </p>
+      <% if (results.length) { %>
+        <ul class="docs-search-page-results">
+          <% results.forEach(function (r) { %>
+            <li>
+              <a href="<%= r.url %>">
+                <span class="docs-related-cat"><%= r.category %></span>
+                <span class="docs-search-page-title"><%= r.title %></span>
+                <span class="docs-search-page-snippet"><%- r.snippet || r.description %></span>
+              </a>
+            </li>
+          <% }) %>
+        </ul>
+      <% } else { %>
+        <div class="docs-empty">
+          <i class="uil uil-search-alt" aria-hidden="true"></i>
+          <p>No guides matched your search. Try fewer or different words, or browse a popular guide below.</p>
+        </div>
+      <% } %>
+    <% } %>
+
+    <% if (!query || !results.length) { %>
+      <section class="docs-related">
+        <h2 class="docs-related-title">Popular guides</h2>
+        <ul>
+          <% popular.forEach(function (r) { %>
+            <li><a href="<%= r.url %>"><span class="docs-related-cat"><%= r.categoryTitle %></span><span class="docs-related-name"><%= r.title %></span></a></li>
+          <% }) %>
+        </ul>
+      </section>
+    <% } %>
+
+    <%- include('../../partials/docs/support') %>
+  </div>
+</div>
+
+<script src="/js/docs.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1.0' %>" defer></script>

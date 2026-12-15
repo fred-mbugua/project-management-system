@@ -9,7 +9,7 @@
 
 import logger from '../utils/logger';
 import { formatCurrency } from '../utils/currencies';
-import { resolveUserPermissions } from '../middleware/rbac';
+import { resolveUserPermissions, hasModulePermission } from '../middleware/rbac';
 import { UserRole } from '../models/types';
 import {
   UserNotificationModel,
@@ -20,6 +20,7 @@ import {
   TypeChannelSetting,
 } from '../models/userNotification.model';
 import { PushService } from './push.service';
+import { ProjectParticipantModel, ProjectWorkspaceModel, ProjectFeedbackModel } from '../models/projectCollaboration.model';
 
 const notifLogger = logger.child('UserNotifications');
 
@@ -33,6 +34,10 @@ export type NotificationType =
   | 'TASK_ASSIGNED'
   | 'TASK_DUE_REMINDER'
   | 'PROJECT_DEADLINE_REMINDER'
+  | 'PROJECT_INVITE'
+  | 'PROJECT_PROGRESS'
+  | 'CLIENT_INVOICE'
+  | 'CLIENT_FEEDBACK'
   | 'SYSTEM';
 
 export interface NotificationTypeInfo {
@@ -88,6 +93,42 @@ export const NOTIFICATION_TYPES: NotificationTypeInfo[] = [
     description: '7 days and 1 day before a project ends, and daily for up to 3 days once overdue.',
     icon: 'uil-calendar-alt',
     audience: 'Tenant owners and project members',
+    defaults: { inApp: true, push: true },
+    configurable: true,
+  },
+  {
+    type: 'PROJECT_INVITE',
+    label: 'Project invitations',
+    description: 'Someone invites you to a project, or someone accepts an invitation you sent.',
+    icon: 'uil-envelope-add',
+    audience: 'The invitee and the person who invited them',
+    defaults: { inApp: true, push: true },
+    configurable: true,
+  },
+  {
+    type: 'PROJECT_PROGRESS',
+    label: 'Project progress (clients)',
+    description: 'A milestone changes status or the project moves to a new stage, on a project you follow as a client.',
+    icon: 'uil-chart-growth',
+    audience: 'Clients following the project',
+    defaults: { inApp: true, push: true },
+    configurable: true,
+  },
+  {
+    type: 'CLIENT_INVOICE',
+    label: 'Invoices & payments (clients)',
+    description: 'A new invoice is issued for your project, an invoice is due or overdue, or your payment is received.',
+    icon: 'uil-invoice',
+    audience: 'Clients following the project',
+    defaults: { inApp: true, push: true },
+    configurable: true,
+  },
+  {
+    type: 'CLIENT_FEEDBACK',
+    label: 'Client notes & change proposals',
+    description: 'A client leaves a note, a milestone note or proposes a change on a project.',
+    icon: 'uil-comment-alt-message',
+    audience: 'Tenant owners and project managers',
     defaults: { inApp: true, push: true },
     configurable: true,
   },
@@ -322,6 +363,22 @@ export class UserNotificationService {
         entityId: invoice.id,
         dedupeKey: params.paymentId ? `payment:${params.paymentId}` : `invoice-paid:${invoice.id}`,
       });
+
+      if (invoice.project_id) {
+        const clientIds = await ProjectParticipantModel.findClientUserIds(invoice.project_id);
+        await this.notifyUsers(clientIds, {
+          tenantId: params.tenantId,
+          type: 'CLIENT_INVOICE',
+          title: fullyPaid ? `Invoice ${invoice.invoice_number} paid in full` : `Payment received: ${amountText}`,
+          body: fullyPaid
+            ? `Thank you. Invoice ${invoice.invoice_number} is fully paid. Your receipt is ready to download.`
+            : `We received ${amountText} on invoice ${invoice.invoice_number}. Balance due: ${formatCurrency(invoice.balance_due, invoice.currency)}.`,
+          url: `/workspace/projects/${invoice.project_id}#billing`,
+          entityType: 'invoice',
+          entityId: invoice.id,
+          dedupeKey: params.paymentId ? `client-payment:${params.paymentId}` : `client-invoice-paid:${invoice.id}`,
+        });
+      }
     } catch (err: any) {
       notifLogger.warn('Payment notification failed', { invoiceId: params.invoiceId, error: err?.message });
     }
@@ -354,6 +411,21 @@ export class UserNotificationService {
         entityId: params.invoiceId,
         dedupeKey: `recurring-invoice:${params.invoiceId}`,
       });
+
+      const invoice = await NotificationLookupModel.findInvoiceSummary(params.invoiceId);
+      if (invoice?.project_id) {
+        const clientIds = await ProjectParticipantModel.findClientUserIds(invoice.project_id);
+        await this.notifyUsers(clientIds, {
+          tenantId: params.tenantId,
+          type: 'CLIENT_INVOICE',
+          title: `New invoice ${params.invoiceNumber}`,
+          body: `${formatCurrency(params.totalAmount, params.currency)} due ${dateLabel(params.dueDate)}. Open the project to pay or download it.`,
+          url: `/workspace/projects/${invoice.project_id}#billing`,
+          entityType: 'invoice',
+          entityId: params.invoiceId,
+          dedupeKey: `client-new-invoice:${params.invoiceId}`,
+        });
+      }
     } catch (err: any) {
       notifLogger.warn('Recurring invoice notification failed', { invoiceId: params.invoiceId, error: err?.message });
     }
@@ -378,6 +450,98 @@ export class UserNotificationService {
       });
     } catch (err: any) {
       notifLogger.warn('Task assignment notification failed', { taskId: params.taskId, error: err?.message });
+    }
+  }
+
+  /**
+   * Tell the project's clients that work moved forward: a milestone changed status,
+   * or the project itself moved to a new stage. Progress-percentage nudges are not sent.
+   */
+  static async onProjectProgress(params: {
+    projectId: string;
+    taskId?: string | null;
+    fromStatus: string | null;
+    toStatus: string;
+    actorId?: string | null;
+  }): Promise<void> {
+    try {
+      if (params.fromStatus === params.toStatus) return;
+      const project = await ProjectWorkspaceModel.findProjectWithTenant(params.projectId);
+      if (!project) return;
+      const clientIds = (await ProjectParticipantModel.findClientUserIds(params.projectId)).filter(
+        (id) => id !== params.actorId
+      );
+      if (clientIds.length === 0) return;
+
+      const label = (s: string) => String(s || '').replace(/_/g, ' ').toLowerCase();
+      let title: string;
+      let body: string;
+      let entityType = 'project';
+      let entityId = project.id;
+
+      if (params.taskId) {
+        const task = await ProjectWorkspaceModel.findTask(params.taskId, params.projectId);
+        if (!task) return;
+        entityType = 'task';
+        entityId = task.id;
+        if (params.toStatus === 'COMPLETED') {
+          title = `Milestone completed: ${task.title}`;
+          body = `${task.title} on ${project.name} is complete.`;
+        } else {
+          title = `Milestone update: ${task.title}`;
+          body = `${task.title} on ${project.name} moved to ${label(params.toStatus)}.`;
+        }
+      } else {
+        title = `${project.name} is now ${label(params.toStatus)}`;
+        body = `The project moved from ${label(params.fromStatus || 'new')} to ${label(params.toStatus)}.`;
+      }
+
+      await this.notifyUsers(clientIds, {
+        tenantId: project.tenant_id,
+        type: 'PROJECT_PROGRESS',
+        title,
+        body,
+        url: `/workspace/projects/${project.id}`,
+        entityType,
+        entityId,
+        dedupeKey: `progress:${entityId}:${params.toStatus}:${dayKey()}`,
+      });
+    } catch (err: any) {
+      notifLogger.warn('Project progress notification failed', { projectId: params.projectId, error: err?.message });
+    }
+  }
+
+  /** Alert the people who manage a project that a client left a note or proposed a change. */
+  static async onClientFeedback(params: { projectId: string; feedbackId: string }): Promise<void> {
+    try {
+      const project = await ProjectWorkspaceModel.findProjectWithTenant(params.projectId);
+      const feedback = await ProjectFeedbackModel.findForProject(params.feedbackId, params.projectId);
+      if (!project || !feedback) return;
+
+      const tenantUsers = await NotificationLookupModel.findActiveTenantUsers(project.tenant_id);
+      const memberIds = new Set(await NotificationLookupModel.findActiveProjectMemberIds(project.id));
+      const recipients = tenantUsers
+        .filter((u) => {
+          if (u.role === UserRole.TENANT_OWNER) return true;
+          const user = { role: u.role, permissions: resolveUserPermissions(u.role as UserRole, u.permissions) } as any;
+          return hasModulePermission(user, 'projects', 'manage') && memberIds.has(u.id);
+        })
+        .map((u) => u.id);
+
+      const isProposal = feedback.kind === 'CHANGE_REQUEST';
+      const snippet = String(feedback.title || feedback.body || '').slice(0, 140);
+      await this.notifyUsers(recipients, {
+        tenantId: project.tenant_id,
+        type: 'CLIENT_FEEDBACK',
+        title: isProposal ? `Change proposed on ${project.name}` : `Client note on ${project.name}`,
+        body: snippet,
+        url: `/projects/${project.id}#client`,
+        entityType: 'project_feedback',
+        entityId: feedback.id,
+        dedupeKey: `client-feedback:${feedback.id}`,
+      });
+    } catch (err: any) {
+      notifLogger.warn('Client feedback notification failed', { projectId: params.projectId, error: err?.message });
     }
   }
 
@@ -463,6 +627,26 @@ export class UserNotificationService {
           dedupeKey: `project-deadline:${p.id}:${endIso}:${stage}`,
         });
         projectReminders += outcomes.filter((o) => o.stored || o.pushed).length;
+      }
+
+      // Clients: project invoices due within 3 days, then daily while overdue (up to 7 days)
+      const dueInvoices = await NotificationLookupModel.findClientInvoiceDueReminders(3, 7);
+      for (const inv of dueInvoices) {
+        const due = new Date(inv.due_date);
+        const overdue = due.getTime() < now.getTime();
+        const balance = formatCurrency(inv.balance_due ?? inv.total_amount, inv.currency);
+        const outcome = await this.notifyUser(inv.user_id, {
+          tenantId: inv.tenant_id,
+          type: 'CLIENT_INVOICE',
+          title: overdue ? `Invoice ${inv.invoice_number} is overdue` : `Invoice ${inv.invoice_number} is due ${dateLabel(due)}`,
+          body: `${balance} outstanding on ${inv.project_name} (${inv.tenant_name}). Pay securely from the project workspace.`,
+          url: `/workspace/projects/${inv.project_id}#billing`,
+          entityType: 'invoice',
+          entityId: inv.invoice_id,
+          // At most one reminder per invoice per day
+          dedupeKey: `client-invoice-due:${inv.invoice_id}:${dayKey(now)}`,
+        });
+        if (outcome.stored || outcome.pushed) projectReminders++;
       }
     } catch (err: any) {
       notifLogger.error('Deadline reminder sweep failed', { error: err?.message });

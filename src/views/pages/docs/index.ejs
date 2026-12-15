@@ -1,0 +1,71 @@
+<link rel="stylesheet" href="/css/docs.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1.0' %>">
+
+<section class="docs-hero">
+  <div class="wrap">
+    <%- include('../../partials/docs/breadcrumbs') %>
+    <span class="page-kicker">Help centre</span>
+    <h1 class="docs-hero-title">How can we help?</h1>
+    <p class="docs-hero-desc">
+      <%= articleCount %> step-by-step guides for invoicing, payments, projects and every other workflow in PM &amp; ERP SaaS.
+    </p>
+    <%- include('../../partials/docs/search-box', { size: 'lg', inputId: 'docsHeroSearch' }) %>
+    <p class="docs-hero-suggest">
+      Popular:
+      <a href="/docs/invoicing/create-an-invoice">Create an invoice</a>
+      <a href="/docs/payments/connect-mpesa-daraja">Connect M-Pesa</a>
+      <a href="/docs/invoicing/record-a-payment">Record a payment</a>
+      <a href="/docs/projects/gantt-chart">Gantt chart</a>
+    </p>
+  </div>
+</section>
+
+<section class="docs-section">
+  <div class="wrap">
+    <div class="docs-section-head">
+      <h2 class="docs-section-title">Browse by topic</h2>
+    </div>
+    <div class="docs-category-grid">
+      <% categories.forEach(function (cat) { %>
+        <article class="docs-category-card">
+          <div class="docs-category-icon"><i class="uil uil-<%= cat.icon %>" aria-hidden="true"></i></div>
+          <h3><a href="<%= cat.url %>" class="docs-stretched-link"><%= cat.title %></a></h3>
+          <p><%= cat.description %></p>
+          <ul class="docs-category-links">
+            <% cat.articles.slice(0, 4).forEach(function (a) { %>
+              <li><a href="<%= a.url %>"><%= a.title %></a></li>
+            <% }) %>
+          </ul>
+          <span class="docs-category-count"><%= cat.articles.length %> guide<%= cat.articles.length === 1 ? '' : 's' %> <i class="uil uil-arrow-right" aria-hidden="true"></i></span>
+        </article>
+      <% }) %>
+    </div>
+  </div>
+</section>
+
+<section class="docs-section docs-section-alt">
+  <div class="wrap">
+    <div class="docs-section-head">
+      <h2 class="docs-section-title">Most popular guides</h2>
+      <p class="docs-section-desc">The workflows people look up most often.</p>
+    </div>
+    <ol class="docs-popular-list">
+      <% popular.forEach(function (a) { %>
+        <li>
+          <a href="<%= a.url %>">
+            <span class="docs-popular-cat"><%= a.categoryTitle %></span>
+            <span class="docs-popular-title"><%= a.title %></span>
+            <span class="docs-popular-desc"><%= a.description %></span>
+          </a>
+        </li>
+      <% }) %>
+    </ol>
+  </div>
+</section>
+
+<section class="docs-section">
+  <div class="wrap">
+    <%- include('../../partials/docs/support') %>
+  </div>
+</section>
+
+<script src="/js/docs.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1.0' %>" defer></script>

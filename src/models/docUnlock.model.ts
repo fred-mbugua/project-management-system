@@ -146,16 +146,19 @@ export class DocUnlockModel {
     amount: number;
     phoneNumber: string;
     checkoutRequestId: string;
+    /** Platform SMS charges included in `amount` (pay-per-document tenants). */
+    smsChargesAmount?: number;
   }): Promise<void> {
     const { table } = resolveDocTable(params.docType);
+    const hasSms = (params.smsChargesAmount || 0) > 0;
     await withTransaction(async (client) => {
       await client.query(
         `INSERT INTO document_unlock_payments (
            id, tenant_id, user_id, doc_type, doc_id, doc_number,
-           amount, phone_number, checkout_request_id, payment_method, status, created_at, updated_at
+           amount, phone_number, checkout_request_id, payment_method, status, created_at, updated_at${hasSms ? ', sms_charges_amount' : ''}
          ) VALUES (
            gen_random_uuid()::text, $1, $2, $3, $4, $5,
-           $6, $7, $8, 'MPESA_STK', 'PENDING', NOW(), NOW()
+           $6, $7, $8, 'MPESA_STK', 'PENDING', NOW(), NOW()${hasSms ? ', $9' : ''}
          )`,
         [
           params.tenantId,
@@ -166,6 +169,7 @@ export class DocUnlockModel {
           params.amount,
           params.phoneNumber,
           params.checkoutRequestId,
+          ...(hasSms ? [params.smsChargesAmount] : []),
         ]
       );
 

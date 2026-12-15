@@ -276,7 +276,7 @@ describe('MaintenanceController - Edit Maintenance Contracts', () => {
     });
     await maintenanceController.update(badDatesCtx.req, badDatesCtx.res, badDatesCtx.next);
     expect(badDatesCtx.res.redirectedTo).toBe('/maintenance/sched-1/edit');
-    expect(badDatesCtx.flashCalls[0].msg).toContain('End Date');
+    expect(badDatesCtx.flashCalls[0].msg).toContain('end date');
   });
 
   test('MaintenanceModel.update scopes query by tenantId when provided', async () => {

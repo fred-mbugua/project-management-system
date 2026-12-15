@@ -65,6 +65,17 @@ import { TenantModel } from '../src/models/tenant.model';
 import { emailService } from '../src/services/email.service';
 import { whatsappService } from '../src/services/whatsapp.service';
 import { formatKES } from '../src/utils/taxCalculator';
+import { resolveDocumentPaymentOptions, buildMpesaPaymentLine } from '../src/utils/paymentOptions';
+
+// View helpers app.ts puts on res.locals for every template
+const viewHelpers = {
+  resolveDocumentPaymentOptions,
+  buildMpesaPaymentLine,
+  humanize: (v: unknown) => {
+    const text = String(v ?? '').replace(/_/g, ' ').trim().toLowerCase();
+    return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
+  },
+};
 
 const mockedQuery = query as jest.MockedFunction<typeof query>;
 const mockedWithTransaction = withTransaction as jest.MockedFunction<typeof withTransaction>;
@@ -475,7 +486,7 @@ describe('ReceiptService Payload Builders & Automatic Dispatch Matrix', () => {
       },
     ]);
 
-    const singleFull = await ReceiptService.handleAutomaticReceiptDispatch({
+    const singleFull = await ReceiptService.processAutomaticReceiptDispatch({
       invoiceId: 'inv-1',
       tenantId: 'ten-1',
       trigger: 'PAYMENT_RECEIVED',
@@ -505,7 +516,7 @@ describe('ReceiptService Payload Builders & Automatic Dispatch Matrix', () => {
       payment_date: new Date(),
     });
 
-    const multiFull = await ReceiptService.handleAutomaticReceiptDispatch({
+    const multiFull = await ReceiptService.processAutomaticReceiptDispatch({
       invoiceId: 'inv-1',
       tenantId: 'ten-1',
       trigger: 'PAYMENT_RECEIVED',
@@ -533,6 +544,7 @@ describe('ReceiptService Payload Builders & Automatic Dispatch Matrix', () => {
       invoiceIsNowPaid: true,
     });
     expect(suppressed.dispatched).toBe(false);
+    expect(suppressed.queued).toBe(false);
     expect(suppressed.outcomes).toHaveLength(0);
   });
 
@@ -562,6 +574,7 @@ describe('Tenant Default Currency in Settings, Invoice & Quotation Creation', ()
     const res = await SettingsService.updateSettings({
       tenantId: 'ten-1',
       isSuperAdmin: false,
+      canManageCredentials: true,
       body: {
         name: 'Acme Global',
         has_currency_setting: '1',
@@ -777,10 +790,11 @@ describe('EJS Views Rendering, Searchable Currency Dropdown & Security Hygiene',
       appUrl: 'https://example.test',
       formatCurrency,
       formatKES,
+      ...viewHelpers,
     });
 
     expect(html).toContain('/invoices/inv-1/receipt');
-    expect(html).toContain('Final Receipt (PDF)');
+    expect(html).toContain('Final receipt (PDF)');
     expect(html).toContain('/invoices/inv-1/payments/pay-1/receipt');
     expect(html).toContain('/invoices/inv-1/payments/pay-2/receipt');
     expect(html).toContain('USD 1,000.00');
@@ -813,6 +827,7 @@ describe('EJS Views Rendering, Searchable Currency Dropdown & Security Hygiene',
       ],
       formatCurrency,
       formatKES,
+      ...viewHelpers,
     });
 
     expect(html).toContain('EUR 600.00');

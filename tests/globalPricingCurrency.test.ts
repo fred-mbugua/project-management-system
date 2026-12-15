@@ -328,7 +328,7 @@ describe('Marketing & Subscription Views Render USD Globally and Align Checkout 
     });
 
     expect(authLayoutUsdHtml).toContain('Invoicing, project tracking, and global billing.');
-    expect(authLayoutUsdHtml).toContain('Global Cards & PayPal');
+    expect(authLayoutUsdHtml).toContain('Pay links by email, WhatsApp or SMS; PayPal, card and bank transfer');
     expect(authLayoutUsdHtml).toContain('data-copy-kes="Invoicing, project tracking, and M-Pesa billing."');
     expect(authLayoutUsdHtml).not.toMatch(/<style\b|\sstyle\s*=|\son[a-z]+\s*=/i);
   });

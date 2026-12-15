@@ -239,8 +239,11 @@
     titleEl.textContent = MONTHS[state.cursor.getMonth()] + ' ' + state.cursor.getFullYear();
   }
 
-  function openEventDetail(ev) {
+  // dayEvents (optional): every item on the same day; when there are several,
+  // the modal shows a switcher so each one can be viewed without closing it.
+  function openEventDetail(ev, dayEvents) {
     state.activeEvent = ev;
+    renderDaySwitcher(ev, dayEvents || []);
     var titleEl = document.getElementById('eventDetailTitle');
     var catEl = document.getElementById('detailCategory');
     var dateEl = document.getElementById('detailDate');
@@ -267,6 +270,32 @@
     }
 
     openModal('modalEventDetail');
+  }
+
+  function renderDaySwitcher(activeEv, dayEvents) {
+    var wrap = document.getElementById('detailDaySwitcher');
+    if (!wrap) return;
+    if (dayEvents.length < 2) {
+      wrap.classList.add('hidden');
+      wrap.replaceChildren();
+      return;
+    }
+    var nodes = dayEvents.map(function (item) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cal-event-chip ' + typeClass(item.type);
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', item === activeEv ? 'true' : 'false');
+      if (item === activeEv) btn.classList.add('is-active');
+      btn.textContent = item.shortTitle || item.title;
+      btn.title = item.title;
+      btn.addEventListener('click', function () {
+        openEventDetail(item, dayEvents);
+      });
+      return btn;
+    });
+    wrap.replaceChildren.apply(wrap, nodes);
+    wrap.classList.remove('hidden');
   }
 
   function renderMonthView(container, filtered) {
@@ -298,8 +327,8 @@
 
     for (var i = 0; i < 42; i++) {
       var cellDate = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
-      var iso = toIsoDate(cellDate);
-      var dayEvents = byDay[iso] || [];
+      let iso = toIsoDate(cellDate);
+      let dayEvents = byDay[iso] || [];
 
       var cell = document.createElement('div');
       cell.className = 'cal-day-cell';
@@ -334,7 +363,7 @@
         chip.addEventListener('click', function (e) {
           e.stopPropagation();
           state.selectedIso = iso;
-          openEventDetail(ev);
+          openEventDetail(ev, dayEvents);
         });
         list.appendChild(chip);
       });
@@ -376,7 +405,7 @@
 
     for (var i = 0; i < 7; i++) {
       var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-      var iso = toIsoDate(d);
+      let iso = toIsoDate(d);
       var col = document.createElement('div');
       col.className = 'cal-week-col';
 
@@ -394,7 +423,7 @@
 
       var body = document.createElement('div');
       body.className = 'cal-week-col-body';
-      var dayEvents = byDay[iso] || [];
+      let dayEvents = byDay[iso] || [];
       if (dayEvents.length === 0) {
         var empty = document.createElement('span');
         empty.className = 'text-xs text-muted';
@@ -415,7 +444,7 @@
           card.appendChild(sub);
           card.addEventListener('click', function () {
             state.selectedIso = iso;
-            openEventDetail(ev);
+            openEventDetail(ev, dayEvents);
           });
           body.appendChild(card);
         });
@@ -467,7 +496,7 @@
 
     var summaryHint = document.createElement('span');
     summaryHint.className = 'cal-year-summary-hint';
-    summaryHint.textContent = 'Click a date to inspect · click a month to open';
+    summaryHint.textContent = 'Click a highlighted date for details · click a month to open';
 
     summaryBar.appendChild(summaryLeft);
     summaryBar.appendChild(summaryHint);
@@ -595,19 +624,24 @@
           dayBtn.appendChild(dotsWrap);
         }
 
-        (function (capturedIso, capturedMonth, capturedDay) {
+        (function (capturedIso, capturedMonth, capturedDay, capturedEvents) {
           dayBtn.addEventListener('click', function () {
             state.selectedIso = capturedIso;
             state.cursor = new Date(year, capturedMonth, capturedDay);
             renderAll();
+            // Days with items open the same detail modal as the month view.
+            if (capturedEvents.length > 0) openEventDetail(capturedEvents[0], capturedEvents);
           });
+          // Double-click jumps to the month view; skipped on days with items,
+          // where the first click already opened the detail modal.
           dayBtn.addEventListener('dblclick', function () {
+            if (capturedEvents.length > 0) return;
             state.selectedIso = capturedIso;
             state.cursor = new Date(year, capturedMonth, capturedDay);
             setActiveView('month');
             fetchEvents();
           });
-        })(iso, m, day);
+        })(iso, m, day, dayEvents);
 
         daysGrid.appendChild(dayBtn);
       }
@@ -769,7 +803,7 @@
       btn.type = 'button';
       btn.className = 'cal-inspector-item ' + typeClass(ev.type);
       btn.addEventListener('click', function () {
-        openEventDetail(ev);
+        openEventDetail(ev, dayEvents);
       });
 
       var top = document.createElement('div');

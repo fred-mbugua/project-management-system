@@ -1,0 +1,35 @@
+<link rel="stylesheet" href="/css/docs.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1.0' %>">
+
+<div class="wrap docs-layout docs-layout-2col">
+  <aside class="docs-sidebar">
+    <%- include('../../partials/docs/search-box', { size: 'sm', inputId: 'docsSideSearch' }) %>
+    <%- include('../../partials/docs/nav', { currentCategorySlug: category.slug }) %>
+  </aside>
+
+  <div class="docs-main">
+    <%- include('../../partials/docs/breadcrumbs') %>
+    <header class="docs-page-head">
+      <div class="docs-category-icon docs-category-icon-lg"><i class="uil uil-<%= category.icon %>" aria-hidden="true"></i></div>
+      <h1 class="docs-title"><%= category.title %></h1>
+      <p class="docs-lead"><%= category.description %></p>
+    </header>
+
+    <ul class="docs-article-list">
+      <% category.articles.forEach(function (a) { %>
+        <li>
+          <a href="<%= a.url %>" class="docs-article-row">
+            <span class="docs-article-row-body">
+              <span class="docs-article-row-title"><%= a.title %></span>
+              <span class="docs-article-row-desc"><%= a.description %></span>
+            </span>
+            <span class="docs-article-row-meta"><%= a.readMinutes %> min read <i class="uil uil-angle-right" aria-hidden="true"></i></span>
+          </a>
+        </li>
+      <% }) %>
+    </ul>
+
+    <%- include('../../partials/docs/support') %>
+  </div>
+</div>
+
+<script src="/js/docs.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1.0' %>" defer></script>

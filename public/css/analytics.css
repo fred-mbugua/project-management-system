@@ -205,3 +205,21 @@
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
+
+/* ── Geography ──────────────────────────────────────────────────────── */
+
+.geo-breadcrumb {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin-top: 8px; font-size: var(--text-sm); color: var(--text-tertiary);
+}
+.geo-breadcrumb a { color: var(--text-link); text-decoration: none; }
+.geo-breadcrumb a:hover { text-decoration: underline; }
+.geo-breadcrumb [aria-current="page"] { color: var(--text-primary); font-weight: 500; }
+
+.geo-search { min-width: 220px; }
+.geo-search .form-input { height: 32px; }
+
+.geo-table .geo-share-col { min-width: 160px; }
+.geo-share { display: grid; grid-template-columns: minmax(60px, 1fr) auto; gap: 8px; align-items: center; }
+.geo-share .meter-track { grid-column: auto; }
+.geo-share-value { font-size: var(--text-sm); color: var(--text-secondary); font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }

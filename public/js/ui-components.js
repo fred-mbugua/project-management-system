@@ -1456,7 +1456,9 @@
               hasStatusCell = true;
             }
           });
-          if (cells.length > 0 && !cells[0].hasAttribute('colspan')) {
+          // Respect a title cell the template already chose; otherwise the first cell is the title
+          var hasPrimaryCell = Array.prototype.some.call(cells, function (c) { return c.classList.contains('cell-primary'); });
+          if (!hasPrimaryCell && cells.length > 0 && !cells[0].hasAttribute('colspan')) {
             cells[0].classList.add('cell-primary');
           }
         });
@@ -1682,6 +1684,8 @@
 
   window.PlatformUI = {
     toast: showToast,
+    ask: function (message, options) { return ConfirmDialog.ask(message, options); },
+    // Older name kept for any cached page script that still calls it.
     confirm: function (message, options) { return ConfirmDialog.ask(message, options); },
     setButtonLoading: setButtonLoading,
     startPageLoading: function () { PageLoader.start(); },

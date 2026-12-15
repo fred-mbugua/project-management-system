@@ -1,0 +1,239 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Project Workspace (clients & invited collaborators)
+     Clients: read-only project view + notes, milestone notes, change
+     proposals, and the project's invoices (pay / download / receipts).
+     Outside collaborators: read-only view + status of their own milestones.
+     ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const isClient = accessKind === 'CLIENT';
+  const taskList = Array.isArray(tasks) ? tasks : [];
+  const docList = Array.isArray(documents) ? documents : [];
+  const invoiceList = Array.isArray(invoices) ? invoices : [];
+  const feedbackList = Array.isArray(feedback) ? feedback : [];
+  const proposals = feedbackList.filter(function(f) { return f.kind === 'CHANGE_REQUEST'; });
+  const projectNotes = feedbackList.filter(function(f) { return f.kind === 'NOTE' && !f.task_id; });
+  const done = taskList.filter(function(t) { return t.status === 'COMPLETED'; }).length;
+  const pct = taskList.length ? Math.round((done / taskList.length) * 100) : 0;
+  const outstanding = invoiceList.reduce(function(sum, i) { return i.status === 'PAID' ? sum : sum + (parseFloat(i.balance_due) || 0); }, 0);
+  const outstandingCurrency = (invoiceList.find(function(i) { return i.status !== 'PAID'; }) || {}).currency || 'KES';
+  const statuses = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'BLOCKED', 'COMPLETED'];
+  function fmtDate(v) {
+    if (!v) return '—';
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function fmtDateTime(v) {
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+  function statusBadge(s) {
+    return { COMPLETED: 'badge-success', IN_PROGRESS: 'badge-info', IN_REVIEW: 'badge-info', BLOCKED: 'badge-danger', PAID: 'badge-success', OVERDUE: 'badge-danger', PARTIALLY_PAID: 'badge-warning', OPEN: 'badge-warning', ACCEPTED: 'badge-success', DECLINED: 'badge-danger' }[s] || 'badge-subtle';
+  }
+  function fmtSize(b) {
+    const n = Number(b) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(0) + ' KB';
+    return (n / 1048576).toFixed(1) + ' MB';
+  }
+%>
+<link rel="stylesheet" href="/css/project-collab.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+
+<div class="workspace-project" data-ws-root>
+  <div class="page-header">
+    <div class="page-title-group">
+      <a href="/workspace" class="btn btn-sm btn-secondary mb-2"><i class="uil uil-arrow-left"></i> <span>Shared projects</span></a>
+      <h1 class="page-title"><%= project.name %></h1>
+      <p class="page-subtitle">
+        <%= project.tenant_name %> · <%= project.code %> ·
+        <span class="badge <%= statusBadge(project.status) %>"><%= humanize(project.status) %></span>
+        <span class="badge <%= isClient ? 'badge-warning' : 'badge-info' %>"><%= isClient ? 'You are the client' : ('You are ' + ((membership && membership.role_in_project) || 'a member')) %></span>
+      </p>
+    </div>
+  </div>
+
+  <div class="ws-stats">
+    <div class="card ws-stat"><span class="ws-stat-label">Progress</span><strong class="ws-stat-value"><%= pct %>%</strong>
+      <div class="collab-progress"><div class="collab-progress-bar collab-pct-<%= Math.round(pct / 5) * 5 %>"></div></div>
+    </div>
+    <div class="card ws-stat"><span class="ws-stat-label">Milestones</span><strong class="ws-stat-value"><%= done %> / <%= taskList.length %></strong><span class="text-xs text-muted">complete</span></div>
+    <div class="card ws-stat"><span class="ws-stat-label">Timeline</span><strong class="ws-stat-value ws-stat-sm"><%= fmtDate(project.start_date) %> – <%= fmtDate(project.end_date) %></strong></div>
+    <% if (isClient) { %>
+      <div class="card ws-stat"><span class="ws-stat-label">Outstanding</span><strong class="ws-stat-value"><%= formatCurrency(outstanding, outstandingCurrency) %></strong><span class="text-xs text-muted"><%= invoiceList.length %> invoice<%= invoiceList.length === 1 ? '' : 's' %></span></div>
+    <% } %>
+  </div>
+
+  <nav class="proj-tabs" role="tablist" aria-label="Project sections">
+    <button type="button" class="proj-tab is-active" role="tab" data-ws-tab="milestones"><span>Milestones</span><span class="proj-tab-count"><%= taskList.length %></span></button>
+    <% if (isClient) { %>
+      <button type="button" class="proj-tab" role="tab" data-ws-tab="billing"><span>Invoices &amp; payments</span><span class="proj-tab-count"><%= invoiceList.length %></span></button>
+      <button type="button" class="proj-tab" role="tab" data-ws-tab="feedback"><span>Notes &amp; proposals</span><span class="proj-tab-count"><%= projectNotes.length + proposals.length %></span></button>
+    <% } %>
+    <button type="button" class="proj-tab" role="tab" data-ws-tab="documents"><span>Documents</span><span class="proj-tab-count"><%= docList.length %></span></button>
+    <button type="button" class="proj-tab" role="tab" data-ws-tab="team"><span>Team</span><span class="proj-tab-count"><%= team.length %></span></button>
+  </nav>
+
+  <!-- ── Milestones ─────────────────────────────────────── -->
+  <section class="card ws-panel" data-ws-panel="milestones">
+    <% if (project.description) { %>
+      <div class="card-body ws-description"><%= project.description %></div>
+    <% } %>
+    <% if (taskList.length === 0) { %>
+      <div class="empty-state"><p class="empty-state-title">No milestones yet</p><p class="empty-state-message">The project team hasn't published any milestones.</p></div>
+    <% } else { %>
+      <ul class="collab-list">
+        <% taskList.forEach(function(t) { %>
+          <%
+            const tp = t.status === 'COMPLETED' ? 100 : (Number(t.progress_pct) || 0);
+            const assignee = t.first_name ? (t.first_name + ' ' + (t.last_name || '')).trim() : 'Unassigned';
+            const myNotes = (notesByTask && notesByTask[t.id]) || [];
+            const isMine = t.assigned_to_id === currentUser.id;
+          %>
+          <li class="collab-row ws-milestone">
+            <div class="collab-row-main">
+              <div class="ws-milestone-head">
+                <strong><%= t.title %></strong>
+                <span class="badge <%= statusBadge(t.status) %>"><%= humanize(t.status) %></span>
+                <% if (isMine) { %><span class="badge badge-info">Assigned to you</span><% } %>
+              </div>
+              <span class="text-xs text-muted">Due <%= fmtDate(t.due_date) %> · <%= assignee %> · <%= tp %>%</span>
+              <div class="collab-progress"><div class="collab-progress-bar collab-pct-<%= Math.round(tp / 5) * 5 %>"></div></div>
+              <% if (t.description) { %><p class="text-sm text-secondary ws-milestone-desc"><%= t.description %></p><% } %>
+
+              <% if (isClient) { %>
+                <% myNotes.forEach(function(n) { %>
+                  <div class="collab-note">
+                    <span class="text-xs text-muted"><%= n.kind === 'CHANGE_REQUEST' ? 'Your proposal' : 'Your note' %> · <%= fmtDateTime(n.created_at) %><% if (n.read_at) { %> · Seen by the team<% } %></span>
+                    <% if (n.title) { %><strong><%= n.title %></strong><% } %>
+                    <p><%= n.body %></p>
+                    <% if (n.response) { %><p class="collab-response"><strong>Team reply:</strong> <%= n.response %></p><% } %>
+                  </div>
+                <% }); %>
+                <details class="collab-details">
+                  <summary>Add a note to this milestone</summary>
+                  <form action="/workspace/projects/<%= project.id %>/notes" method="POST" class="form-stack">
+                    <input type="hidden" name="taskId" value="<%= t.id %>">
+                    <textarea class="form-input" name="body" rows="3" maxlength="5000" required placeholder="Your note for the project team"></textarea>
+                    <div><button type="submit" class="btn btn-primary btn-xs">Send note</button></div>
+                  </form>
+                </details>
+              <% } else if (isMine) { %>
+                <form action="/workspace/projects/<%= project.id %>/tasks/<%= t.id %>/status" method="POST" class="ws-status-form">
+                  <label class="text-xs text-muted" for="st-<%= t.id %>">Status</label>
+                  <select class="form-select form-select-sm" id="st-<%= t.id %>" name="status">
+                    <% statuses.forEach(function(s) { %><option value="<%= s %>" <%= s === t.status ? 'selected' : '' %>><%= humanize(s) %></option><% }); %>
+                  </select>
+                  <button type="submit" class="btn btn-secondary btn-xs">Update</button>
+                </form>
+              <% } %>
+            </div>
+          </li>
+        <% }); %>
+      </ul>
+    <% } %>
+  </section>
+
+  <% if (isClient) { %>
+    <!-- ── Invoices & payments ──────────────────────────── -->
+    <section class="card ws-panel" data-ws-panel="billing">
+      <div class="card-header"><h2 class="card-title">Invoices &amp; payments</h2></div>
+      <% if (invoiceList.length === 0) { %>
+        <div class="empty-state"><p class="empty-state-title">No invoices yet</p><p class="empty-state-message">Invoices for this project will appear here, and you'll be notified when one is issued.</p></div>
+      <% } else { %>
+        <div class="table-responsive">
+          <table class="table">
+            <thead><tr><th>Invoice</th><th>Issued</th><th>Due</th><th>Total</th><th>Balance</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              <% invoiceList.forEach(function(inv) { %>
+                <% const tok = encodeURIComponent(inv.portal_token); %>
+                <tr>
+                  <td><strong><%= inv.invoice_number %></strong></td>
+                  <td><%= fmtDate(inv.issue_date) %></td>
+                  <td><%= fmtDate(inv.due_date) %></td>
+                  <td><%= formatCurrency(inv.total_amount, inv.currency) %></td>
+                  <td><%= formatCurrency(inv.balance_due, inv.currency) %></td>
+                  <td><span class="badge <%= statusBadge(inv.status) %>"><%= humanize(inv.status) %></span></td>
+                  <td class="ws-invoice-actions">
+                    <% if (inv.status !== 'PAID' && parseFloat(inv.balance_due) > 0) { %>
+                      <a href="/pay/<%= tok %>" class="btn btn-primary btn-xs" target="_blank" rel="noopener"><i class="uil uil-credit-card"></i> <span>Pay</span></a>
+                    <% } %>
+                    <a href="/pay/<%= tok %>/invoice" class="btn btn-secondary btn-xs"><i class="uil uil-file-download-alt"></i> <span>Invoice</span></a>
+                    <% if (inv.payment_count > 0) { %>
+                      <a href="/pay/<%= tok %>/receipt" class="btn btn-secondary btn-xs"><i class="uil uil-receipt"></i> <span>Receipt</span></a>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </section>
+
+    <!-- ── Notes & proposals ────────────────────────────── -->
+    <section class="card ws-panel" data-ws-panel="feedback">
+      <div class="card-header"><h2 class="card-title">Notes &amp; change proposals</h2></div>
+      <div class="card-body ws-feedback-forms">
+        <form action="/workspace/projects/<%= project.id %>/notes" method="POST" class="form-stack">
+          <label class="form-label" for="projectNote">Leave a note for the project team</label>
+          <textarea class="form-input" id="projectNote" name="body" rows="3" maxlength="5000" required placeholder="Questions, feedback or anything the team should know"></textarea>
+          <div><button type="submit" class="btn btn-primary btn-sm">Send note</button></div>
+        </form>
+        <form action="/workspace/projects/<%= project.id %>/proposals" method="POST" class="form-stack">
+          <label class="form-label" for="proposalTitle">Propose a change</label>
+          <input type="text" class="form-input" id="proposalTitle" name="title" maxlength="200" required placeholder="Short title, e.g. Add a mobile checkout page">
+          <select class="form-select" name="taskId" aria-label="Related milestone">
+            <option value="">Whole project</option>
+            <% taskList.forEach(function(t) { %><option value="<%= t.id %>"><%= t.title %></option><% }); %>
+          </select>
+          <textarea class="form-input" name="body" rows="4" maxlength="5000" required placeholder="Describe the change and why you need it"></textarea>
+          <div><button type="submit" class="btn btn-secondary btn-sm">Submit proposal</button></div>
+        </form>
+      </div>
+      <ul class="collab-list">
+        <% feedbackList.filter(function(f) { return !f.task_id || f.kind === 'CHANGE_REQUEST'; }).forEach(function(f) { %>
+          <li class="collab-row">
+            <div class="collab-row-main">
+              <div class="ws-milestone-head">
+                <span class="badge <%= f.kind === 'CHANGE_REQUEST' ? statusBadge(f.status) : 'badge-subtle' %>"><%= f.kind === 'CHANGE_REQUEST' ? ('Proposal · ' + humanize(f.status)) : 'Note' %></span>
+                <% if (f.title) { %><strong><%= f.title %></strong><% } %>
+                <% if (f.task_title) { %><span class="text-xs text-muted">on <%= f.task_title %></span><% } %>
+              </div>
+              <span class="text-xs text-muted"><%= fmtDateTime(f.created_at) %><% if (f.read_at) { %> · Seen by the team<% } %></span>
+              <p class="text-sm"><%= f.body %></p>
+              <% if (f.response) { %><p class="collab-response"><strong>Team reply:</strong> <%= f.response %></p><% } %>
+            </div>
+          </li>
+        <% }); %>
+      </ul>
+    </section>
+  <% } %>
+
+  <!-- ── Documents ──────────────────────────────────────── -->
+  <section class="card ws-panel" data-ws-panel="documents">
+    <% if (docList.length === 0) { %>
+      <div class="empty-state"><p class="empty-state-title">No documents shared</p></div>
+    <% } else { %>
+      <ul class="collab-list">
+        <% docList.forEach(function(d) { %>
+          <li class="collab-row">
+            <div class="collab-row-main"><strong><%= d.name %></strong><span class="text-xs text-muted"><%= fmtSize(d.file_size) %> · <%= fmtDate(d.created_at) %></span></div>
+            <div class="collab-row-actions"><a href="/workspace/projects/<%= project.id %>/documents/<%= d.id %>/download" class="btn btn-secondary btn-xs"><i class="uil uil-file-download-alt"></i> <span>Download</span></a></div>
+          </li>
+        <% }); %>
+      </ul>
+    <% } %>
+  </section>
+
+  <!-- ── Team ───────────────────────────────────────────── -->
+  <section class="card ws-panel" data-ws-panel="team">
+    <ul class="collab-list">
+      <% team.forEach(function(m) { %>
+        <li class="collab-row">
+          <div class="collab-row-main"><strong><%= m.name %><% if (m.isYou) { %> (you)<% } %></strong><span class="text-xs text-muted"><%= m.role %></span></div>
+        </li>
+      <% }); %>
+    </ul>
+  </section>
+</div>
+
+<script src="/js/project-collab.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

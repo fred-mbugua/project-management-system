@@ -1,0 +1,412 @@
+/* ══════════════════════════════════════════════════════════════════
+   Project collaboration: invites, access panel, client feedback,
+   shared workspace and invitation pages
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── Staff project page: Access & Client tabs ─────────────────── */
+.proj-workspace [data-section="access"],
+.proj-workspace [data-section="client"] {
+  display: none;
+}
+
+.proj-workspace[data-active-tab="access"] [data-section="access"],
+.proj-workspace[data-active-tab="client"] [data-section="client"] {
+  display: block;
+}
+
+.proj-workspace[data-active-tab="access"] .proj-side-col,
+.proj-workspace[data-active-tab="client"] .proj-side-col,
+.proj-workspace[data-active-tab="access"] .proj-main-col > .proj-section:not([data-section="access"]),
+.proj-workspace[data-active-tab="client"] .proj-main-col > .proj-section:not([data-section="client"]) {
+  display: none;
+}
+
+.proj-workspace[data-active-tab="access"] .proj-main-col,
+.proj-workspace[data-active-tab="client"] .proj-main-col {
+  gap: var(--space-5);
+}
+
+.proj-tab-count.is-alert {
+  background: var(--primary-500);
+  color: #fff;
+}
+
+.collab-invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: flex-end;
+}
+
+.collab-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--space-5) var(--space-4);
+  max-height: 520px;
+  overflow-y: auto;
+}
+
+.collab-timeline-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.collab-timeline-item:last-child {
+  border-bottom: none;
+}
+
+.collab-feedback-row.is-unread {
+  background: var(--bg-secondary);
+}
+
+.collab-feedback-body {
+  margin: var(--space-2) 0 0;
+  white-space: pre-wrap;
+}
+
+.collab-response {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--primary-500);
+  background: var(--bg-tertiary);
+  border-radius: var(--border-radius-sm);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+}
+
+.collab-respond-form {
+  margin-top: var(--space-3);
+  max-width: 560px;
+}
+
+.collab-role-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.collab-role-option {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-3);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md);
+  cursor: pointer;
+}
+
+.collab-role-option:has(input:checked) {
+  border-color: var(--primary-500);
+  background: var(--bg-secondary);
+}
+
+.collab-role-option span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.collab-role-option small {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.collab-invite-fieldset {
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md);
+  padding: var(--space-4);
+}
+
+.collab-invite-fieldset legend {
+  font-weight: 600;
+  padding: 0 var(--space-2);
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+/* ── Shared lists, notes, progress ──────────────────────────────── */
+.collab-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.collab-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.collab-row:last-child {
+  border-bottom: none;
+}
+
+.collab-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1;
+}
+
+.collab-row-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.collab-note {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-tertiary);
+  border-radius: var(--border-radius-sm);
+  font-size: var(--text-sm);
+}
+
+.collab-note p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.collab-details {
+  margin-top: var(--space-2);
+}
+
+.collab-details summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  color: var(--primary-600);
+}
+
+.collab-details form {
+  margin-top: var(--space-2);
+  max-width: 560px;
+}
+
+.collab-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-tertiary);
+  overflow: hidden;
+  margin: var(--space-1) 0;
+}
+
+.collab-progress-bar {
+  height: 100%;
+  background: var(--primary-500);
+  border-radius: 999px;
+}
+
+.collab-pct-0 { width: 0%; }
+.collab-pct-5 { width: 5%; }
+.collab-pct-10 { width: 10%; }
+.collab-pct-15 { width: 15%; }
+.collab-pct-20 { width: 20%; }
+.collab-pct-25 { width: 25%; }
+.collab-pct-30 { width: 30%; }
+.collab-pct-35 { width: 35%; }
+.collab-pct-40 { width: 40%; }
+.collab-pct-45 { width: 45%; }
+.collab-pct-50 { width: 50%; }
+.collab-pct-55 { width: 55%; }
+.collab-pct-60 { width: 60%; }
+.collab-pct-65 { width: 65%; }
+.collab-pct-70 { width: 70%; }
+.collab-pct-75 { width: 75%; }
+.collab-pct-80 { width: 80%; }
+.collab-pct-85 { width: 85%; }
+.collab-pct-90 { width: 90%; }
+.collab-pct-95 { width: 95%; }
+.collab-pct-100 { width: 100%; }
+
+/* ── Workspace home & project ───────────────────────────────────── */
+.workspace-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-4);
+}
+
+.workspace-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--transition-fast);
+}
+
+.workspace-card:hover {
+  border-color: var(--primary-500);
+}
+
+.workspace-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.workspace-card-title {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-lg);
+}
+
+.ws-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.ws-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+}
+
+.ws-stat-label {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ws-stat-value {
+  font-size: var(--text-2xl);
+}
+
+.ws-stat-value.ws-stat-sm {
+  font-size: var(--text-base);
+}
+
+.ws-panel {
+  display: none;
+  margin-top: var(--space-5);
+}
+
+.ws-panel.is-active {
+  display: block;
+}
+
+.ws-description {
+  white-space: pre-wrap;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.ws-milestone-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.ws-milestone-desc {
+  margin: var(--space-1) 0 0;
+  white-space: pre-wrap;
+}
+
+.ws-status-form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.ws-status-form .form-select {
+  width: auto;
+}
+
+.ws-invoice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: flex-end;
+}
+
+.ws-feedback-forms {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-5);
+  border-bottom: 1px solid var(--border-color);
+}
+
+/* ── Invitation page ────────────────────────────────────────────── */
+.invite-title {
+  margin-top: var(--space-2);
+}
+
+.invite-summary {
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md);
+  padding: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.invite-summary-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  padding: var(--space-1) 0;
+}
+
+.invite-summary-row span {
+  color: var(--text-secondary);
+}
+
+.invite-message {
+  margin: var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--primary-500);
+  background: var(--bg-tertiary);
+  white-space: pre-wrap;
+  font-size: var(--text-sm);
+}
+
+.invite-perks {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.invite-perks i {
+  color: var(--primary-500);
+  margin-right: var(--space-1);
+}
+
+.invite-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+@media (max-width: 768px) {
+  .collab-role-choice,
+  .ws-feedback-forms {
+    grid-template-columns: 1fr;
+  }
+
+  .collab-row {
+    flex-direction: column;
+  }
+}

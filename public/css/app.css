@@ -1522,6 +1522,11 @@ select.form-select,
   pointer-events: none;
 }
 
+/* Inside the app shell, toasts always start below the sticky top navbar */
+body:has(.top-navbar) .alerts-container {
+  top: calc(var(--navbar-height) + env(safe-area-inset-top, 0px) + var(--space-3));
+}
+
 .alert {
   display: flex;
   align-items: center;

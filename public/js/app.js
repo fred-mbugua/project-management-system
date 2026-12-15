@@ -34,6 +34,14 @@
 
     apply: function (theme) {
       document.documentElement.setAttribute('data-theme', theme);
+      // Keep the mobile status bar in step with the top bar (--bg-primary),
+      // overriding the media-based defaults when the user picks a theme.
+      var color = theme === 'dark' ? '#161513' : '#FFFFFF';
+      var metas = document.querySelectorAll('meta[name="theme-color"]');
+      metas.forEach(function (m) {
+        m.setAttribute('content', color);
+        m.removeAttribute('media');
+      });
     },
   };
 

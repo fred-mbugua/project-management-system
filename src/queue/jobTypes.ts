@@ -55,6 +55,18 @@ export interface JobPayloads {
     trigger: 'PAYMENT_RECEIVED' | 'MARKED_PAID';
   };
   'notify.taskAssigned': { taskId: string; assignedById?: string | null };
+  /** Project invitation email. The link token is read from the database, never carried in the payload. */
+  'email.projectInvite': { inviteId: string };
+  /** In-app/push notice to an invitee who already has an account. */
+  'notify.projectInvite': { inviteId: string };
+  'notify.projectProgress': {
+    projectId: string;
+    taskId?: string | null;
+    fromStatus: string | null;
+    toStatus: string;
+    actorId?: string | null;
+  };
+  'notify.clientFeedback': { projectId: string; feedbackId: string };
   'notify.recurringInvoiceSent': {
     tenantId: string;
     invoiceId: string;
@@ -66,6 +78,12 @@ export interface JobPayloads {
     emailSent: boolean;
     whatsappSent: boolean;
   };
+  /** Deliver one SMS from the sms_messages ledger (the row is written before the job is queued). */
+  'sms.send': { messageId: string };
+  /** Expand a broadcast's audience into recipient rows, then fan out send batches. */
+  'broadcast.start': { broadcastId: string };
+  /** Send the next batch of pending recipients of a broadcast; re-queues itself until done. */
+  'broadcast.sendBatch': { broadcastId: string };
   'cron.recurringBilling': Record<string, never>;
   'cron.dueInvoiceReminders': Record<string, never>;
   'cron.subscriptionChecks': Record<string, never>;
@@ -73,11 +91,13 @@ export interface JobPayloads {
   'cron.deadlineReminders': Record<string, never>;
   'cron.notificationHousekeeping': Record<string, never>;
   'cron.queueHousekeeping': Record<string, never>;
+  'cron.smsSweep': Record<string, never>;
+  'cron.broadcasts': Record<string, never>;
 }
 
 export type JobName = keyof JobPayloads;
 
-export type QueueName = 'email' | 'messaging' | 'notifications' | 'scheduled';
+export type QueueName = 'email' | 'messaging' | 'notifications' | 'scheduled' | 'sms' | 'broadcast';
 
 export interface JobPolicy {
   queue: QueueName;
@@ -100,6 +120,10 @@ export const JOB_POLICIES: Record<JobName, JobPolicy> = {
   'invoice.reminder': { queue: 'messaging', maxAttempts: 1, priority: 10 },
   'notify.paymentReceived': { queue: 'notifications', maxAttempts: 3, priority: 5 },
   'notify.taskAssigned': { queue: 'notifications', maxAttempts: 3, priority: 5 },
+  'email.projectInvite': { queue: 'email', maxAttempts: 6, priority: 8 },
+  'notify.projectInvite': { queue: 'notifications', maxAttempts: 3, priority: 8 },
+  'notify.projectProgress': { queue: 'notifications', maxAttempts: 3 },
+  'notify.clientFeedback': { queue: 'notifications', maxAttempts: 3, priority: 5 },
   'notify.recurringInvoiceSent': { queue: 'notifications', maxAttempts: 3 },
   'cron.recurringBilling': { queue: 'scheduled', maxAttempts: 1 },
   'cron.dueInvoiceReminders': { queue: 'scheduled', maxAttempts: 1 },
@@ -108,9 +132,15 @@ export const JOB_POLICIES: Record<JobName, JobPolicy> = {
   'cron.deadlineReminders': { queue: 'scheduled', maxAttempts: 1 },
   'cron.notificationHousekeeping': { queue: 'scheduled', maxAttempts: 2 },
   'cron.queueHousekeeping': { queue: 'scheduled', maxAttempts: 2 },
+  // SMS: the ledger row tracks state, so a retry never re-sends a message already marked SENT.
+  'sms.send': { queue: 'sms', maxAttempts: 5, priority: 5 },
+  'broadcast.start': { queue: 'broadcast', maxAttempts: 3, priority: 5 },
+  'broadcast.sendBatch': { queue: 'broadcast', maxAttempts: 5 },
+  'cron.smsSweep': { queue: 'scheduled', maxAttempts: 1 },
+  'cron.broadcasts': { queue: 'scheduled', maxAttempts: 1 },
 };
 
-export const ALL_QUEUES: QueueName[] = ['email', 'messaging', 'notifications', 'scheduled'];
+export const ALL_QUEUES: QueueName[] = ['email', 'messaging', 'notifications', 'scheduled', 'sms', 'broadcast'];
 
 /** Thrown by a handler for a failure that must not be retried (bad input, missing record). */
 export class PermanentJobError extends Error {

@@ -313,6 +313,22 @@
   color: #ffffff !important;
 }
 
+/* Help centre link sits directly above "Contact support"; only one divider between them */
+.sidebar-help-note + .sidebar-support-note {
+  border-top: none !important;
+  margin-top: 0 !important;
+  padding-top: 4px !important;
+}
+
+.sidebar-help-note a {
+  word-break: normal !important;
+  white-space: nowrap !important;
+}
+
+.sidebar-help-sep {
+  color: var(--text-tertiary, rgba(255, 255, 255, 0.35));
+}
+
 /* Sidebar Overlay (Mobile) */
 .sidebar-overlay {
   position: fixed;
@@ -747,9 +763,11 @@
 }
 
 @media (max-width: 480px) {
+  :root { --navbar-height: 54px; }
+
   .top-navbar {
     padding: 0 var(--space-2);
-    height: 54px;
+    height: var(--navbar-height);
   }
 
   .navbar-right {

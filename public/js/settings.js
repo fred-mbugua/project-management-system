@@ -162,9 +162,8 @@
   }
 
   async function disconnectEtims() {
-    var ok = window.PlatformUI
-      ? await window.PlatformUI.confirm('New invoices will stop being sent to KRA. Invoices already accepted keep their signature.', { title: 'Disconnect eTIMS?', confirmText: 'Disconnect', danger: true })
-      : window.confirm('Disconnect eTIMS?');
+    if (!window.PlatformUI) return;
+    var ok = await window.PlatformUI.ask('New invoices will stop being sent to KRA. Invoices already accepted keep their signature.', { title: 'Disconnect eTIMS?', confirmText: 'Disconnect', danger: true });
     if (!ok) return;
     var btn = document.getElementById('btnEtimsDisconnect');
     if (window.PlatformUI && btn) window.PlatformUI.setButtonLoading(btn, true, 'Disconnecting...');

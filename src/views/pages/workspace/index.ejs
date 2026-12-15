@@ -1,0 +1,87 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Shared Projects: invitations and projects shared with this account
+     ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const projectList = Array.isArray(projects) ? projects : [];
+  const inviteList = Array.isArray(pendingInvites) ? pendingInvites : [];
+  function fmtDate(v) {
+    if (!v) return '';
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+%>
+<link rel="stylesheet" href="/css/project-collab.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+
+<div class="workspace-home">
+  <div class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Shared projects</h1>
+      <p class="page-subtitle">Projects other teams have invited you to, and the projects you follow as a client.</p>
+    </div>
+  </div>
+
+  <% if (inviteList.length > 0) { %>
+    <section class="card mb-5">
+      <div class="card-header">
+        <h2 class="card-title">Pending invitations</h2>
+        <span class="badge badge-warning"><%= inviteList.length %></span>
+      </div>
+      <ul class="collab-list">
+        <% inviteList.forEach(function(inv) { %>
+          <li class="collab-row">
+            <div class="collab-row-main">
+              <strong><%= inv.project_name %></strong>
+              <span class="text-xs text-muted">
+                <%= inv.tenant_name %> ·
+                <%= inv.access_role === 'CLIENT' ? 'as client' : ('as ' + (inv.role_in_project || 'team member')) %> ·
+                from <%= ((inv.inviter_first_name || '') + ' ' + (inv.inviter_last_name || '')).trim() || inv.tenant_name %> ·
+                expires <%= fmtDate(inv.expires_at) %>
+              </span>
+            </div>
+            <div class="collab-row-actions">
+              <form action="/workspace/invites/<%= inv.id %>/respond" method="POST" class="inline-form">
+                <input type="hidden" name="decision" value="accept">
+                <button type="submit" class="btn btn-primary btn-xs"><i class="uil uil-check"></i> <span>Accept</span></button>
+              </form>
+              <form action="/workspace/invites/<%= inv.id %>/respond" method="POST" class="inline-form">
+                <input type="hidden" name="decision" value="decline">
+                <button type="submit" class="btn btn-secondary btn-xs">Decline</button>
+              </form>
+            </div>
+          </li>
+        <% }); %>
+      </ul>
+    </section>
+  <% } %>
+
+  <% if (projectList.length > 0) { %>
+    <div class="workspace-grid">
+      <% projectList.forEach(function(p) { %>
+        <%
+          const pct = p.task_count > 0 ? Math.round((p.completed_count / p.task_count) * 100) : 0;
+          const pctStep = Math.round(pct / 5) * 5;
+        %>
+        <a href="/workspace/projects/<%= p.id %>" class="card workspace-card">
+          <div class="workspace-card-top">
+            <span class="text-xs text-muted"><%= p.tenant_name %></span>
+            <span class="badge <%= p.access_role === 'CLIENT' ? 'badge-warning' : 'badge-info' %>"><%= p.access_role === 'CLIENT' ? 'Client' : (p.role_in_project || 'Member') %></span>
+          </div>
+          <h3 class="workspace-card-title"><%= p.name %></h3>
+          <span class="text-xs text-muted"><%= p.code %> · <%= humanize(p.status) %></span>
+          <div class="collab-progress" aria-label="<%= pct %>% of milestones complete">
+            <div class="collab-progress-bar collab-pct-<%= pctStep %>"></div>
+          </div>
+          <span class="text-xs text-muted"><%= p.completed_count %> of <%= p.task_count %> milestones complete</span>
+        </a>
+      <% }); %>
+    </div>
+  <% } else if (inviteList.length === 0) { %>
+    <div class="card">
+      <div class="empty-state">
+        <i class="uil uil-folder-open empty-state-icon"></i>
+        <p class="empty-state-title">Nothing shared with you yet</p>
+        <p class="empty-state-message">When someone invites you to a project, it shows up here and in your notifications.</p>
+      </div>
+    </div>
+  <% } %>
+</div>

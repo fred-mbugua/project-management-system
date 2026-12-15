@@ -1,0 +1,14 @@
+<nav class="docs-breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <% breadcrumbs.forEach(function (crumb, i) { %>
+      <li>
+        <% if (i < breadcrumbs.length - 1) { %>
+          <a href="<%= crumb.url %>"><%= crumb.name %></a>
+          <i class="uil uil-angle-right" aria-hidden="true"></i>
+        <% } else { %>
+          <span aria-current="page"><%= crumb.name %></span>
+        <% } %>
+      </li>
+    <% }) %>
+  </ol>
+</nav>

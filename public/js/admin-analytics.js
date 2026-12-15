@@ -292,7 +292,43 @@
           if (preset.value !== 'custom') form.submit();
         });
       }
+
+      // A new country invalidates the chosen state / region: drop it and reload
+      var country = form.querySelector('[data-geo-country]');
+      if (country) {
+        country.addEventListener('change', function () {
+          var region = form.querySelector('[name="region"]');
+          if (region) region.value = '';
+          form.submit();
+        });
+      }
     }
+
+    initGeoSearch();
+  }
+
+  // Filters the location table as you type; submitting the form still searches server-side
+  function initGeoSearch() {
+    document.querySelectorAll('[data-geo-search]').forEach(function (input) {
+      var table = document.querySelector(input.getAttribute('data-geo-search'));
+      if (!table) return;
+      var rows = Array.prototype.slice.call(table.querySelectorAll('tbody tr[data-search]'));
+      var noMatch = table.querySelector('tbody tr.geo-no-match');
+      function fold(s) {
+        return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+      }
+      function apply() {
+        var needle = fold(input.value);
+        var shown = 0;
+        rows.forEach(function (row) {
+          var match = !needle || fold(row.getAttribute('data-search')).indexOf(needle) !== -1;
+          row.hidden = !match;
+          if (match) shown++;
+        });
+        if (noMatch) noMatch.hidden = shown > 0 || rows.length === 0;
+      }
+      input.addEventListener('input', apply);
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

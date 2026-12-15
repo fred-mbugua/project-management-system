@@ -4,11 +4,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Sign in or create your PM &amp; ERP SaaS workspace">
-  <title>
-    <%= typeof title !=='undefined' ? title + ' | ' : '' %>
-      <%= appName %>
-  </title>
+  <meta name="description" content="<%= typeof metaDescription !== 'undefined' && metaDescription ? metaDescription : 'Sign in or create your PM & ERP SaaS workspace' %>">
+  <meta name="robots" content="<%= typeof robots !== 'undefined' && robots ? robots : 'index, follow' %>">
+  <% if (typeof canonicalUrl !== 'undefined' && canonicalUrl) { %>
+  <link rel="canonical" href="<%= canonicalUrl %>">
+  <meta property="og:url" content="<%= canonicalUrl %>">
+  <% } %>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="FreeStyle Code PM & ERP SaaS">
+  <meta property="og:title" content="<%= typeof title !== 'undefined' ? title + ' | ' : '' %><%= appName %>">
+  <meta property="og:description" content="<%= typeof metaDescription !== 'undefined' && metaDescription ? metaDescription : 'Sign in or create your PM & ERP SaaS workspace' %>">
+  <meta property="og:image" content="https://projects.freestylecodetechnologies.com/icons/icon-512x512.png">
+  <meta name="twitter:card" content="summary">
+  <title><%= typeof title !== 'undefined' ? title + ' | ' : '' %><%= appName %></title>
 
   <!-- PWA & Mobile Meta -->
   <meta name="theme-color" content="#c85206">

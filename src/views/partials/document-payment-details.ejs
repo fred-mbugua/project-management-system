@@ -29,7 +29,7 @@
         <div class="settlement-grid-item">
           <span class="settlement-label"><%= _mpesa.title %></span>
           <div class="settlement-value settlement-rich">
-            <% _mpesa.parts.forEach(function (part) { %><p><%= part.label %>: <strong style="white-space: nowrap;"><%= part.value %></strong></p><% }) %>
+            <% _mpesa.parts.forEach(function (part) { %><p><%= part.label %>: <strong class="text-nowrap"><%= part.value %></strong></p><% }) %>
           </div>
         </div>
       <% } %>

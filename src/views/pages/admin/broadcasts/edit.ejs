@@ -1,0 +1,235 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Super Admin: Compose email broadcast (WYSIWYG)
+     ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const v = typeof assetVersion !== 'undefined' ? assetVersion : '4.0';
+  const b = broadcast;
+  const f = b.audienceFilters || {};
+  const action = b.id ? `/admin/broadcasts/${b.id}/edit` : '/admin/broadcasts/new';
+  const scheduledLocal = b.scheduledAt ? new Date(b.scheduledAt).toISOString().slice(0, 16) : '';
+%>
+<link rel="stylesheet" href="/css/messaging.css?v=<%= v %>">
+
+<div class="broadcast-edit-page">
+  <div class="page-header mb-6">
+    <div class="page-title-group">
+      <h1 class="page-title"><%= b.id ? 'Edit broadcast' : 'New broadcast' %></h1>
+      <% if (b.status === 'SCHEDULED') { %>
+        <p class="text-sm text-muted m-0">Scheduled for <span data-local-time="<%= new Date(b.scheduledAt).toISOString() %>"><%= new Date(b.scheduledAt).toUTCString() %></span>. Saving keeps the schedule.</p>
+      <% } %>
+    </div>
+    <div class="page-actions">
+      <a href="/admin/broadcasts" class="btn btn-secondary"><i class="uil uil-arrow-left"></i><span>All broadcasts</span></a>
+    </div>
+  </div>
+
+  <form action="<%= action %>" method="POST" id="broadcastForm" class="broadcast-layout">
+    <!-- TODO(security): Enforce CSRF synchronizer token when global CSRF middleware is enabled -->
+    <input type="hidden" name="tzOffset" id="tzOffset" value="0">
+
+    <div class="broadcast-main form-stack">
+      <div class="card">
+        <div class="card-body form-stack">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="bName">Internal name</label>
+              <input type="text" id="bName" name="name" class="form-input" maxlength="200" value="<%= b.name %>" placeholder="e.g. December product update">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="bCategory">Type</label>
+              <select id="bCategory" name="category" class="form-select">
+                <% categories.forEach(function(c) { %>
+                  <option value="<%= c.value %>" <%= b.category === c.value ? 'selected' : '' %>><%= c.label %></option>
+                <% }); %>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="bSubject">Subject line *</label>
+            <input type="text" id="bSubject" name="subject" class="form-input" maxlength="250" required value="<%= b.subject %>" placeholder="What's new in December">
+            <p class="form-hint"><span id="subjectCount"><%= (b.subject || '').length %></span>/250 · Keep it under about 60 characters so it is not cut off in inboxes.</p>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="bPreheader">Preview text</label>
+            <input type="text" id="bPreheader" name="preheader" class="form-input" maxlength="250" value="<%= b.preheader || '' %>" placeholder="Shown after the subject in most inboxes">
+          </div>
+        </div>
+      </div>
+
+      <!-- WYSIWYG editor -->
+      <div class="card">
+        <div class="card-header flex-between flex-wrap gap-2">
+          <h2 class="card-title">Message</h2>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnPreview"><i class="uil uil-eye"></i><span>Preview email</span></button>
+        </div>
+        <div class="card-body">
+          <div class="rich-editor" data-rich-editor data-target="htmlBody">
+            <div class="rich-toolbar" role="toolbar" aria-label="Formatting">
+              <select class="form-select rich-block" data-cmd="formatBlock" aria-label="Paragraph style">
+                <option value="p">Paragraph</option>
+                <option value="h1">Heading 1</option>
+                <option value="h2">Heading 2</option>
+                <option value="h3">Heading 3</option>
+                <option value="blockquote">Quote</option>
+                <option value="pre">Code block</option>
+              </select>
+              <span class="rich-sep"></span>
+              <button type="button" data-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold"><i class="uil uil-bold"></i></button>
+              <button type="button" data-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i class="uil uil-italic"></i></button>
+              <button type="button" data-cmd="underline" title="Underline (Ctrl+U)" aria-label="Underline"><i class="uil uil-underline"></i></button>
+              <button type="button" data-cmd="strikeThrough" title="Strikethrough" aria-label="Strikethrough"><i class="uil uil-text-strike-through"></i></button>
+              <label class="rich-color" title="Text colour"><i class="uil uil-font"></i><input type="color" data-cmd="foreColor" value="#1f2937" aria-label="Text colour"></label>
+              <label class="rich-color" title="Highlight"><i class="uil uil-brush-alt"></i><input type="color" data-cmd="hiliteColor" value="#fef08a" aria-label="Highlight colour"></label>
+              <span class="rich-sep"></span>
+              <button type="button" data-cmd="justifyLeft" title="Align left" aria-label="Align left"><i class="uil uil-align-left"></i></button>
+              <button type="button" data-cmd="justifyCenter" title="Center" aria-label="Center"><i class="uil uil-align-center"></i></button>
+              <button type="button" data-cmd="justifyRight" title="Align right" aria-label="Align right"><i class="uil uil-align-right"></i></button>
+              <span class="rich-sep"></span>
+              <button type="button" data-cmd="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list"><i class="uil uil-list-ul"></i></button>
+              <button type="button" data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list"><i class="uil uil-list-ol"></i></button>
+              <button type="button" data-cmd="outdent" title="Decrease indent" aria-label="Decrease indent"><i class="uil uil-left-indent"></i></button>
+              <button type="button" data-cmd="indent" title="Increase indent" aria-label="Increase indent"><i class="uil uil-right-indent-alt"></i></button>
+              <span class="rich-sep"></span>
+              <button type="button" data-action="link" title="Insert link (Ctrl+K)" aria-label="Insert link"><i class="uil uil-link"></i></button>
+              <button type="button" data-cmd="unlink" title="Remove link" aria-label="Remove link"><i class="uil uil-link-broken"></i></button>
+              <button type="button" data-action="button" title="Insert call-to-action button" aria-label="Insert button"><i class="uil uil-square-shape"></i></button>
+              <button type="button" data-action="image" title="Insert image from URL" aria-label="Insert image"><i class="uil uil-image"></i></button>
+              <button type="button" data-cmd="insertHorizontalRule" title="Divider" aria-label="Divider"><i class="uil uil-minus"></i></button>
+              <span class="rich-sep"></span>
+              <select class="form-select rich-token" data-action="token" aria-label="Insert personalisation">
+                <option value="">Personalise…</option>
+                <option value="{{first_name}}">First name</option>
+                <option value="{{organization}}">Organization</option>
+                <option value="{{email}}">Email</option>
+              </select>
+              <span class="rich-sep"></span>
+              <button type="button" data-cmd="removeFormat" title="Clear formatting" aria-label="Clear formatting"><i class="uil uil-eraser"></i></button>
+              <button type="button" data-cmd="undo" title="Undo" aria-label="Undo"><i class="uil uil-corner-up-left"></i></button>
+              <button type="button" data-cmd="redo" title="Redo" aria-label="Redo"><i class="uil uil-corner-up-right"></i></button>
+              <button type="button" data-action="source" title="Edit HTML" aria-label="Edit HTML" aria-pressed="false"><i class="uil uil-brackets-curly"></i></button>
+            </div>
+            <div class="rich-surface" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Email body"></div>
+            <textarea class="rich-source form-input font-mono text-xs hidden" rows="18" aria-label="Email HTML"></textarea>
+            <div class="rich-status text-xs text-muted"><span data-word-count>0 words</span></div>
+          </div>
+          <textarea name="htmlBody" id="htmlBody" class="hidden"><%= b.htmlBody %></textarea>
+          <p class="form-hint mt-2">Tokens <code>{{first_name}}</code>, <code>{{organization}}</code> and <code>{{email}}</code> are replaced for each recipient. An unsubscribe link is added automatically.</p>
+        </div>
+      </div>
+    </div>
+
+    <aside class="broadcast-side form-stack">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Audience</h2></div>
+        <div class="card-body form-stack">
+          <% audiences.forEach(function(a) { %>
+            <label class="form-check align-start">
+              <input type="radio" name="audience" value="<%= a.value %>" class="form-check-input mt-1" <%= b.audience === a.value ? 'checked' : '' %> data-audience-input>
+              <span class="form-check-label"><strong><%= a.label %></strong><br><span class="text-xs text-muted"><%= a.description %></span></span>
+            </label>
+          <% }); %>
+
+          <div id="rolePicker" class="form-stack <%= b.audience === 'CUSTOM_ROLES' ? '' : 'hidden' %>">
+            <% roles.forEach(function(r) { %>
+              <label class="form-check">
+                <input type="checkbox" name="roles" value="<%= r %>" class="form-check-input" <%= (f.roles || []).includes(r) ? 'checked' : '' %> data-audience-input>
+                <span class="form-check-label text-sm"><%= humanize(r) %></span>
+              </label>
+            <% }); %>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="billingMode">Organization billing</label>
+            <select id="billingMode" name="billingMode" class="form-select" data-audience-input>
+              <option value="ANY" <%= !f.billingMode || f.billingMode === 'ANY' ? 'selected' : '' %>>All organizations</option>
+              <option value="SUBSCRIPTION" <%= f.billingMode === 'SUBSCRIPTION' ? 'selected' : '' %>>Subscription only</option>
+              <option value="PAY_PER_DOC" <%= f.billingMode === 'PAY_PER_DOC' ? 'selected' : '' %>>Pay-per-document only</option>
+            </select>
+          </div>
+
+          <% if (plans.length) { %>
+            <div class="form-group">
+              <label class="form-label" for="planIds">Plans (optional)</label>
+              <select id="planIds" name="planIds" class="form-select" multiple size="<%= Math.min(5, plans.length) %>" data-audience-input>
+                <% plans.forEach(function(p) { %>
+                  <option value="<%= p.id %>" <%= (f.planIds || []).includes(p.id) ? 'selected' : '' %>><%= p.name %></option>
+                <% }); %>
+              </select>
+              <p class="form-hint">Leave empty for every plan.</p>
+            </div>
+          <% } %>
+
+          <label class="form-check"><input type="checkbox" name="includeInactiveTenants" value="1" class="form-check-input" <%= f.includeInactiveTenants ? 'checked' : '' %> data-audience-input><span class="form-check-label text-sm">Include suspended / expired organizations</span></label>
+          <label class="form-check" id="clientPortalOpt"><input type="checkbox" name="includeClientPortal" value="1" class="form-check-input" <%= f.includeClientPortal ? 'checked' : '' %> data-audience-input><span class="form-check-label text-sm">Include client-portal users</span></label>
+          <label class="form-check" id="ignoreUnsubOpt"><input type="checkbox" name="ignoreUnsubscribes" value="1" class="form-check-input" <%= b.respectUnsubscribes === false ? 'checked' : '' %> data-audience-input><span class="form-check-label text-sm">Essential service notice: also send to unsubscribed users</span></label>
+          <p class="form-hint m-0" id="ignoreUnsubHint">Only for service notices and maintenance. Promotions, announcements and changelogs always respect unsubscribes.</p>
+
+          <div class="audience-count surface-inset">
+            <div class="text-xs text-muted">Recipients</div>
+            <div class="text-lg font-semibold" id="audienceCount">…</div>
+            <div class="text-xs text-muted" id="audienceUnsub"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Sender</h2></div>
+        <div class="card-body form-stack">
+          <div class="form-group">
+            <label class="form-label" for="fromName">From name</label>
+            <input type="text" id="fromName" name="fromName" class="form-input" maxlength="150" value="<%= b.fromName || '' %>" placeholder="<%= appName %>">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="replyTo">Reply-to email</label>
+            <input type="email" id="replyTo" name="replyTo" class="form-input" maxlength="255" value="<%= b.replyTo || '' %>" placeholder="support@example.com">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Send</h2></div>
+        <div class="card-body form-stack">
+          <div class="inline-action-row">
+            <div class="form-group">
+              <label class="form-label" for="testEmail">Send a test to</label>
+              <input type="email" id="testEmail" class="form-input" value="<%= currentUser ? currentUser.email : '' %>">
+            </div>
+            <button type="button" class="btn btn-secondary inline-action-btn" id="btnSendTest"><i class="uil uil-envelope-check"></i><span>Test</span></button>
+          </div>
+          <div id="testResult" class="hidden"></div>
+
+          <div class="form-group">
+            <label class="form-label" for="scheduledAt">Schedule for (your local time)</label>
+            <input type="datetime-local" id="scheduledAt" name="scheduledAt" class="form-input" data-utc-value="<%= scheduledLocal %>">
+          </div>
+
+          <div class="form-stack">
+            <button type="submit" name="intent" value="save" class="btn btn-secondary"><i class="uil uil-save"></i><span>Save draft</span></button>
+            <button type="submit" name="intent" value="schedule" class="btn btn-secondary" id="btnSchedule"><i class="uil uil-schedule"></i><span>Schedule</span></button>
+            <button type="submit" name="intent" value="send" class="btn btn-primary" id="btnSendNow"><i class="uil uil-message"></i><span>Send now</span></button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </form>
+</div>
+
+<!-- Preview modal -->
+<div id="previewModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+  <div class="modal modal-w-760">
+    <div class="modal-header">
+      <h3 class="modal-title" id="previewTitle">Email preview</h3>
+      <div class="flex gap-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-preview-width="375">Mobile</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-preview-width="100%">Desktop</button>
+        <button type="button" class="modal-close" data-close-preview aria-label="Close"><i class="uil uil-times"></i></button>
+      </div>
+    </div>
+    <div class="modal-body broadcast-preview-body">
+      <iframe id="previewFrame" title="Email preview" sandbox="" class="broadcast-preview-frame"></iframe>
+    </div>
+  </div>
+</div>
+
+<script src="/js/rich-editor.js?v=<%= v %>"></script>
+<script src="/js/admin-broadcast-edit.js?v=<%= v %>"></script>

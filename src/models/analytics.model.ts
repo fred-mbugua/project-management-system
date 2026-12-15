@@ -10,12 +10,24 @@ export const ANALYTICS_TZ = 'Africa/Nairobi';
 
 export type Granularity = 'day' | 'week' | 'month';
 
-export interface RangeParams {
+/** Optional location filter: ISO country code ('ZZ' = unknown) and region name */
+export interface GeoFilter {
+  country?: string | null;
+  region?: string | null;
+}
+
+export interface RangeParams extends GeoFilter {
   from: Date; // inclusive
   to: Date; // exclusive
   granularity: Granularity;
   tenantId?: string | null;
 }
+
+/** SQL condition for a GeoFilter bound at positional params $a (country) and $b (region) */
+const geoSql = (a: number, b: number) =>
+  `AND ($${a}::text IS NULL OR COALESCE(country, 'ZZ') = $${a}) AND ($${b}::text IS NULL OR region = $${b})`;
+
+const geoParams = (g?: GeoFilter | null): [string | null, string | null] => [g?.country || null, g?.region || null];
 
 const num = (v: unknown): number => {
   const n = Number(v);
@@ -63,6 +75,8 @@ export interface PageViewInsert {
   device: string;
   browser: string;
   country: string | null;
+  region: string | null;
+  regionCode: string | null;
   statusCode: number;
   durationMs: number;
 }
@@ -72,19 +86,20 @@ export async function insertPageViews(rows: PageViewInsert[]): Promise<void> {
   if (rows.length === 0) return;
   const values: unknown[] = [];
   const tuples = rows.map((row, idx) => {
-    const base = idx * 15;
+    const base = idx * 17;
     values.push(
       row.occurredAt, row.section, row.path, row.visitorKey, row.consent,
       row.userId, row.tenantId, row.userRole, row.referrerHost, row.utmSource,
-      row.device, row.browser, row.country, row.statusCode, row.durationMs
+      row.device, row.browser, row.country, row.region, row.regionCode,
+      row.statusCode, row.durationMs
     );
-    return `(${Array.from({ length: 15 }, (_, k) => `$${base + k + 1}`).join(', ')})`;
+    return `(${Array.from({ length: 17 }, (_, k) => `$${base + k + 1}`).join(', ')})`;
   });
   await query(
     `INSERT INTO analytics_page_views
       (occurred_at, section, path, visitor_key, consent,
        user_id, tenant_id, user_role, referrer_host, utm_source,
-       device, browser, country, status_code, duration_ms)
+       device, browser, country, region, region_code, status_code, duration_ms)
      VALUES ${tuples.join(', ')}`,
     values
   );
@@ -114,11 +129,11 @@ export async function getWebTrafficSeries(p: RangeParams): Promise<TrafficPoint[
               COUNT(*) AS views,
               COUNT(DISTINCT visitor_key) AS visitors
        FROM analytics_page_views
-       WHERE section = 'WEB' AND occurred_at >= $1 AND occurred_at < $2
+       WHERE section = 'WEB' AND occurred_at >= $1 AND occurred_at < $2 ${geoSql(4, 5)}
        GROUP BY 1
      ) v ON v.bucket = b.bucket
      ORDER BY b.bucket`,
-    [p.from, p.to, p.granularity]
+    [p.from, p.to, p.granularity, ...geoParams(p)]
   );
   return res.rows.map((r: any) => ({ bucket: bucketKey(r.bucket), views: num(r.views), visitors: num(r.visitors) }));
 }
@@ -136,10 +151,11 @@ export async function getAppUsageSeries(p: RangeParams): Promise<TrafficPoint[]>
        WHERE section = 'APP' AND tenant_id IS NOT NULL
          AND occurred_at >= $1 AND occurred_at < $2
          AND ($4::text IS NULL OR tenant_id = $4)
+         ${geoSql(5, 6)}
        GROUP BY 1
      ) v ON v.bucket = b.bucket
      ORDER BY b.bucket`,
-    [p.from, p.to, p.granularity, p.tenantId || null]
+    [p.from, p.to, p.granularity, p.tenantId || null, ...geoParams(p)]
   );
   return res.rows.map((r: any) => ({ bucket: bucketKey(r.bucket), views: num(r.views), visitors: num(r.visitors) }));
 }
@@ -154,7 +170,7 @@ export interface TrafficTotals {
   avgResponseMs: number;
 }
 
-export async function getTrafficTotals(from: Date, to: Date, tenantId?: string | null): Promise<TrafficTotals> {
+export async function getTrafficTotals(from: Date, to: Date, tenantId?: string | null, geo?: GeoFilter): Promise<TrafficTotals> {
   const res = await query(
     `SELECT
        COUNT(*) FILTER (WHERE section = 'WEB') AS web_views,
@@ -165,8 +181,8 @@ export async function getTrafficTotals(from: Date, to: Date, tenantId?: string |
        COUNT(DISTINCT tenant_id) FILTER (WHERE section = 'APP' AND ($3::text IS NULL OR tenant_id = $3)) AS active_tenants,
        COALESCE(ROUND(AVG(duration_ms)), 0) AS avg_ms
      FROM analytics_page_views
-     WHERE occurred_at >= $1 AND occurred_at < $2`,
-    [from, to, tenantId || null]
+     WHERE occurred_at >= $1 AND occurred_at < $2 ${geoSql(4, 5)}`,
+    [from, to, tenantId || null, ...geoParams(geo)]
   );
   const r = res.rows[0] || {};
   return {
@@ -195,7 +211,8 @@ export async function getWebBreakdown(
   from: Date,
   to: Date,
   limit = 10,
-  sections: string[] = ['WEB']
+  sections: string[] = ['WEB'],
+  geo?: GeoFilter
 ): Promise<LabelCount[]> {
   const allowed = new Set(['path', 'referrer_host', 'utm_source', 'device', 'browser', 'country']);
   if (!allowed.has(dimension)) throw new Error('Invalid analytics dimension');
@@ -204,16 +221,16 @@ export async function getWebBreakdown(
             COUNT(*) AS views,
             COUNT(DISTINCT visitor_key) AS visitors
      FROM analytics_page_views
-     WHERE section = ANY($3::text[]) AND occurred_at >= $1 AND occurred_at < $2
+     WHERE section = ANY($3::text[]) AND occurred_at >= $1 AND occurred_at < $2 ${geoSql(5, 6)}
      GROUP BY 1
      ORDER BY views DESC, label ASC
      LIMIT $4`,
-    [from, to, sections, limit]
+    [from, to, sections, limit, ...geoParams(geo)]
   );
   return res.rows.map((r: any) => ({ label: String(r.label), views: num(r.views), visitors: num(r.visitors) }));
 }
 
-export async function getTopAppModules(from: Date, to: Date, tenantId?: string | null, limit = 10): Promise<LabelCount[]> {
+export async function getTopAppModules(from: Date, to: Date, tenantId?: string | null, limit = 10, geo?: GeoFilter): Promise<LabelCount[]> {
   // First path segment = module (/invoices/:id -> /invoices)
   const res = await query(
     `SELECT COALESCE(NULLIF(split_part(path, '/', 2), ''), 'dashboard') AS label,
@@ -223,10 +240,11 @@ export async function getTopAppModules(from: Date, to: Date, tenantId?: string |
      WHERE section = 'APP' AND tenant_id IS NOT NULL
        AND occurred_at >= $1 AND occurred_at < $2
        AND ($3::text IS NULL OR tenant_id = $3)
+       ${geoSql(5, 6)}
      GROUP BY 1
      ORDER BY views DESC
      LIMIT $4`,
-    [from, to, tenantId || null, limit]
+    [from, to, tenantId || null, limit, ...geoParams(geo)]
   );
   return res.rows.map((r: any) => ({ label: String(r.label), views: num(r.views), visitors: num(r.visitors) }));
 }
@@ -240,6 +258,73 @@ export async function getConsentStats(from: Date, to: Date): Promise<{ accepted:
     [from, to]
   );
   return { accepted: num(res.rows[0]?.accepted), declined: num(res.rows[0]?.declined) };
+}
+
+// ──────────────────────────────────────────────
+// Geography (country / state-region usage)
+// ──────────────────────────────────────────────
+
+export interface GeoRow {
+  /** ISO country code ('ZZ' = unknown) at country level; region name ('' = unknown) at region level */
+  key: string;
+  regionCode: string | null;
+  webViews: number;
+  webVisitors: number;
+  appViews: number;
+  activeUsers: number;
+  activeTenants: number;
+  portalViews: number;
+  totalViews: number;
+}
+
+/**
+ * Usage grouped by country, or by state/region within one country.
+ * The tenant filter narrows the app metrics only (website visitors are anonymous).
+ */
+export async function getGeoBreakdown(opts: {
+  level: 'country' | 'region';
+  from: Date;
+  to: Date;
+  tenantId?: string | null;
+  country?: string | null;
+}): Promise<GeoRow[]> {
+  const keyExpr = opts.level === 'region' ? `COALESCE(region, '')` : `COALESCE(country, 'ZZ')`;
+  const codeExpr = opts.level === 'region' ? `MAX(region_code)` : `NULL`;
+  const appCond = `section = 'APP' AND tenant_id IS NOT NULL AND ($3::text IS NULL OR tenant_id = $3)`;
+  const res = await query(
+    `SELECT ${keyExpr} AS key,
+            ${codeExpr} AS region_code,
+            COUNT(*) FILTER (WHERE section = 'WEB') AS web_views,
+            COUNT(DISTINCT visitor_key) FILTER (WHERE section = 'WEB') AS web_visitors,
+            COUNT(*) FILTER (WHERE ${appCond}) AS app_views,
+            COUNT(DISTINCT user_id) FILTER (WHERE ${appCond}) AS active_users,
+            COUNT(DISTINCT tenant_id) FILTER (WHERE ${appCond}) AS active_tenants,
+            COUNT(*) FILTER (WHERE section = 'PORTAL') AS portal_views
+     FROM analytics_page_views
+     WHERE occurred_at >= $1 AND occurred_at < $2
+       AND ($4::text IS NULL OR COALESCE(country, 'ZZ') = $4)
+     GROUP BY 1`,
+    [opts.from, opts.to, opts.tenantId || null, opts.level === 'region' ? opts.country || 'ZZ' : null]
+  );
+  return res.rows
+    .map((r: any) => {
+      const row = {
+        key: String(r.key),
+        regionCode: r.region_code || null,
+        webViews: num(r.web_views),
+        webVisitors: num(r.web_visitors),
+        appViews: num(r.app_views),
+        activeUsers: num(r.active_users),
+        activeTenants: num(r.active_tenants),
+        portalViews: num(r.portal_views),
+        totalViews: 0,
+      };
+      row.totalViews = row.webViews + row.appViews + row.portalViews;
+      return row;
+    })
+    // With a tenant filter, drop places that only have other organizations' activity
+    .filter((r: GeoRow) => r.totalViews > 0 && (!opts.tenantId || r.appViews > 0))
+    .sort((a: GeoRow, b: GeoRow) => b.totalViews - a.totalViews || a.key.localeCompare(b.key));
 }
 
 // ──────────────────────────────────────────────
@@ -288,6 +373,8 @@ export async function getTenantUsage(opts: {
   sort?: TenantSort;
   limit?: number | null;
   onlyActive?: boolean;
+  country?: string | null;
+  region?: string | null;
 }): Promise<TenantUsageRow[]> {
   const sort = TENANT_SORT_SQL[opts.sort || 'activity'] || TENANT_SORT_SQL.activity;
   const search = opts.search ? `%${opts.search.replace(/[\\%_]/g, (c) => '\\' + c)}%` : null;
@@ -296,6 +383,7 @@ export async function getTenantUsage(opts: {
        SELECT tenant_id, COUNT(*) AS page_views, COUNT(DISTINCT user_id) AS active_users, MAX(occurred_at) AS last_active_at
        FROM analytics_page_views
        WHERE section = 'APP' AND tenant_id IS NOT NULL AND occurred_at >= $1 AND occurred_at < $2
+         ${geoSql(7, 8)}
        GROUP BY tenant_id
      ),
      inv AS (
@@ -357,9 +445,11 @@ export async function getTenantUsage(opts: {
      WHERE ($3::text IS NULL OR t.id = $3)
        AND ($4::text IS NULL OR t.name ILIKE $4 OR t.email ILIKE $4 OR t.slug ILIKE $4)
        AND ($6::boolean IS NOT TRUE OR u.page_views > 0 OR inv.n > 0 OR quo.n > 0 OR ppd.n > 0 OR sub.amt > 0 OR cp.n > 0)
+       -- With a location filter, list only organizations that used the app from there
+       AND (($7::text IS NULL AND $8::text IS NULL) OR u.page_views > 0)
      ORDER BY ${sort}, t.name ASC
      LIMIT $5`,
-    [opts.from, opts.to, opts.tenantId || null, search, opts.limit ?? null, opts.onlyActive ?? false]
+    [opts.from, opts.to, opts.tenantId || null, search, opts.limit ?? null, opts.onlyActive ?? false, opts.country || null, opts.region || null]
   );
 
   const now = Date.now();

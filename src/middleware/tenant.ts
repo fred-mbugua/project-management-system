@@ -53,11 +53,14 @@ export async function resolveTenant(req: Request, res: Response, next: NextFunct
 
     const tenantId = req.user?.tenantId;
     if (!tenantId) {
-      tenantLogger.warn('No tenant context for non-super-admin user', {
-        userId: req.user?.id,
-        role: req.user?.role,
-      });
-      req.flash('error', 'Your account is not associated with any organization.');
+      // Accounts created from a project invitation belong to no organization: they work
+      // only inside the projects shared with them. Send project links to that workspace.
+      const projectMatch = /^\/projects\/([A-Za-z0-9-]{8,64})(?:[/?#]|$)/.exec(req.originalUrl || '');
+      if (req.user) {
+        res.redirect(projectMatch ? `/workspace/projects/${projectMatch[1]}` : '/workspace');
+        return;
+      }
+      tenantLogger.warn('No tenant context for unauthenticated request', { path: req.originalUrl });
       res.redirect('/auth/login');
       return;
     }

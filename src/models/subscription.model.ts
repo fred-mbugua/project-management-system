@@ -4,6 +4,7 @@
 
 import { PoolClient } from 'pg';
 import { query, withTransaction } from '../config/database';
+import { SmsModel } from './sms.model';
 import {
   SubscriptionPlan,
   TenantSubscription,
@@ -514,7 +515,7 @@ export class SubscriptionModel {
       );
 
       if (params.createInvoice) {
-        await client.query(
+        const inserted = await client.query(
           `INSERT INTO subscription_invoices (
             id, tenant_id, plan_id, invoice_number,
             amount, tax_amount, total_amount, status,
@@ -525,7 +526,8 @@ export class SubscriptionModel {
             $4, 0, $4, 'UNPAID',
             $5, $6, $7,
             $8, NOW()
-          )`,
+          )
+          RETURNING id`,
           [
             params.tenantId,
             params.planId,
@@ -537,6 +539,8 @@ export class SubscriptionModel {
             params.paymentInstructions,
           ]
         );
+        // Platform SMS used since the last invoice is billed on this renewal invoice.
+        await SmsModel.attachUnbilledToSubscriptionInvoice(client, params.tenantId, inserted.rows[0].id);
       }
 
       await client.query(
@@ -831,8 +835,10 @@ export class SubscriptionModel {
     },
     client?: PoolClient
   ): Promise<any> {
-    const runner = client ? client.query.bind(client) : query;
-    const res = await runner(
+    if (!client) {
+      return withTransaction((tx) => this.createSubscriptionInvoice(data, tx));
+    }
+    const res = await client.query(
       `INSERT INTO subscription_invoices (
         id, tenant_id, plan_id, invoice_number,
         amount, tax_amount, total_amount, status,
@@ -855,7 +861,11 @@ export class SubscriptionModel {
         data.dueDate,
       ]
     );
-    return res.rows[0];
+    // Platform SMS used since the last invoice is billed on this invoice.
+    const sms = await SmsModel.attachUnbilledToSubscriptionInvoice(client, data.tenantId, res.rows[0].id);
+    if (sms.count === 0) return res.rows[0];
+    const refreshed = await client.query(`SELECT * FROM subscription_invoices WHERE id = $1`, [res.rows[0].id]);
+    return refreshed.rows[0];
   }
 
   static async findTenantOwnerContact(

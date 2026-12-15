@@ -60,6 +60,11 @@
             >
               <%= payIsUsd ? ('≈ ' + payTotalKesLbl) : ('≈ ' + payTotalUsdLbl) %>
             </div>
+            <% if (Number(invoice.sms_charges_amount || 0) > 0) { %>
+              <div class="text-xs text-muted mt-1">
+                Includes platform SMS: <%= formatKES(invoice.sms_charges_amount) %> (<%= invoice.sms_charges_count %> message<%= Number(invoice.sms_charges_count) === 1 ? '' : 's' %>)
+              </div>
+            <% } %>
           </div>
         </div>
       </div>

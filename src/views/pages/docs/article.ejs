@@ -1,0 +1,92 @@
+<link rel="stylesheet" href="/css/docs.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1.0' %>">
+<%
+  const updatedLabel = new Date(article.updated + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+%>
+
+<div class="wrap docs-layout docs-layout-3col">
+  <aside class="docs-sidebar">
+    <%- include('../../partials/docs/search-box', { size: 'sm', inputId: 'docsSideSearch' }) %>
+    <%- include('../../partials/docs/nav', { currentCategorySlug: category.slug, currentArticleUrl: article.url }) %>
+  </aside>
+
+  <article class="docs-main docs-article">
+    <%- include('../../partials/docs/breadcrumbs') %>
+
+    <header class="docs-page-head">
+      <a href="<%= category.url %>" class="docs-eyebrow"><i class="uil uil-<%= category.icon %>" aria-hidden="true"></i> <%= category.title %></a>
+      <h1 class="docs-title"><%= article.title %></h1>
+      <p class="docs-lead"><%= article.description %></p>
+      <div class="docs-meta">
+        <span><i class="uil uil-clock" aria-hidden="true"></i> <%= article.readMinutes %> min read</span>
+        <span><i class="uil uil-calendar-alt" aria-hidden="true"></i> Updated <time datetime="<%= article.updated %>"><%= updatedLabel %></time></span>
+        <% if (article.appLink) { %>
+          <a class="docs-btn docs-btn-primary docs-btn-sm" href="<%= article.appLink.href %>">
+            <%= article.appLink.label %> <i class="uil uil-external-link-alt" aria-hidden="true"></i>
+          </a>
+        <% } %>
+      </div>
+    </header>
+
+    <% if (article.toc.filter(function (h) { return h.level === 2; }).length > 1) { %>
+      <details class="docs-toc-inline">
+        <summary>On this page</summary>
+        <ul>
+          <% article.toc.filter(function (h) { return h.level === 2; }).forEach(function (h) { %>
+            <li><a href="#<%= h.id %>"><%= h.text %></a></li>
+          <% }) %>
+        </ul>
+      </details>
+    <% } %>
+
+    <div class="docs-prose">
+      <%- article.html %>
+    </div>
+
+    <% if (related.length) { %>
+      <section class="docs-related" aria-labelledby="docsRelatedTitle">
+        <h2 id="docsRelatedTitle" class="docs-related-title">Related guides</h2>
+        <ul>
+          <% related.forEach(function (r) { %>
+            <li>
+              <a href="<%= r.url %>">
+                <span class="docs-related-cat"><%= r.categoryTitle %></span>
+                <span class="docs-related-name"><%= r.title %></span>
+              </a>
+            </li>
+          <% }) %>
+        </ul>
+      </section>
+    <% } %>
+
+    <nav class="docs-pager" aria-label="Previous and next guides">
+      <% if (typeof prev !== 'undefined' && prev) { %>
+        <a href="<%= prev.url %>" class="docs-pager-link docs-pager-prev" rel="prev">
+          <span class="docs-pager-label"><i class="uil uil-arrow-left" aria-hidden="true"></i> Previous</span>
+          <span class="docs-pager-title"><%= prev.title %></span>
+        </a>
+      <% } else { %><span></span><% } %>
+      <% if (typeof next !== 'undefined' && next) { %>
+        <a href="<%= next.url %>" class="docs-pager-link docs-pager-next" rel="next">
+          <span class="docs-pager-label">Next <i class="uil uil-arrow-right" aria-hidden="true"></i></span>
+          <span class="docs-pager-title"><%= next.title %></span>
+        </a>
+      <% } %>
+    </nav>
+
+    <%- include('../../partials/docs/support') %>
+  </article>
+
+  <aside class="docs-toc" aria-label="On this page">
+    <% if (article.toc.length) { %>
+      <p class="docs-toc-title">On this page</p>
+      <ul>
+        <% article.toc.forEach(function (h) { %>
+          <li class="docs-toc-l<%= h.level %>"><a href="#<%= h.id %>" data-docs-toc-link><%= h.text %></a></li>
+        <% }) %>
+      </ul>
+    <% } %>
+    <a href="#main-content" class="docs-toc-top"><i class="uil uil-arrow-up" aria-hidden="true"></i> Back to top</a>
+  </aside>
+</div>
+
+<script src="/js/docs.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1.0' %>" defer></script>

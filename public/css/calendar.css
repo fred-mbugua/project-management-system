@@ -1288,3 +1288,22 @@
     justify-content: center;
   }
 }
+
+/* Event detail modal: switch between items scheduled on the same day */
+.cal-day-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cal-day-switcher .cal-event-chip {
+  width: auto;
+  max-width: 220px;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.cal-day-switcher .cal-event-chip.is-active {
+  background: var(--primary-600);
+  border-color: var(--primary-600);
+  color: #fff;
+}

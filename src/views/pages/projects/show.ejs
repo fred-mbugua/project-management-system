@@ -89,12 +89,32 @@
     ? 'invoices'
     : 'quotations';
 
+  const collab = (typeof collaboration !== 'undefined' && collaboration) ? collaboration : null;
+  const assignableList = (typeof assignableUsers !== 'undefined' && Array.isArray(assignableUsers))
+    ? assignableUsers
+    : ((typeof teamUsers !== 'undefined' && Array.isArray(teamUsers)) ? teamUsers : []);
+  const collabParticipants = collab ? collab.participants : [];
+  const collabInvites = collab ? collab.invites : [];
+  const collabPendingInvites = collabInvites.filter(function(i) { return i.display_status === 'PENDING'; });
+  const collabActivity = collab ? collab.activity : [];
+  const collabFeedback = collab ? collab.feedback : [];
+  const collabClients = collabParticipants.filter(function(p) { return p.access_role === 'CLIENT'; });
+  function collabDateTime(v) {
+    if (!v) return '';
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+  function collabStatusBadge(s) {
+    return { PENDING: 'badge-warning', ACCEPTED: 'badge-success', DECLINED: 'badge-danger', REVOKED: 'badge-subtle', EXPIRED: 'badge-subtle', OPEN: 'badge-warning' }[s] || 'badge-subtle';
+  }
+
   const usersToDisplay = (typeof availableUsers !== 'undefined' && Array.isArray(availableUsers) && availableUsers.length > 0)
     ? availableUsers
     : ((typeof teamUsers !== 'undefined' && Array.isArray(teamUsers)) ? teamUsers : []);
 %>
 
 <link rel="stylesheet" href="/css/project-gantt.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
+<link rel="stylesheet" href="/css/project-collab.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>">
 
 <div class="project-detail-page" data-project-id="<%= project.id %>">
   <!-- ═══════════════════════════════════════════════════════════
@@ -267,6 +287,16 @@
       <span>Team</span>
       <span class="proj-tab-count"><%= memberList.length %></span>
     </button>
+    <% if (collab) { %>
+      <button type="button" class="proj-tab" role="tab" aria-selected="false" data-proj-tab="access">
+        <span>Access &amp; invites</span>
+        <span class="proj-tab-count"><%= collabPendingInvites.length %></span>
+      </button>
+      <button type="button" class="proj-tab" role="tab" aria-selected="false" data-proj-tab="client">
+        <span>Client feedback</span>
+        <span class="proj-tab-count<%= collab.unreadFeedbackCount > 0 ? ' is-alert' : '' %>"><%= collab.unreadFeedbackCount > 0 ? collab.unreadFeedbackCount + ' new' : collabFeedback.length %></span>
+      </button>
+    <% } %>
   </nav>
 
   <!-- ═══════════════════════════════════════════════════════════
@@ -874,6 +904,20 @@
           <% } %>
         </section>
       <% } %>
+      <% if (collab) { %>
+        <%- include('../../partials/project-collaboration-sections', {
+          project: project,
+          collab: collab,
+          collabParticipants: collabParticipants,
+          collabInvites: collabInvites,
+          collabPendingInvites: collabPendingInvites,
+          collabActivity: collabActivity,
+          collabFeedback: collabFeedback,
+          collabClients: collabClients,
+          collabDateTime: collabDateTime,
+          collabStatusBadge: collabStatusBadge,
+        }) %>
+      <% } %>
     </div>
 
     <!-- ── Compact Context Rail (Team & Documents) ───────────── -->
@@ -887,6 +931,12 @@
             <span class="proj-card-meta"><%= memberList.length %> assigned</span>
           </div>
           <div class="proj-card-actions">
+            <% if (collab) { %>
+              <button type="button" class="btn btn-secondary btn-xs" data-open-modal="modalInvitePeople" data-invite-role="MEMBER" title="Invite someone by email">
+                <i class="uil uil-envelope-add"></i>
+                <span>Invite</span>
+              </button>
+            <% } %>
             <% if (canManageProject && memberList.length > 0) { %>
               <button type="button" class="btn btn-secondary btn-xs" data-open-modal="modalAssignMember">
                 <i class="uil uil-user-plus"></i>
@@ -1105,11 +1155,9 @@
               <label class="form-label" for="assignedToId">Assign to</label>
               <select class="form-select" id="assignedToId" name="assignedToId">
                 <option value="">Unassigned</option>
-                <% if (teamUsers && teamUsers.length > 0) { %>
-                  <% teamUsers.forEach(function(u) { %>
-                    <option value="<%= u.id %>"><%= u.first_name %> <%= u.last_name %> (<%= u.role %>)</option>
-                  <% }); %>
-                <% } %>
+                <% assignableList.forEach(function(u) { %>
+                  <option value="<%= u.id %>"><%= u.first_name %> <%= u.last_name %> (<%= u.is_external ? 'External collaborator' : u.role %>)</option>
+                <% }); %>
               </select>
             </div>
             <div class="form-group">
@@ -1278,6 +1326,63 @@
 <% } %>
 
 <!-- ═══════════════════════════════════════════════════════════════════
+     Invite People Modal (team members from any organization, or clients)
+     ═══════════════════════════════════════════════════════════════════ -->
+<% if (collab) { %>
+  <div class="modal-overlay" id="modalInvitePeople" role="dialog" aria-modal="true" aria-labelledby="invitePeopleModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="invitePeopleModalTitle">Invite people to <%= project.name %></h3>
+          <p class="text-xs text-muted m-0">Anyone with an email address can be invited, including people from other organizations. Existing users also get a notification.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="modalInvitePeople" aria-label="Close modal">
+          <i class="uil uil-times modal-close-icon"></i>
+        </button>
+      </div>
+      <form action="/projects/<%= project.id %>/invites" method="POST">
+        <div class="modal-body form-stack">
+          <div class="form-group">
+            <label class="form-label" for="inviteEmails">Email addresses *</label>
+            <textarea class="form-input" id="inviteEmails" name="emails" rows="2" required placeholder="name@company.com, another@example.com"></textarea>
+            <p class="form-hint">Separate several addresses with commas or new lines (up to 20).</p>
+          </div>
+          <div class="form-group">
+            <span class="form-label">Invite as</span>
+            <div class="collab-role-choice">
+              <label class="collab-role-option">
+                <input type="radio" name="accessRole" value="MEMBER" checked data-invite-role-input>
+                <span><strong>Team member</strong><small>Works on the project. People from other organizations see it in their shared workspace.</small></span>
+              </label>
+              <label class="collab-role-option">
+                <input type="radio" name="accessRole" value="CLIENT" data-invite-role-input>
+                <span><strong>Client</strong><small>Comment-only: follows progress, leaves notes and proposals, pays and downloads invoices.</small></span>
+              </label>
+            </div>
+          </div>
+          <div class="form-group" data-invite-member-only>
+            <label class="form-label" for="inviteRoleInProject">Project role</label>
+            <input type="text" class="form-input" id="inviteRoleInProject" name="roleInProject" list="project-roles-list" maxlength="100" placeholder="e.g. Contributor, Lead Engineer">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="inviteMessage">Personal message</label>
+            <textarea class="form-input" id="inviteMessage" name="message" rows="2" maxlength="1000" placeholder="Optional note included in the email"></textarea>
+          </div>
+          <label class="form-check">
+            <input type="checkbox" name="linkOnly" class="form-check-input">
+            <span class="form-check-label text-sm">Don't email it. I'll share the invite link myself (copy it from the invitation history).</span>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="modalInvitePeople">Cancel</button>
+          <button type="submit" class="btn btn-primary"><i class="uil uil-envelope-send"></i> <span>Send invitation</span></button>
+        </div>
+      </form>
+    </div>
+  </div>
+<% } %>
+
+<!-- ═══════════════════════════════════════════════════════════════════
      Edit Task Modal
      ═══════════════════════════════════════════════════════════════════ -->
 <div class="modal-overlay" id="modalEditTask" role="dialog" aria-modal="true" aria-labelledby="editTaskModalTitle">
@@ -1326,11 +1431,9 @@
             <label class="form-label" for="editTaskAssignedToId">Assign to</label>
             <select class="form-select" id="editTaskAssignedToId" name="assignedToId">
               <option value="">Unassigned</option>
-              <% if (teamUsers && teamUsers.length > 0) { %>
-                <% teamUsers.forEach(function(u) { %>
-                  <option value="<%= u.id %>"><%= u.first_name %> <%= u.last_name %> (<%= u.role %>)</option>
-                <% }); %>
-              <% } %>
+              <% assignableList.forEach(function(u) { %>
+                <option value="<%= u.id %>"><%= u.first_name %> <%= u.last_name %> (<%= u.is_external ? 'External collaborator' : u.role %>)</option>
+              <% }); %>
             </select>
           </div>
           <div class="form-group">
@@ -1498,6 +1601,7 @@
     }),
   };
 %>
-<script type="application/json" id="projectGanttData"><%- JSON.stringify(_ganttPayload).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026') %></script>
+<div id="projectGanttData" class="hidden" data-json="<%= JSON.stringify(_ganttPayload) %>"></div>
 <script src="/js/project-detail.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
 <script src="/js/project-gantt.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
+<script src="/js/project-collab.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>

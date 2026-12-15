@@ -12,6 +12,7 @@ import { MaintenanceStatus, TaxType } from '../models/types';
 import { pdfService } from './pdf.service';
 import { emailService } from './email.service';
 import { whatsappService } from './whatsapp.service';
+import { SmsService } from './sms.service';
 import appConfig from '../config/app';
 import {
   calculateSingleChargeTax,
@@ -426,6 +427,24 @@ export class RecurringBillingService {
       }
     }
 
+    // 3. Automated SMS payment link (queued; tenant's own gateway or paid platform SMS)
+    if (schedule.client_phone) {
+      await SmsService.queueAutomaticInvoiceSms({
+        tenantId: schedule.tenant_id,
+        tenantName: schedule.tenant_name,
+        clientName: schedule.client_name,
+        clientPhone: schedule.client_phone,
+        invoiceId: createdInvoice.id,
+        invoiceNumber,
+        amountFormatted: totalAmountFormatted,
+        dueDateFormatted,
+        paymentUrl,
+        eventType: 'RECURRING_INVOICE',
+      }).catch((smsErr: any) =>
+        billingLogger.warn('Could not queue recurring invoice SMS', { invoiceNumber, error: smsErr?.message })
+      );
+    }
+
     return { emailSent, whatsappSent };
   }
 
@@ -511,6 +530,21 @@ export class RecurringBillingService {
           dispatchedAny = true;
         }
       }
+
+      const smsQueued = await SmsService.queueAutomaticInvoiceSms({
+        tenantId: inv.tenant_id,
+        tenantName: inv.tenant_name,
+        clientName: inv.client_name,
+        clientPhone: inv.client_phone,
+        invoiceId: inv.id,
+        invoiceNumber: inv.invoice_number,
+        amountFormatted,
+        dueDateFormatted,
+        paymentUrl,
+        eventType: 'INVOICE_REMINDER',
+        isOverdue: true,
+      }).catch(() => false);
+      if (smsQueued) dispatchedAny = true;
 
       if (dispatchedAny) {
         await NotificationModel.markInvoiceReminderSent(inv.id);

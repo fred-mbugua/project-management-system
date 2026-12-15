@@ -7,6 +7,8 @@
   const _isEmail = Boolean(typeof isEmail !== 'undefined' && isEmail);
   const _title = (typeof title !== 'undefined' && title) ? title : pathLabel;
   const _caption = (typeof caption !== 'undefined' && caption) ? caption : '';
+  const _ver = (typeof assetVersion !== 'undefined' && assetVersion) ? String(assetVersion) : '6.0';
+  const _src = String(src) + (String(src).includes('?') ? '&v=' : '?v=') + encodeURIComponent(_ver);
 %>
 <figure class="shot-card">
   <div class="shot-bar">
@@ -24,13 +26,13 @@
   <button
     type="button"
     class="shot-trigger<%= _isEmail ? ' is-email-stage' : '' %>"
-    data-lightbox-src="<%= src %>"
+    data-lightbox-src="<%= _src %>"
     data-lightbox-title="<%= _title %>"
     data-lightbox-caption="<%= _caption %>"
     aria-label="Open full-size screenshot: <%= _title %>"
   >
     <img
-      src="<%= src %>"
+      src="<%= _src %>"
       alt="<%= alt %>"
       class="shot-img"
       loading="<%= _eager ? 'eager' : 'lazy' %>"

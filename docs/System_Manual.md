@@ -7,8 +7,8 @@ PM & ERP SaaS (`pm-erp-saas` v1.0.0), developed by Free Style Code Technologies,
 ### 1.1 Core Business Capabilities
 
 - **Multi-Tenant Organizations and Shared Workspaces**: Complete row-level isolation per organization alongside cross-tenant project collaboration (`/workspace`) for external contractors and invited clients.
-- **Project Execution and Interactive Gantt Charts**: Project budgets, task milestones, predecessor dependencies with cycle detection, drag-and-resize Gantt timeline scheduling, 8-format Gantt exports (including Microsoft Project XML), file management, and client change proposals.
-- **Quote-to-Cash Billing and Branded Documents**: Standalone and project-linked Quotations and Invoices supporting 160+ ISO 4217 world currencies, 8 branded PDF templates, 17 toggleable document display fields, 22 receipt fields, and one-click bidirectional quotation-to-invoice conversion.
+- **Project Execution, Interactive Gantt Charts, and Project Assets**: Project budgets, task milestones, predecessor dependencies with cycle detection, drag-and-resize Gantt timeline scheduling, 8-format Gantt exports (including Microsoft Project XML), magic-byte-verified file management, tenant-owned and client-issued Project Assets register (`/assets`) with custody history, auto-client linking, and safe bulk CSV/XLSX import/export, and client change proposals.
+- **Quote-to-Cash Billing, Expense Costing, and Branded Documents**: Standalone and project-linked Quotations and Invoices supporting 160+ ISO 4217 world currencies, 8 branded PDF templates, 17 toggleable document display fields, 22 receipt fields, one-click bidirectional quotation-to-invoice conversion, and direct import of billable project expenses and ongoing cost plans with client markup into new quotations (`/expenses/quotable`).
 - **Tax Engine and KRA eTIMS OSCU Compliance**: Full support for 16% VAT (`VAT_16`), VAT Exempt (`EXEMPT`), and Non-VAT (`NON_VAT`) classifications in both Tax-Exclusive and Tax-Inclusive pricing modes, plus live Kenya Revenue Authority (KRA) eTIMS OSCU e-invoicing with authentic QR verification codes.
 - **Automated Payment Collection**: Unauthenticated Client Payment Portal (`/pay/:token`), Safaricom M-Pesa Daraja STK Push and C2B Paybill/Till auto-reconciliation, Stripe/Paystack/Flutterwave card gateways, PayPal Orders v2, saved card auto-renewals, manual payment tracking with proof uploads, and up to 20 custom rich-text payment instruction blocks.
 - **Recurring Maintenance Retainers and Operations Calendar**: Automated scheduled retainer invoicing across seven frequencies with retroactive catch-up, unified Operations Calendar, private revocable iCal feeds, and direct Google Calendar OAuth 2.0 sync.
@@ -24,7 +24,7 @@ PM & ERP SaaS (`pm-erp-saas` v1.0.0), developed by Free Style Code Technologies,
 | Frontend Bundling | Webpack 5 + `css-minimizer` + `webpack-obfuscator` | Production serves obfuscated JS/CSS/SW bundles from `public/obfuscated/` without source maps, never exposing readable source scripts. |
 | Primary Database | PostgreSQL via native `pg` (`node-postgres`) Pool | Parameterized raw SQL strictly isolated inside `src/models/` (verified by Jest). Automatic retry on pre-execution timeouts and read-only transient disconnects. |
 | Sessions, Queue, and Rate Limits | PostgreSQL (`user_sessions`, `background_jobs`, `scheduled_job_runs`, `rate_limit_buckets`) | Zero Redis dependency. Uses `FOR UPDATE SKIP LOCKED` and `LISTEN/NOTIFY` for instant worker wake-up and crash-safe retries. |
-| PDF and Export Pipeline | Dual-engine: Headless Chrome (`puppeteer-core`) + native `pdfkit` fallback; `xlsx` for spreadsheets | Puppeteer renders offline with JavaScript disabled and external network requests aborted; falls back transparently to `pdfkit` if headless Chrome is unavailable. |
+| PDF and Export Pipeline | Dual-engine: Headless Chrome (`puppeteer-core`) + native `pdfkit` fallback; SheetJS `xlsx` (`0.20.3`) for spreadsheets | Puppeteer renders offline with JavaScript disabled and external network requests aborted; falls back transparently to `pdfkit` if headless Chrome is unavailable. Spreadsheet imports enforce magic-byte checks, 60 MB zip-bomb limits, and formula-free parsing. |
 | Object Storage | Cloudflare R2 (`@aws-sdk/client-s3`) with local disk fallback | Tenant-isolated prefixes (`tenants/{tenantId}/{projects,branding,payment-proofs,documents}`) and path-traversal guards. |
 | Process Management and Edge | PM2 (`pm-erp-saas` cluster + `pm-erp-worker` fork), Nginx, PgBouncer, Cloudflare | Separates HTTP traffic from heavy PDF rendering and slow external APIs; PgBouncer pools transactions while worker `LISTEN` uses `DATABASE_DIRECT_URL`. |
 
@@ -117,7 +117,8 @@ Organizations can collaborate with external freelancers, subcontractors, and cli
 ## 4. Workspace Navigation and Core User Interface
 
 - **Dashboard (`/dashboard`)**: Displays real-time KPI cards (Active Projects, Active Clients, Pending Tasks, Revenue Collected, Outstanding Balance), recent projects, recent invoices, active assigned tasks, and quick creation shortcuts. `SUPER_ADMIN` accounts land on a platform-wide dashboard summarizing total tenants, active subscriptions, and system activity.
-- **Contextual Help Centre (`/docs`)**: Built-in documentation covering 12 public categorized guides with full-text search (`/docs/search`), plus a **restricted 13th category (`Platform administration`, `/docs/platform-admin`, 10 operational guides)** visible exclusively to signed-in `SUPER_ADMIN` accounts (non-admins receive `404`; restricted pages emit `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow` and are excluded from `/sitemap.xml` and the public search index, loading instead via `?scope=admin`). Every in-app page — including `/admin/*` consoles for Super Admins — features a sidebar **"Guide for this page"** link mapped via `DocsService.helpUrlForPath()` directly to the relevant article.
+- **Contextual Help Centre (`/docs`)**: Built-in documentation covering 13 public categorized guides (including **Project assets**) with full-text search (`/docs/search`), plus a **restricted 14th category (`Platform administration`, `/docs/platform-admin`, 10 operational guides)** visible exclusively to signed-in `SUPER_ADMIN` accounts (non-admins receive `404`; restricted pages emit `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow` and are excluded from `/sitemap.xml` and the public search index, loading instead via `?scope=admin`). Every in-app page — including `/admin/*` consoles for Super Admins — features a sidebar **"Guide for this page"** link mapped via `DocsService.helpUrlForPath()` directly to the relevant article.
+- **Revamped Public Marketing Experience (`/`, `/free-*`, `/pricing`)**: Public landing pages showcase 14 real WebP application screenshots (`public/images/screenshots/*.webp` + `og-preview.png`) captured via an automated zero-PII headless Chrome pipeline (`src/scripts/captureMarketingScreenshots.ts`), complete with interactive tabbed product tours (`.shot-switcher`) and an accessible click-to-zoom screenshot lightbox (`#shotLightbox`).
 - **Appearance and PWA Support**: Top navbar provides a dark/light theme toggle, live notification bell with unread counter, and a Progressive Web App (PWA) install prompt (powered by `/manifest.json` and `/sw.js`) enabling desktop and mobile home-screen installation and Web Push notifications.
 - **Platform Maintenance Banner**: When the Super Admin schedules platform maintenance, a banner appears at the top of every in-app page and on the sign-in and registration pages. It shows the maintenance title, start or end time converted to the viewer's own time zone (with the zone name), and an expandable **Details** section containing the admin's description. An optional advance notice can be dismissed; the banner shown while maintenance is running cannot. If the admin has paused editing, the banner states that creating, editing, and deleting are paused, and those buttons and links are greyed out (see Section 13.1).
 - **User Profile (`/profile`)**: Every signed-in user (including external guests and Super Admins) can update their name, phone number, M-Pesa payout number, and password (minimum 8 characters, hashed with bcrypt cost 12).
@@ -130,15 +131,16 @@ Organizations can collaborate with external freelancers, subcontractors, and cli
 
 Projects are created at `/projects/new` (subject to plan `maxProjects` quota) with a unique per-tenant project code (e.g., `PRJ-001`), optional client link, budget, start/end dates, scope description, and initial status (`PLANNING`, `IN_PROGRESS`, `ON_HOLD`, `COMPLETED`, `CANCELLED`). Staff may also send initial team and client invitations during creation.
 
-Opening a project (`/projects/:id`) exposes eight structured tabs:
+Opening a project (`/projects/:id`) exposes nine structured tabs:
 1. **Overview**: Key dates, budget utilization (% invoiced), completion progress, client details, and description.
 2. **Tasks**: Filterable task list (All, Active, Completed, Overdue) with priorities (`LOW`, `MEDIUM`, `HIGH`, `URGENT`), statuses (`TODO`, `IN_PROGRESS`, `IN_REVIEW`, `COMPLETED`, `BLOCKED`), estimated vs actual hours, progress percentage (`0..100`), assignee, and predecessor link (`depends_on_task_id`). Setting status to `COMPLETED` automatically updates `progress_pct` to `100`. Circular dependency chains and self-dependencies are blocked at both service and database constraint levels.
 3. **Gantt Chart**: Interactive timeline supporting Day, Week, Month, and Quarter zoom levels, Today/Fit viewport controls, drag-to-reschedule bars, edge-resize start/due dates (persisted asynchronously via `POST /projects/:id/tasks/:taskId/schedule`), dependency connector arrows with schedule-conflict warnings (when a dependent task starts before its predecessor finishes), inferred date styling, and 1-day milestone diamonds.
-4. **Billing**: Consolidated list of invoices, quotations, and expenses tied to the project, with quick creation links.
-5. **Documents**: Upload files up to 15 MB (PDF, Word, Excel, CSV, TXT, ZIP, PNG/JPG/WebP/SVG). Includes magic-byte verified inline preview (PDF, images, text up to 512 KB, Excel/CSV spreadsheets up to 10 sheets x 300 rows, DOCX paragraphs, ZIP listings), direct download, and storage quota tracking.
-6. **Team**: Assign internal workspace users with project roles (e.g., Team Leader, Lead Engineer, Contributor) and hourly/fixed rates.
-7. **Access & Invites**: Manage external collaborators and client invitations (copy link, resend email, revoke pending invite, remove participant, review participation activity).
-8. **Client Feedback**: Review client notes and change proposals, mark items read, and formally **Accept** or **Decline** proposals with written staff responses (triggering instant notifications back to the client).
+4. **Assets**: Displays all tenant-owned and client-issued equipment currently assigned to the project, with quick shortcuts to add an asset or export the project's equipment list to PDF or Excel (client equipment also appears in the client's `/workspace/projects/:id` view).
+5. **Billing**: Consolidated list of invoices, quotations, and expenses tied to the project, with quick creation links.
+6. **Documents**: Upload files up to 15 MB (PDF, Word, Excel, CSV, TXT, ZIP, PNG/JPG/WebP/SVG), guarded on upload by post-Multer magic-byte verification (`verifyUpload('document')`). Includes magic-byte verified inline preview (PDF, images, text up to 512 KB, Excel/CSV spreadsheets up to 10 sheets x 300 rows, DOCX paragraphs, ZIP listings), direct download, and storage quota tracking.
+7. **Team**: Assign internal workspace users with project roles (e.g., Team Leader, Lead Engineer, Contributor) and hourly/fixed rates.
+8. **Access & Invites**: Manage external collaborators and client invitations (copy link, resend email, revoke pending invite, remove participant, review participation activity).
+9. **Client Feedback**: Review client notes and change proposals, mark items read, and formally **Accept** or **Decline** proposals with written staff responses (triggering instant notifications back to the client).
 
 ### 5.2 Multi-Format Gantt Chart Exports
 
@@ -153,13 +155,23 @@ From the Gantt Chart toolbar (`GET /projects/:id/gantt/export`), any user with `
 | `csv` / `json` | `text/csv`, `application/json` | Machine-readable flat or hierarchical task datasets. |
 | `mspdi` | `application/xml` | Microsoft Project XML (MSPDI) schema compatible with MS Project, ProjectLibre, and GanttProject. |
 
+### 5.3 Project Assets and Equipment Register (`/assets`)
+
+The **Project Assets** module tracks operational equipment used across projects (laptops, tools, test meters, generators, vehicles) — both **company-owned (`TENANT`)** and **client-issued (`CLIENT`)**. Access inherits the workspace's `projects` module permission (`view` or `manage`) and respects `ASSIGNED` project scoping; `CLIENT_PORTAL` accounts are blocked from the full register and see only equipment issued to their shared projects inside `/workspace`.
+
+- **Identification & Statuses**: Supports unique per-tenant **Asset tags** (auto-generated as `AST-0001`, `AST-0002`... when omitted), unique **Serial numbers**, model, manufacturer, category, up to 20 custom labels, and six lifecycle statuses: `AVAILABLE`, `ASSIGNED` (In use), `UNDER_MAINTENANCE`, `RETURNED_TO_CLIENT`, `RETIRED`, and `LOST_DAMAGED`.
+- **Custody & Handover Lifecycle**: Every checkout (`POST /assets/:id/assign`), check-in (`POST /assets/:id/release`), and return to client (`POST /assets/:id/return`) records dates, project, team holder, and condition (`NEW`, `GOOD`, `FAIR`, `POOR`, `DAMAGED`) in the immutable custody log (`asset_assignments`, enforcing at most one open assignment per asset).
+- **Pending Client Auto-Linking**: Client-issued equipment can be logged before the client exists in the directory using pending contact details (name, email, phone, KRA PIN). A PostgreSQL trigger (`trg_clients_link_assets` on `clients`) automatically links matching assets when a client is created or updated (matching by email, normalized last-9-digit phone, KRA PIN, or unique normalized name). Ambiguous same-name matches are listed on `/clients/:id/edit` for one-click manual confirmation (`POST /assets/link-client/:clientId`).
+- **Expense Linkage**: When creating an asset, ticking **Record as a project expense** posts its purchase or hire cost directly to `/expenses` linked via `expenses.asset_id` so asset-related spend appears on both the asset detail page and Accounting reports.
+- **Safe Bulk Import and Multi-Format Export**: Download a 22-column `.csv` or `.xlsx` template (`/assets/import/template`), upload up to 5 MB / 5,000 rows (`/assets/import`), inspect the validated preview (choosing whether duplicate tags/serials `skip` or `update` and whether blank tags auto-generate), and commit atomically in one transaction. Filtered registers export cleanly to `CSV`, `XLSX`, or `PDF` (`/assets/export`) using headers identical to the import template for round-trip edits.
+
 ---
 
 ## 6. Clients and Team Management
 
 ### 6.1 Client Directory (`/clients`)
 
-Stores reusable client profiles: organization/client name, contact person, email, phone, street address, city, country (default `Kenya`), Tax ID / KRA PIN, and internal notes. Clients can be deactivated (`POST /clients/:id/toggle-status`) rather than hard-deleted so historical projects, quotations, invoices, and receipts remain intact.
+Stores reusable client profiles: organization/client name, contact person, email, phone, street address, city, country (default `Kenya`), Tax ID / KRA PIN, and internal notes. Clients can be deactivated (`POST /clients/:id/toggle-status`) rather than hard-deleted so historical projects, quotations, invoices, and receipts remain intact. Opening `/clients/:id/edit` also displays **Equipment issued by this client** along with any unlinked pending client assets matching that client for one-click linking (`POST /assets/link-client/:clientId`).
 
 ### 6.2 Team Directory (`/team`)
 
@@ -173,7 +185,7 @@ Workspace owners and Project Managers (with `team: manage`) add internal users a
 
 ### 7.1 Quotations and Bidirectional Invoice Conversion
 
-Quotations (`/quotations`) support both saved directory clients and standalone walk-in recipients (with an optional **"Also save to Clients"** toggle and inline **"+ Quick Project"** creation). Each quotation tracks `valid_until` and progresses through `DRAFT`, `SENT`, `APPROVED`, `REJECTED`, `EXPIRED`, and `CONVERTED`.
+Quotations (`/quotations`) support both saved directory clients and standalone walk-in recipients (with an optional **"Also save to Clients"** toggle and inline **"+ Quick Project"** creation). When a project is selected on `/quotations/new`, `public/js/quotation-costs.js` queries `GET /expenses/quotable?projectId=...` and offers any unquoted project expenses or ongoing cost plans flagged **Include in quotation** (priced net of VAT plus the configured client markup percentage). Saving the quotation records those references in `quotation_cost_sources` so the same project cost is never offered twice. Each quotation tracks `valid_until` and progresses through `DRAFT`, `SENT`, `APPROVED`, `REJECTED`, `EXPIRED`, and `CONVERTED`.
 
 Clicking **Convert to Invoice** (`POST /quotations/:id/convert`) copies the recipient, project, currency, tax settings, and line items into a new invoice and links the two records bidirectionally:
 - Updating line items or tax settings on a converted quotation automatically updates the linked invoice.
@@ -280,9 +292,13 @@ The Operations Calendar unifies five operational timelines into Month, Week, Yea
 
 ## 11. Expenses, Financial Accounting, and Audit Logs
 
-### 11.1 Expense Tracking (`/expenses`)
+### 11.1 Expense Tracking, Rate-Based Costing, and Ongoing Cost Plans (`/expenses`)
 
-Records operational expenditures across 11 standardized categories (`MATERIALS`, `LABOUR`, `TRANSPORT`, `EQUIPMENT`, `SUBCONTRACTOR`, `UTILITIES`, `OFFICE`, `MARKETING`, `INSURANCE`, `LICENSE_PERMITS`, `MISCELLANEOUS`). Each entry supports optional project attribution, vendor name, receipt/ETR reference number, claimable Input VAT (`vat_amount`), `tax_deductible`, and `billable` flags.
+Records operational and project expenditures across 11 standardized categories (`MATERIALS`, `LABOUR`, `TRANSPORT`, `EQUIPMENT`, `SUBCONTRACTOR`, `UTILITIES`, `OFFICE`, `MARKETING`, `INSURANCE`, `LICENSE_PERMITS`, `MISCELLANEOUS`) and five cost types (`PURCHASE`, `SERVICE`, `RENTAL_HIRE`, `ASSET_USAGE`, `OTHER`).
+
+- **One-Off and Rate-Based Costing**: Choose from six billing bases (`ONE_OFF`, `PER_HOUR`, `PER_DAY`, `PER_WEEK`, `PER_MONTH`, `PER_YEAR`). One-off expenses record a gross amount and date incurred; rate-based expenses calculate totals automatically from `unit_rate x quantity` (and date periods `period_start` to `period_end`), with claimable Input VAT (`vat_amount`), optional project and asset attribution (`asset_id`), vendor name, receipt/ETR reference, and **Paid** vs **Unpaid** (`payment_status`, `paid_date`) settlement tracking. Existing entries can be edited (`/expenses/:id/edit`), marked paid (`POST /expenses/:id/paid`), or deleted (`POST /expenses/:id/delete`).
+- **Ongoing Cost Plans (`expense_plans`)**: For recurring hires, rentals, or subscriptions (`PER_DAY`, `PER_WEEK`, `PER_MONTH`, `PER_YEAR`), enable **Post automatically each period** with a start date and optional end date. The worker cron `cron.expensePlanAccrual` (00:10 daily + boot run) automatically posts one dated expense row per completed period (idempotently guarded by a unique index on `(plan_id, period_start)`), placing cash flow and Input VAT in the exact month earned. Plans can be edited (`/expenses/plans/:id/edit`), stopped with an end date (`POST /expenses/plans/:id/end`), or cancelled/deleted (`POST /expenses/plans/:id/delete`, preserving already-posted expenses).
+- **Client Recharge & Quotation Markup**: Flagging an expense or plan as **Billable to client** and **Include in quotation** with a **Markup (%)** surfaces it directly in the new-quotation builder (`GET /expenses/quotable`) and links it via `quotation_cost_sources` once quoted.
 
 ### 11.2 Financial Accounting Dashboard (`/accounting`)
 
@@ -304,26 +320,17 @@ Immutable audit log recording `CREATE`, `UPDATE`, `DELETE`, `LOGIN`, `LOGOUT`, `
 - **Platform Email (`PLATFORM`)**: Sends through the platform's configured SMTP server (with `.env` fallback), metered against the tenant's monthly free email quota (`free_platform_emails_per_month`).
 - **Custom SMTP (`TENANT_CUSTOM`)**: Unlimited outbound email using the tenant's own SMTP server (host, port, TLS/SSL, encrypted password, From Name/Email, Reply-To). Pooled connections (`maxConnections: 3`, TLS 1.2+), automatic transient retry, and live verification via `POST /settings/test-email`.
 
-### 12.1.1 Unsubscribing From Emails
+### 12.1.1 Email Streams, Mandatory Notices, and Unsubscribe Controls
 
-Every email the platform sends can be unsubscribed from. The email service applies this to every message, so a new kind of email gets it automatically.
+Every outgoing email belongs to a declared stream (`PLATFORM_UPDATES`, `ACCOUNT`, `PROJECT_INVITES`, `ORG`, or `TEST`) enforced centrally by `EmailService`:
 
-- **Link in every email**: Each email ends with "Unsubscribe or choose which emails you get". It also carries `List-Unsubscribe` and `List-Unsubscribe-Post` headers, so Gmail, Outlook and Apple Mail show their own one-click Unsubscribe button.
-- **What a recipient can stop**:
-  - **Platform updates**: product news, offers, announcements and maintenance notices (email broadcasts).
-  - **Account and billing emails**: subscription reminders and payment confirmations.
-  - **Project invitations**.
-  - **Emails from one organization**: the invoices, receipts and payment reminders that organization sends.
-  - **All emails**: everything to that address, from the platform and from every organization.
-- **Where**: the link opens a page at `/e/p/:token`, or `/e/u/:token` for broadcasts. The page offers "Unsubscribe from this kind of email" and "Unsubscribe from all emails", plus a way to subscribe again. Signed-in users can also change these under **Notifications → Settings → Email**.
-- **Links**: links are signed with `EMAIL_LINK_SECRET` (falls back to `BROADCAST_LINK_SECRET`, then `SESSION_SECRET`). Nobody can make a link for someone else's address without the secret, and links do not expire. Changing the secret invalidates the links in emails already sent.
-- **What happens to blocked emails**:
-  - **Platform emails** to an unsubscribed address are skipped and logged, and the background job finishes normally.
-  - **Organization emails** are not sent. They are recorded as `SUPPRESSED` in `notification_usage_logs`, shown as **Unsubscribed** in the organization's delivery log, and the person who sent them sees why, for example "client@example.com has unsubscribed from emails from Acme Builders".
-  - **If the unsubscribe list cannot be checked** (for example, the database is unreachable), the email is held back and retried rather than risking a send.
-- **Essential notices**: an admin can still send a broadcast or maintenance notice to people who left *platform updates*. Nobody who chose **All emails** is ever emailed.
-- **Not covered**: test emails an admin sends to an address they type in (SMTP tests, broadcast and maintenance test sends) have no footer and skip the check.
-- **Storage**: `email_suppressions (email, scope ALL|ACCOUNT|PROJECT_INVITES|ORG, tenant_id, source, created_at)`. Platform updates still use `email_unsubscribes`.
+- **Mandatory Transactional & Maintenance Emails (Always Sent)**: Billing streams — **Platform account/billing (`ACCOUNT`)** and **Organization invoices, receipts, and payment reminders (`ORG`)** — plus platform **maintenance notices (`mandatory: true`)** are always delivered and carry no unsubscribe link. When a platform billing email goes to a user who is not currently subscribed to product updates, it includes a subtle **"Get product updates"** link (`/e/p/:token`) that opens a consent confirmation page before subscribing (recording explicit opt-in in `email_consents`).
+- **Optional Streams (One-Click Unsubscribe)**: **Product updates / broadcasts (`PLATFORM_UPDATES`)** and **Project invitations (`PROJECT_INVITES`)** include a footer link ("Unsubscribe or choose which emails you get") pointing to `/e/p/:token` (or `/e/u/:token` for broadcasts) plus RFC 2369 / RFC 8058 `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers so Gmail, Outlook, and Apple Mail display native one-click Unsubscribe controls.
+- **Recipient Controls**: On `/e/p/:token` (and under **Notifications -> Settings -> Email** for signed-in users), recipients can stop a single optional stream, stop all optional emails (`ALL`), resubscribe, or opt in to product updates (`subscribe-updates` / `unsubscribe-updates`).
+- **Signed Stateless Links**: Preference links are signed via HMAC-SHA256 using `EMAIL_LINK_SECRET` (fallback `BROADCAST_LINK_SECRET`, then `SESSION_SECRET`). Links do not expire and cannot be forged; rotating the secret invalidates previously sent links.
+- **Fail-Safe Suppression**: Optional emails to suppressed addresses are skipped and logged (recorded as `SUPPRESSED` in `notification_usage_logs` where applicable). If the suppression tables cannot be queried due to a database error, optional sends fail closed and retry later rather than risking an unwanted delivery.
+- **Not Covered**: Admin test emails (`stream: 'TEST'`) carry no preference footer and bypass suppression checks.
+- **Storage**: `email_suppressions (email, scope ALL|ACCOUNT|PROJECT_INVITES|ORG, tenant_id, source, created_at)`, `email_unsubscribes` (product updates opt-outs), and `email_consents (email, stream, user_id, source, consented_at)` for explicit product-update opt-ins.
 
 ### 12.2 Dual-Mode Meta WhatsApp Business Cloud API
 
@@ -450,19 +457,19 @@ Overall platform status reports `down` when PostgreSQL is unreachable, or otherw
 
 ## 14. Database Schema, Background Worker, and Scheduled Jobs Reference
 
-### 14.1 PostgreSQL Schema Overview (39 Tables)
+### 14.1 PostgreSQL Schema Overview (60 Tables)
 
-Production schema management uses `src/models/schema.sql` plus 27 idempotent TypeScript migrations orchestrated in strict dependency order by `src/scripts/migrate.ts` (`prisma/schema.prisma` is retained only as a legacy baseline). All tenant-scoped tables carry a `tenant_id` foreign key with `ON DELETE CASCADE`.
+Production schema management uses `src/models/schema.sql` plus 29 idempotent TypeScript migrations orchestrated in strict dependency order by `src/scripts/migrate.ts` (`prisma/schema.prisma` is retained only as a legacy baseline). All tenant-scoped tables carry a `tenant_id` foreign key with `ON DELETE CASCADE`.
 
 | Domain | Tables | Notable Constraints and Design Details |
 |---|---|---|
 | Platform & Subscriptions | `subscription_plans`, `platform_payment_settings` (singleton `'default'`), `tenant_subscriptions`, `subscription_invoices`, `subscription_reminder_logs`, `tenant_payment_cards`, `subscription_card_charge_attempts`, `document_unlock_payments`, `platform_mpesa_c2b_transactions` | `tenant_subscriptions.tenant_id` UNIQUE; `subscription_reminder_logs` UNIQUE `(subscription_id, sent_date)`; partial unique active `(tenant_id, authorization_code)` on `tenant_payment_cards`; `subscription_invoices` includes `sms_charges_amount` & `sms_charges_count`. |
 | Tenants & Auth | `tenants`, `users`, `user_sessions` | `tenants.slug` UNIQUE; `users.email` UNIQUE; partial UNIQUE `users.google_id`; nullable `users.tenant_id` for `SUPER_ADMIN` and invited external guests; `users.permissions` JSONB & `project_scope`. |
-| CRM, Projects & Collaboration | `clients`, `projects`, `project_members`, `tasks`, `project_documents`, `project_invites`, `project_activity`, `project_client_feedback` | `projects` UNIQUE `(tenant_id, code)`; `project_members` UNIQUE `(project_id, user_id)`; `tasks` self-FK `depends_on_task_id` with `chk_tasks_no_self_dependency` and `chk_tasks_progress_pct` (0..100); `project_invites` UNIQUE `token_hash` and partial UNIQUE pending `(project_id, LOWER(email))`. |
-| Billing & Accounting | `quotations`, `quotation_items`, `invoices`, `invoice_items`, `payments`, `mpesa_c2b_transactions`, `expenses`, `team_payouts`, `maintenance_schedules` | Nullable `client_id` + inline `recipient_*` and `doc_payment_*` columns; `invoices.public_token` UNIQUE + `etims_*` compliance fields; `payments.mpesa_receipt_number` & `receipt_number` UNIQUE; `mpesa_c2b_transactions` UNIQUE `(tenant_id, trans_id)`. |
+| CRM, Projects, Assets & Collaboration | `clients`, `projects`, `project_members`, `tasks`, `project_documents`, `project_invites`, `project_activity`, `project_client_feedback`, `assets`, `asset_assignments`, `asset_imports` | `projects` UNIQUE `(tenant_id, code)`; `tasks` self-FK `depends_on_task_id` with cycle checks; `assets` partial UNIQUE `(tenant_id, lower(btrim(asset_tag)))` and `serial_number`; `asset_assignments` partial UNIQUE open row `WHERE assigned_to IS NULL`; PostgreSQL trigger `trg_clients_link_assets` auto-links pending client equipment; `asset_imports` stores 24h validated import previews. |
+| Billing, Costing & Accounting | `quotations`, `quotation_items`, `quotation_cost_sources`, `invoices`, `invoice_items`, `payments`, `mpesa_c2b_transactions`, `expenses`, `expense_plans`, `team_payouts`, `maintenance_schedules` | Nullable `client_id` + inline `recipient_*` and `doc_payment_*` columns; `invoices.public_token` UNIQUE + `etims_*` fields; `expenses` unique `(plan_id, period_start)` prevents double accrual and optional `asset_id` FK; `quotation_cost_sources` unique `(quotation_id, expense_id/plan_id)` prevents double quoting. |
 | Calendar | `calendar_events`, `calendar_feeds`, `calendar_integrations`, `calendar_event_sync_map` | `calendar_feeds` UNIQUE `(tenant_id, user_id)` & `token`; `calendar_integrations` encrypted Google OAuth tokens; `calendar_event_sync_map` UNIQUE `(integration_id, source_type, source_id)`. |
-| Messaging, SMS & Push | `notification_usage_logs`, `platform_sms_settings` (`id=1`), `platform_sms_providers`, `tenant_sms_settings`, `sms_messages`, `email_broadcasts`, `email_broadcast_recipients`, `email_broadcast_clicks`, `email_unsubscribes`, `email_suppressions`, `user_notifications`, `push_device_tokens`, `user_notification_preferences` | `sms_messages` transactional outbox with billing status (`NOT_BILLABLE`, `PENDING`, `RESERVED`, `BILLED`, `WAIVED`); `user_notifications` partial UNIQUE `(user_id, dedupe_key)`; `push_device_tokens.token` UNIQUE. |
-| Queue, Security & Ops | `background_jobs`, `scheduled_job_runs`, `rate_limit_buckets` (`UNLOGGED`), `audit_logs`, `error_logs`, `analytics_page_views`, `analytics_consent_events`, `platform_maintenance_windows` | `background_jobs` partial claim index `(queue, priority DESC, run_at) WHERE status='PENDING'`, partial UNIQUE `dedupe_key`, aggressive autovacuum (`0.02`); `scheduled_job_runs` PK `(task, slot)`; `platform_maintenance_windows` CHECK `ends_at > starts_at`, `notice_hours` 0..336, nullable FK `email_broadcast_id` to `email_broadcasts`, partial index on live windows `WHERE cancelled_at IS NULL`. |
+| Messaging, SMS & Push | `notification_usage_logs`, `platform_sms_settings` (`id=1`), `platform_sms_providers`, `tenant_sms_settings`, `sms_messages`, `email_broadcasts`, `email_broadcast_recipients`, `email_broadcast_clicks`, `email_unsubscribes`, `email_suppressions`, `email_consents`, `user_notifications`, `push_device_tokens`, `user_notification_preferences` | `sms_messages` transactional outbox with billing status (`NOT_BILLABLE`, `PENDING`, `RESERVED`, `BILLED`, `WAIVED`); `email_consents` PK `(email, stream)` records explicit product-update opt-ins; `user_notifications` partial UNIQUE `(user_id, dedupe_key)`; `push_device_tokens.token` UNIQUE. |
+| Queue, Security & Ops | `background_jobs`, `scheduled_job_runs`, `rate_limit_buckets` (`UNLOGGED`), `audit_logs`, `error_logs`, `analytics_page_views`, `analytics_consent_events`, `platform_maintenance_windows` | `background_jobs` partial claim index `(queue, priority DESC, run_at) WHERE status='PENDING'`, partial UNIQUE `dedupe_key`, aggressive autovacuum (`0.02`); `scheduled_job_runs` PK `(task, slot)`; `platform_maintenance_windows` CHECK `ends_at > starts_at`, `notice_hours` 0..336, nullable FK `email_broadcast_id`. |
 
 ### 14.2 Durable Background Job Queue (`dist/worker.js`)
 
@@ -473,7 +480,7 @@ The worker uses PostgreSQL `FOR UPDATE SKIP LOCKED` for contention-free batch cl
 | `email` | `5` (`QUEUE_EMAIL_CONCURRENCY`) | `QUEUE_EMAIL_RATE_PER_SEC` | `email.platform` (6 attempts, prio 5), `email.projectInvite` (6 attempts, prio 8) |
 | `messaging` | `3` (`QUEUE_MESSAGING_CONCURRENCY`) | `QUEUE_MESSAGING_RATE_PER_SEC` | `receipt.auto` (1 attempt, prio 5), `receipt.manual` (1 attempt, prio 10), `invoice.reminder` (1 attempt, prio 10) — single-attempt to prevent duplicate client deliveries; alerts requester via in-app `SYSTEM` notification on failure |
 | `notifications` | `10` (`QUEUE_NOTIFICATIONS_CONCURRENCY`) | None | `notify.paymentReceived`, `notify.taskAssigned`, `notify.projectInvite`, `notify.projectProgress`, `notify.clientFeedback`, `notify.recurringInvoiceSent` (3 attempts each) |
-| `scheduled` | `2` (`QUEUE_SCHEDULED_CONCURRENCY`) | None | All 9 `cron.*` tasks (1 attempt; housekeeping jobs 2 attempts) |
+| `scheduled` | `2` (`QUEUE_SCHEDULED_CONCURRENCY`) | None | All 10 `cron.*` tasks (1 attempt; housekeeping and `cron.expensePlanAccrual` get 2 attempts) |
 | `sms` | `5` (`QUEUE_SMS_CONCURRENCY`) | `QUEUE_SMS_RATE_PER_SEC` | `sms.send` (5 attempts, prio 5) |
 | `broadcast` | `1` (`QUEUE_BROADCAST_CONCURRENCY`) | `QUEUE_BROADCAST_RATE_PER_SEC` | `broadcast.start` (3 attempts), `broadcast.sendBatch` (5 attempts; batches of 25 recipients) |
 
@@ -491,6 +498,7 @@ Cron ticks atomically claim `(task, minuteSlot)` in `scheduled_job_runs` and enq
 | `cron.notificationHousekeeping` | `40 3 * * *` | Daily 03:40 | No | Purges `user_notifications` older than 90 days and stale `push_device_tokens` older than 270 days. |
 | `cron.smsSweep` | `*/5 * * * *` | Every 5 min | No | Expires stale SMS, re-queues stuck outbox entries, and releases orphaned billing reservations. |
 | `cron.broadcasts` | `* * * * *` | Every minute | Yes (+15s) | Launches scheduled email broadcasts when due and resumes stalled `SENDING` campaigns. |
+| `cron.expensePlanAccrual` | `10 0 * * *` | Daily 00:10 | Yes (+15s) | Posts completed billing periods of active `expense_plans` into `expenses` idempotently (2 max attempts). |
 | `cron.queueHousekeeping` | `20 4 * * *` | Daily 04:20 | No | Purges `FAILED` jobs > 30 days, `scheduled_job_runs` > 14 days, and `rate_limit_buckets` > 1 hour. |
 
 ---
@@ -508,7 +516,7 @@ Copy `.env.example` to `.env` (local) or `.env.production` (`chmod 600`, never c
 | Application | `NODE_ENV`, `PORT`, `APP_NAME`, `APP_URL`, `TRUSTED_ORIGINS` | `APP_URL` must use `https://` in production. |
 | Database | `DATABASE_URL`, `DATABASE_DIRECT_URL`, `WEB_DB_POOL_MAX`, `WORKER_DB_POOL_MAX` | When using PgBouncer, point `DATABASE_URL` to `:6432` and keep `DATABASE_DIRECT_URL` on PostgreSQL `:5432`. |
 | Initial Super Admin | `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD`, `SUPER_ADMIN_FIRST_NAME`, `SUPER_ADMIN_LAST_NAME`, `SUPER_ADMIN_PHONE` | Consumed by `db:deploy:init` / `db:clean`. Change password after first login and remove from env. |
-| Secrets & Security | `SESSION_SECRET`, `EMAIL_LINK_SECRET`, `JWT_SECRET`, `ENCRYPTION_KEY`, `ENCRYPTION_IV`, `STRICT_SECURITY_CHECKS`, `RATE_LIMIT_WRITES_PER_MIN`, `RATE_LIMIT_MESSAGES_PER_MIN` | Generate `SESSION_SECRET`, `EMAIL_LINK_SECRET`, and `ENCRYPTION_KEY` (>= 32 chars) via `crypto.randomBytes(48).toString('hex')`. `EMAIL_LINK_SECRET` signs unsubscribe links (falls back to `BROADCAST_LINK_SECRET`, then `SESSION_SECRET`; changing it invalidates links in previously sent emails). Set `STRICT_SECURITY_CHECKS=true` in production. |
+| Secrets & Security | `SESSION_SECRET`, `EMAIL_LINK_SECRET`, `JWT_SECRET`, `ENCRYPTION_KEY`, `ENCRYPTION_IV`, `STRICT_SECURITY_CHECKS`, `RATE_LIMIT_WRITES_PER_MIN`, `RATE_LIMIT_MESSAGES_PER_MIN`, `RATE_LIMIT_IMPORTS_PER_10MIN`, `RATE_LIMIT_EXPORTS_PER_10MIN` | Generate `SESSION_SECRET`, `EMAIL_LINK_SECRET`, and `ENCRYPTION_KEY` (>= 32 chars) via `crypto.randomBytes(48).toString('hex')`. `EMAIL_LINK_SECRET` signs preference links (falls back to `BROADCAST_LINK_SECRET`, then `SESSION_SECRET`). Set `STRICT_SECURITY_CHECKS=true` in production. |
 | Worker & Scaling | `START_EMBEDDED_WORKER`, `WORKER_QUEUES`, `WORKER_RUN_SCHEDULER`, `WEB_INSTANCES`, `WORKER_INSTANCES`, `QUEUE_*_CONCURRENCY`, `QUEUE_*_RATE_PER_SEC`, `SMTP_POOL_MAX_CONNECTIONS`, `MAINTENANCE_CACHE_TTL_MS` | PM2 sets `START_EMBEDDED_WORKER=false` on web instances and runs `pm-erp-worker` separately. `MAINTENANCE_CACHE_TTL_MS` (default `15000`) controls how quickly maintenance changes reach every web instance. |
 | Storage & Uploads | `UPLOAD_DIR`, `MAX_FILE_SIZE`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | Falls back to local `public/uploads/` if R2 keys are omitted. |
 | Integrations (Fallback / Push) | `SMTP_*`, `DARAJA_*`, `PAYPAL_*`, `AT_*`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, `FIREBASE_*`, `FIREBASE_WEB_*` | Most platform payment/messaging/OAuth credentials can also be managed live via `/admin/*` (encrypted in PostgreSQL). |
@@ -519,7 +527,7 @@ Copy `.env.example` to `.env` (local) or `.env.production` (`chmod 600`, never c
 # 1. Install dependencies
 npm ci
 
-# 2. Fresh production database initialization (creates DB if missing, runs all 27 migrations,
+# 2. Fresh production database initialization (creates DB if missing, runs all 29 migrations,
 #    seeds the 3 baseline plans and initial SUPER_ADMIN account)
 npm run db:deploy:init
 
@@ -561,6 +569,7 @@ Install layers independently from the project root on the production server (see
 - **Encryption at Rest (`src/utils/crypto.ts`)**: AES-256-GCM authenticated encryption with per-record random 96-bit IVs and 128-bit auth tags (`enc:v1:<iv>:<tag>:<ciphertext>`), key derived via SHA-256 of `ENCRYPTION_KEY`.
 - **Startup Configuration Checks (`src/config/securityChecks.ts`)**: Flags missing, short (< 32 chars), or repository-default `SESSION_SECRET`, `ENCRYPTION_KEY`, and `SUPER_ADMIN_PASSWORD`, plus non-HTTPS `APP_URL` in production; halts startup when `STRICT_SECURITY_CHECKS=true`.
 - **Content Security Policy and View Hygiene**: Helmet enforces `scriptSrcAttr: ["'none'"]`, strict origin allowlists for PayPal/Paystack/Firebase/CDN scripts, and zero inline scripts/styles across all EJS templates.
+- **Upload Magic-Byte & Spreadsheet Hardening (`src/utils/fileSignature.ts`, `src/utils/spreadsheetImport.ts`)**: Every file upload (`logo`, project `document`, payment `proofDocument`, and bulk asset `spreadsheet`) passes through `verifyUpload()`, inspecting the buffer's real leading magic bytes (`%PDF-`, PNG/JPEG/GIF/WebP, ZIP/OLE, SVG/UTF-8 text) so renamed executables or HTML cannot spoof MIME types. Bulk spreadsheet imports additionally enforce `.csv`/`.xlsx`-only allow-lists, 5 MB / 5,000-row / 60 MB-unzipped zip-bomb limits, `vbaProject.bin` macro rejection, formula-disabled SheetJS `0.20.3` parsing, allow-listed `Object.create(null)` header mapping (preventing prototype pollution), and CSV formula-injection neutralization.
 - **CSRF, SSRF, and Webhook Hardening**: Fetch Metadata + Origin CSRF guard (`crossSiteRequestGuard`), Paystack HMAC-SHA512 verification on `rawBody`, Meta WhatsApp URL token + encrypted verify token + `X-Hub-Signature-256`, Daraja C2B 192-bit timing-safe webhook tokens + anti-spoofing C2B ledger checks, DNS/IP SSRF blocking on Generic HTTP SMS gateways, and offline-locked Puppeteer PDF rendering.
 
 ---

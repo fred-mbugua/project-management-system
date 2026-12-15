@@ -52,7 +52,7 @@ if [[ "$WHICH" == "all" || "$WHICH" == "manual" ]]; then
     "PM & ERP SaaS — System Manual" \
     "System Manual & Operations Guide" \
     "Organization Owners, Project Managers, Accountants, Team Members, Invited Clients, Platform Super Administrators, and DevOps Engineers" \
-    "End-to-end operational manual and user handbook for PM & ERP SaaS (pm-erp-saas v1.0.0). Covers multi-tenant architecture, user roles and 11-module RBAC, project execution and Gantt charts, quote-to-cash invoicing, KRA eTIMS compliance, M-Pesa/Paystack/PayPal gateways, recurring retainers, calendar sync, messaging, email preferences and Web Push, Super Admin console, scheduled platform maintenance, live health monitoring, background queues, scaling, and troubleshooting." \
+    "End-to-end operational manual and user handbook for PM & ERP SaaS (pm-erp-saas v1.0.0). Covers multi-tenant architecture, user roles and 11-module RBAC, project execution and Gantt charts, Project Assets and equipment custody tracking, quote-to-cash invoicing, enhanced expense costing and ongoing cost plans, KRA eTIMS compliance, M-Pesa/Paystack/PayPal gateways, recurring retainers, calendar sync, messaging, email preferences and Web Push, Super Admin console, scheduled platform maintenance, live health monitoring, background queues, scaling, and troubleshooting." \
     "Reflects the verified architecture, database schema, background workers, security controls, and user workflows of pm-erp-saas v1.0.0. Always consult .env.example for environment templates and store production secrets exclusively in chmod-600 .env.production."
 fi
 
@@ -63,7 +63,7 @@ if [[ "$WHICH" == "all" || "$WHICH" == "api" ]]; then
     "PM & ERP SaaS — API Documentation" \
     "Technical API Reference" \
     "Backend and Frontend Developers, Integration Partners, Payment Gateway Administrators, QA and DevOps Engineers" \
-    "Authoritative HTTP and webhook interface reference for PM & ERP SaaS (pm-erp-saas v1.0.0). Covers session authentication, multi-tenant isolation, 11-module RBAC, CSRF, platform maintenance lockdown and rate-limiting rules, Safaricom M-Pesa Daraja, Paystack, and Meta WhatsApp webhooks, interactive JSON APIs, email preferences, file export endpoints, and platform Super Admin and health monitoring endpoints." \
+    "Authoritative HTTP and webhook interface reference for PM & ERP SaaS (pm-erp-saas v1.0.0). Covers session authentication, multi-tenant isolation, 11-module RBAC, CSRF, magic-byte upload verification, platform maintenance lockdown and rate-limiting rules, Safaricom M-Pesa Daraja, Paystack, and Meta WhatsApp webhooks, Project Assets CRUD and bulk import/export, Expense Plans and quotable cost APIs, interactive JSON APIs, email preferences, file export endpoints, and platform Super Admin and health monitoring endpoints." \
     "Derived directly from production route, middleware, controller, and service definitions in pm-erp-saas v1.0.0. All credential fields use placeholders; never embed live production secrets in documentation or client code."
 fi
 

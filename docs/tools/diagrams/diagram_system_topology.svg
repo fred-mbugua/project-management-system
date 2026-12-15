@@ -48,7 +48,7 @@
   <!-- Worker Fork -->
   <rect x="380" y="202" width="206" height="116" rx="5" fill="#E6F7F0" stroke="#1B6E4B" stroke-width="1.3"/>
   <text x="483" y="221" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1B6E4B">pm-erp-worker (Fork Mode)</text>
-  <text x="390" y="239" font-size="9.2" fill="#1A202C">dist/worker.js (6 Queues + 9 Crons)</text>
+  <text x="390" y="239" font-size="9.2" fill="#1A202C">dist/worker.js (6 Queues + 10 Crons)</text>
   <text x="390" y="254" font-size="9.2" fill="#1A202C">email, messaging, notifications,</text>
   <text x="390" y="269" font-size="9.2" fill="#1A202C">scheduled, sms, broadcast</text>
   <text x="390" y="284" font-size="9.2" fill="#1A202C">Headless Chrome PDF + PDFKit</text>
@@ -65,7 +65,7 @@
   <rect x="782" y="64" width="116" height="148" rx="6" fill="#0F2942"/>
   <text x="840" y="90" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF">PostgreSQL</text>
   <text x="840" y="108" text-anchor="middle" font-size="9.5" fill="#90CDF4">Port 5432</text>
-  <text x="840" y="128" text-anchor="middle" font-size="9" fill="#CBD5E0">39 App Tables</text>
+  <text x="840" y="128" text-anchor="middle" font-size="9" fill="#CBD5E0">60 App Tables</text>
   <text x="840" y="143" text-anchor="middle" font-size="9" fill="#CBD5E0">user_sessions</text>
   <text x="840" y="158" text-anchor="middle" font-size="9" fill="#CBD5E0">background_jobs</text>
   <text x="840" y="173" text-anchor="middle" font-size="9" fill="#CBD5E0">rate_limit_buckets</text>

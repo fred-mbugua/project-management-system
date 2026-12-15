@@ -126,7 +126,7 @@
     var lastFocusedEl = null;
 
     function isSafeLocalScreenshot(src) {
-      return typeof src === 'string' && /^\/images\/screenshots\/[a-zA-Z0-9._-]+$/.test(src);
+      return typeof src === 'string' && /^\/images\/screenshots\/[a-zA-Z0-9._-]+(?:\?v=[a-zA-Z0-9._%-]+)?$/.test(src);
     }
 
     function setLightboxZoomed(zoomed) {

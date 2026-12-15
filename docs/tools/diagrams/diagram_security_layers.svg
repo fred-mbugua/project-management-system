@@ -29,7 +29,7 @@
   <rect x="34" y="230" width="136" height="28" rx="4" fill="#C85206"/>
   <text x="102" y="248" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">L4: AuthZ &amp; Tenant</text>
   <text x="186" y="240" font-size="9.2" font-weight="700" fill="#8A3606">Multi-Tenant Row Isolation, 6-Role RBAC &amp; Input Validation</text>
-  <text x="186" y="256" font-size="8.6" fill="#2D3748">Strict tenant_id scoping | 11-module none/view/manage matrix | ALL vs ASSIGNED project scope | Zod body/query/params | Multer MIME caps</text>
+  <text x="186" y="256" font-size="8.6" fill="#2D3748">Strict tenant_id scoping | 11-module RBAC | ALL vs ASSIGNED scope | Zod + magic-byte verifyUpload + zip-bomb guard</text>
 
   <!-- Layer 5 -->
   <rect x="24" y="276" width="872" height="48" rx="6" fill="#E6F7F0" stroke="#1B6E4B" stroke-width="1.3"/>

@@ -1022,11 +1022,36 @@ function createPreviewServer(): Promise<{ server: http.Server; baseUrl: string }
   });
 
   // 9. Project Detail (Overview & Interactive Gantt Chart)
+  const DEMO_ASSET_STATUS_LABELS = {
+    AVAILABLE: 'Available',
+    ASSIGNED: 'In use',
+    UNDER_MAINTENANCE: 'Under maintenance',
+    RETURNED_TO_CLIENT: 'Returned to client',
+    RETIRED: 'Retired',
+    LOST_DAMAGED: 'Lost / damaged',
+  };
+  const DEMO_ASSETS = [
+    { id: 'ast-1', name: 'Temperature data logger', assetTag: 'RVC-0142', serialNumber: 'TL4-88213', modelName: 'TL-400', manufacturer: 'Testo', category: 'Sensors', labels: ['Cold room'], ownership: 'CLIENT', clientId: 'cli-coldchain', clientName: 'Rift Valley ColdChain Ltd', pendingClientName: null, projectCode: 'PRJ-2026-019', assignedUserName: 'Daniel Ochieng', expectedReturnDate: '2027-01-24', status: 'ASSIGNED' },
+    { id: 'ast-2', name: 'Site survey laptop', assetTag: 'AST-0007', serialNumber: '5CG2481KQ7', modelName: 'EliteBook 840 G9', manufacturer: 'HP', category: 'IT equipment', labels: ['Field kit'], ownership: 'TENANT', clientId: null, clientName: null, pendingClientName: null, projectCode: 'PRJ-2026-019', assignedUserName: 'Wanjiru Kamau', expectedReturnDate: null, status: 'ASSIGNED' },
+    { id: 'ast-8', name: 'LoRaWAN gateway kit (x2)', assetTag: 'AST-0014', serialNumber: 'RAK-7289-410', modelName: 'WisGate Edge Pro', manufacturer: 'RAKwireless', category: 'Networking', labels: ['Cold room', 'Field kit'], ownership: 'TENANT', clientId: null, clientName: null, pendingClientName: null, projectCode: 'PRJ-2026-019', assignedUserName: 'Chidi Nwosu', expectedReturnDate: null, status: 'ASSIGNED' },
+    { id: 'ast-3', name: 'Handheld barcode scanner', assetTag: 'BML-SC-031', serialNumber: '21354B0402', modelName: 'TC52', manufacturer: 'Zebra', category: 'Scanners', labels: ['Port'], ownership: 'CLIENT', clientId: 'cli-bluehaven', clientName: 'Bluehaven Marine Logistics', pendingClientName: null, projectCode: 'PRJ-2026-021', assignedUserName: 'Chidi Nwosu', expectedReturnDate: '2027-02-05', status: 'ASSIGNED' },
+    { id: 'ast-4', name: 'Smart meter test bench', assetTag: 'AST-0011', serialNumber: 'MTB-2024-118', modelName: 'MTB-3', manufacturer: 'Landis+Gyr', category: 'Test equipment', labels: [], ownership: 'TENANT', clientId: null, clientName: null, pendingClientName: null, projectCode: 'PRJ-2026-022', assignedUserName: null, expectedReturnDate: null, status: 'AVAILABLE' },
+    { id: 'ast-5', name: 'Wireless PA system', assetTag: 'LEA-PA-04', serialNumber: 'EW-D-58114', modelName: 'EW-D', manufacturer: 'Sennheiser', category: 'Audio-visual', labels: ['Events'], ownership: 'CLIENT', clientId: null, clientName: null, pendingClientName: 'Lakeside Events & AV', projectCode: 'PRJ-2026-024', assignedUserName: 'Amina Hassan', expectedReturnDate: '2027-03-10', status: 'ASSIGNED' },
+    { id: 'ast-6', name: 'Showroom display tablet', assetTag: 'AFI-TAB-02', serialNumber: 'R52W70ABC1', modelName: 'Galaxy Tab S9', manufacturer: 'Samsung', category: 'IT equipment', labels: [], ownership: 'CLIENT', clientId: 'cli-alder', clientName: 'Alder & Finch Interiors', pendingClientName: null, projectCode: 'PRJ-2026-018', assignedUserName: null, expectedReturnDate: null, status: 'RETURNED_TO_CLIENT' },
+    { id: 'ast-7', name: 'Thermal imaging camera', assetTag: 'AST-0004', serialNumber: 'FLIR-E8-77310', modelName: 'E8-XT', manufacturer: 'FLIR', category: 'Test equipment', labels: ['Field kit'], ownership: 'TENANT', clientId: null, clientName: null, pendingClientName: null, projectCode: null, assignedUserName: null, expectedReturnDate: null, status: 'UNDER_MAINTENANCE' },
+  ];
+
+  app.get('/expenses/quotable', (_req, res) => {
+    res.json({ success: true, items: [] });
+  });
+
   app.get('/projects/prj-telemetry', (_req, res) => {
     res.render('pages/projects/show', {
       title: 'Cold-Room Telemetry Portal',
       project: DEMO_PROJECTS[0],
       tasks: DEMO_GANTT_TASKS,
+      projectAssets: DEMO_ASSETS.filter((a) => a.projectCode === 'PRJ-2026-019'),
+      assetStatusLabels: DEMO_ASSET_STATUS_LABELS,
       documents: [
         { id: 'doc-1', name: 'Nakuru_ColdRoom_Architecture_v2.pdf', file_size: 2480000, mime_type: 'application/pdf', created_at: '2026-11-18' },
         { id: 'doc-2', name: 'Sensor_Calibration_Checklist.xlsx', file_size: 420000, mime_type: 'application/vnd.ms-excel', created_at: '2026-12-03' },
@@ -1131,15 +1156,7 @@ function createPreviewServer(): Promise<{ server: http.Server; baseUrl: string }
   // 11. Team & Role Permissions
   // Project assets register (equipment yours or issued by clients)
   app.get('/assets', (_req, res) => {
-    const demoAssets = [
-      { id: 'ast-1', name: 'Temperature data logger', assetTag: 'RVC-0142', serialNumber: 'TL4-88213', modelName: 'TL-400', manufacturer: 'Testo', category: 'Sensors', labels: ['Cold room'], ownership: 'CLIENT', clientId: 'cli-coldchain', clientName: 'Rift Valley ColdChain Ltd', pendingClientName: null, projectCode: 'PRJ-2026-019', assignedUserName: 'Daniel Ochieng', status: 'ASSIGNED' },
-      { id: 'ast-2', name: 'Site survey laptop', assetTag: 'AST-0007', serialNumber: '5CG2481KQ7', modelName: 'EliteBook 840 G9', manufacturer: 'HP', category: 'IT equipment', labels: ['Field kit'], ownership: 'TENANT', clientId: null, clientName: null, pendingClientName: null, projectCode: 'PRJ-2026-019', assignedUserName: 'Wanjiru Kamau', status: 'ASSIGNED' },
-      { id: 'ast-3', name: 'Handheld barcode scanner', assetTag: 'BML-SC-031', serialNumber: '21354B0402', modelName: 'TC52', manufacturer: 'Zebra', category: 'Scanners', labels: ['Port'], ownership: 'CLIENT', clientId: 'cli-bluehaven', clientName: 'Bluehaven Marine Logistics', pendingClientName: null, projectCode: 'PRJ-2026-021', assignedUserName: 'Chidi Nwosu', status: 'ASSIGNED' },
-      { id: 'ast-4', name: 'Smart meter test bench', assetTag: 'AST-0011', serialNumber: 'MTB-2024-118', modelName: 'MTB-3', manufacturer: 'Landis+Gyr', category: 'Test equipment', labels: [], ownership: 'TENANT', clientId: null, clientName: null, pendingClientName: null, projectCode: 'PRJ-2026-022', assignedUserName: null, status: 'AVAILABLE' },
-      { id: 'ast-5', name: 'Wireless PA system', assetTag: 'LEA-PA-04', serialNumber: 'EW-D-58114', modelName: 'EW-D', manufacturer: 'Sennheiser', category: 'Audio-visual', labels: ['Events'], ownership: 'CLIENT', clientId: null, clientName: null, pendingClientName: 'Lakeside Events & AV', projectCode: 'PRJ-2026-024', assignedUserName: 'Amina Hassan', status: 'ASSIGNED' },
-      { id: 'ast-6', name: 'Showroom display tablet', assetTag: 'AFI-TAB-02', serialNumber: 'R52W70ABC1', modelName: 'Galaxy Tab S9', manufacturer: 'Samsung', category: 'IT equipment', labels: [], ownership: 'CLIENT', clientId: 'cli-alder', clientName: 'Alder & Finch Interiors', pendingClientName: null, projectCode: 'PRJ-2026-018', assignedUserName: null, status: 'RETURNED_TO_CLIENT' },
-      { id: 'ast-7', name: 'Thermal imaging camera', assetTag: 'AST-0004', serialNumber: 'FLIR-E8-77310', modelName: 'E8-XT', manufacturer: 'FLIR', category: 'Test equipment', labels: ['Field kit'], ownership: 'TENANT', clientId: null, clientName: null, pendingClientName: null, projectCode: null, assignedUserName: null, status: 'UNDER_MAINTENANCE' },
-    ];
+    const demoAssets = DEMO_ASSETS;
     res.render('pages/assets/index', {
       title: 'Assets',
       assets: demoAssets,
@@ -1150,7 +1167,7 @@ function createPreviewServer(): Promise<{ server: http.Server; baseUrl: string }
       assetLabels: ['Cold room', 'Events', 'Field kit', 'Port'],
       assetStatuses: ['AVAILABLE', 'ASSIGNED', 'UNDER_MAINTENANCE', 'RETURNED_TO_CLIENT', 'RETIRED', 'LOST_DAMAGED'],
       manualStatuses: ['AVAILABLE', 'UNDER_MAINTENANCE', 'RETIRED', 'LOST_DAMAGED'],
-      assetStatusLabels: { AVAILABLE: 'Available', ASSIGNED: 'In use', UNDER_MAINTENANCE: 'Under maintenance', RETURNED_TO_CLIENT: 'Returned to client', RETIRED: 'Retired', LOST_DAMAGED: 'Lost / damaged' },
+      assetStatusLabels: DEMO_ASSET_STATUS_LABELS,
       assetConditions: ['NEW', 'GOOD', 'FAIR', 'POOR', 'DAMAGED'],
       assetConditionLabels: { NEW: 'New', GOOD: 'Good', FAIR: 'Fair', POOR: 'Poor', DAMAGED: 'Damaged' },
       filters: { search: '', ownership: '', status: '', projectId: '', clientId: '', label: '' },

@@ -28,14 +28,14 @@
   <text x="36" y="181" font-size="8.8" fill="#E2E8F0">- PG Sessions + Maintenance</text>
   <text x="36" y="197" font-size="8.8" fill="#E2E8F0">- requireAuth / resolveTenant</text>
   <text x="36" y="213" font-size="8.8" fill="#E2E8F0">- RBAC + Zod + Multer</text>
-  <text x="36" y="238" font-size="8.2" font-weight="700" fill="#90CDF4">22 Express Route Modules</text>
+  <text x="36" y="238" font-size="8.2" font-weight="700" fill="#90CDF4">23 Express Route Modules</text>
 
   <line x1="198" y1="154" x2="222" y2="154" stroke="#1E4E79" stroke-width="2" marker-end="url(#arr-navy)"/>
 
   <!-- Layer 2: Thin Controllers -->
   <rect x="226" y="56" width="160" height="196" rx="6" fill="#EBF4FF" stroke="#2B6CB0" stroke-width="1.5"/>
   <text x="306" y="77" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0F2942">2. Thin Controllers</text>
-  <text x="306" y="92" text-anchor="middle" font-size="8.6" fill="#2B6CB0">src/controllers/ (26)</text>
+  <text x="306" y="92" text-anchor="middle" font-size="8.6" fill="#2B6CB0">src/controllers/ (27)</text>
   <line x1="238" y1="100" x2="374" y2="100" stroke="#CBD5E0" stroke-width="1"/>
   <text x="238" y="118" font-size="8.8" fill="#1A202C">- Parse req params/body</text>
   <text x="238" y="134" font-size="8.8" fill="#1A202C">- Extract tenantId &amp; user</text>
@@ -51,7 +51,7 @@
   <!-- Layer 3: Domain Services -->
   <rect x="414" y="56" width="182" height="196" rx="6" fill="#FFFFFF" stroke="#1E4E79" stroke-width="1.5"/>
   <text x="505" y="77" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0F2942">3. Domain Services</text>
-  <text x="505" y="92" text-anchor="middle" font-size="8.6" fill="#1E4E79">src/services/ (50) + utils (18)</text>
+  <text x="505" y="92" text-anchor="middle" font-size="8.6" fill="#1E4E79">src/services/ (52) + utils (23)</text>
   <line x1="426" y1="100" x2="584" y2="100" stroke="#E2E8F0" stroke-width="1"/>
   <text x="426" y="118" font-size="8.8" fill="#1A202C">- Business rules &amp; workflows</text>
   <text x="426" y="134" font-size="8.8" fill="#1A202C">- Tax, billing &amp; quota logic</text>
@@ -68,7 +68,7 @@
   <!-- Layer 4: SQL Models Boundary -->
   <rect x="624" y="56" width="148" height="196" rx="6" fill="#E6F7F0" stroke="#1B6E4B" stroke-width="1.6"/>
   <text x="698" y="77" text-anchor="middle" font-size="10.8" font-weight="700" fill="#1B6E4B">4. SQL Models</text>
-  <text x="698" y="92" text-anchor="middle" font-size="8.6" fill="#1B6E4B">src/models/ (32)</text>
+  <text x="698" y="92" text-anchor="middle" font-size="8.6" fill="#1B6E4B">src/models/ (33)</text>
   <line x1="636" y1="100" x2="760" y2="100" stroke="#A7F3D0" stroke-width="1"/>
   <text x="636" y="118" font-size="8.8" fill="#1A202C">- Exclusive SQL layer</text>
   <text x="636" y="134" font-size="8.8" fill="#1A202C">- Parameterized $1..$n</text>
@@ -86,8 +86,8 @@
   <text x="848" y="84" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">PostgreSQL</text>
   <text x="848" y="102" text-anchor="middle" font-size="8.4" fill="#90CDF4">Single Data Spine</text>
   <line x1="810" y1="112" x2="886" y2="112" stroke="#1E4E79" stroke-width="1"/>
-  <text x="848" y="132" text-anchor="middle" font-size="8.4" fill="#E2E8F0">54+ Tables</text>
-  <text x="848" y="150" text-anchor="middle" font-size="8.4" fill="#E2E8F0">27 Migrations</text>
+  <text x="848" y="132" text-anchor="middle" font-size="8.4" fill="#E2E8F0">60 Tables</text>
+  <text x="848" y="150" text-anchor="middle" font-size="8.4" fill="#E2E8F0">29 Migrations</text>
   <text x="848" y="168" text-anchor="middle" font-size="8.4" fill="#E2E8F0">user_sessions</text>
   <text x="848" y="186" text-anchor="middle" font-size="8.4" fill="#E2E8F0">background_jobs</text>
   <text x="848" y="204" text-anchor="middle" font-size="8.4" fill="#E2E8F0">scheduled_runs</text>
@@ -115,7 +115,7 @@
   <line x1="602" y1="341" x2="628" y2="341" stroke="#C85206" stroke-width="1.8" marker-end="url(#arr-orange)"/>
 
   <rect x="632" y="312" width="250" height="58" rx="5" fill="#E6F7F0" stroke="#A7F3D0" stroke-width="1"/>
-  <text x="644" y="329" font-size="9.2" font-weight="700" fill="#1B6E4B">src/workers/scheduler.ts (9 Crons)</text>
+  <text x="644" y="329" font-size="9.2" font-weight="700" fill="#1B6E4B">src/workers/scheduler.ts (10 Crons)</text>
   <text x="644" y="344" font-size="8.5" fill="#1A202C">Claims (task, minute_slot) in scheduled_job_runs</text>
   <text x="644" y="358" font-size="8.5" fill="#4A5568">30s heartbeats, 120s stale lock reaper, 25s drain</text>
 

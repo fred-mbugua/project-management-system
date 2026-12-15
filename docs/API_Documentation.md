@@ -5,8 +5,8 @@
 PM & ERP SaaS (`pm-erp-saas` v1.0.0) is a multi-tenant Project Management, Invoicing, Recurring Billing, Accounting, and ERP platform built on Node.js, TypeScript, Express 5, EJS, and PostgreSQL. The HTTP layer exposes four distinct interface surfaces on a single origin:
 
 - **Server-to-Server Webhooks (`/api/payments/*`, `/subscription/mpesa-callback`, `/api/webhooks/whatsapp/*`)**: Public callback endpoints for Safaricom M-Pesa Daraja (STK Push and C2B Paybill/Till), Paystack card billing, and Meta WhatsApp Business Cloud API.
-- **JSON / AJAX Endpoints**: Interactive JSON APIs powering the public client payment portal (`/pay/:token/*`), calendar and Google Calendar sync (`/calendar/api/events`, `/calendar/integrations/*`), Gantt task scheduling and document preview metadata (`/projects/:id/*`), Pay-Per-Document unlocking and asynchronous reminder/receipt dispatch (`/invoices/:id/*`, `/quotations/:id/*`), subscription checkout and saved card vault (`/subscription/*`), in-app, email-preference, and Web Push notifications (`/notifications/*`), workspace gateway/eTIMS/SMS test and registration tools (`/settings/*`), Help Centre search index (`/docs/search-index.json`), analytics consent (`/analytics/consent`), health and live maintenance status monitoring (`/health`, `/platform-status`), and Super Admin queue, broadcast, platform maintenance, and live health operations (`/admin/*`).
-- **File, Document, and Export Streams**: Binary endpoints delivering branded Invoice, Quotation, and Receipt PDFs, 8-format Gantt exports (`pdf`, `png`, `jpeg`, `svg`, `xlsx`, `csv`, `json`, `mspdi`), RFC 5545 `.ics` calendar feeds and downloads, project document previews and downloads, broadcast recipient CSV exports, and platform analytics exports (`csv`, `xlsx`, `pdf`).
+- **JSON / AJAX Endpoints**: Interactive JSON APIs powering the public client payment portal (`/pay/:token/*`), calendar and Google Calendar sync (`/calendar/api/events`, `/calendar/integrations/*`), Gantt task scheduling and document preview metadata (`/projects/:id/*`), quotable project expense lookup (`/expenses/quotable`), Pay-Per-Document unlocking and asynchronous reminder/receipt dispatch (`/invoices/:id/*`, `/quotations/:id/*`), subscription checkout and saved card vault (`/subscription/*`), in-app, email-preference, and Web Push notifications (`/notifications/*`), workspace gateway/eTIMS/SMS test and registration tools (`/settings/*`), Help Centre search index (`/docs/search-index.json`), analytics consent (`/analytics/consent`), health and live maintenance status monitoring (`/health`, `/platform-status`), and Super Admin queue, broadcast, platform maintenance, and live health operations (`/admin/*`).
+- **File, Document, and Export Streams**: Binary endpoints delivering branded Invoice, Quotation, and Receipt PDFs, 8-format Gantt exports (`pdf`, `png`, `jpeg`, `svg`, `xlsx`, `csv`, `json`, `mspdi`), Project Assets register exports (`csv`, `xlsx`, `pdf`) and import templates (`/assets/import/template`), RFC 5545 `.ics` calendar feeds and downloads, project document previews and downloads, broadcast recipient CSV exports, and platform analytics exports (`csv`, `xlsx`, `pdf`).
 - **Server-Rendered Web Application Routes**: Session-authenticated EJS views and form-submission mutation endpoints (returning HTTP `302` redirects with flash messages) across tenant modules, the external shared workspace (`/workspace`, `/invite`), and the Super Admin console (`/admin`).
 
 <!-- DIAGRAM:diagram_api_pipeline|Figure 1: HTTP Request, Security Middleware, Rate Limiting, and Routing Pipeline -->
@@ -19,13 +19,13 @@ PM & ERP SaaS (`pm-erp-saas` v1.0.0) is a multi-tenant Project Management, Invoi
 | Transport | HTTPS (TLS 1.2 / 1.3, HTTP/2) behind Nginx and Cloudflare in production; `app.set('trust proxy', 1)` |
 | Supported Request Content Types | `application/json`, `application/x-www-form-urlencoded`, `multipart/form-data` |
 | JSON and Form Body Limit | `10 MB` (`express.json` preserves raw request bytes on `req.rawBody` for HMAC webhook verification) |
-| File Upload Limits (Multer Memory Storage) | `5 MB` for company logos (`image/jpeg`, `image/png`, `image/webp`, `image/svg+xml`); `15 MB` (or `MAX_FILE_SIZE`) for project documents and payment proofs (PDF, Word, Excel, CSV, TXT, ZIP, Images) |
+| File Upload Limits (Multer Memory Storage + Magic-Byte Verification) | `5 MB` for company logos (`image` profile: PNG, JPG, JPEG, WebP, SVG); `15 MB` (or `MAX_FILE_SIZE`) for project documents and payment proofs (`document` profile: PDF, Word, Excel, CSV, TXT, ZIP, Images); `5 MB` single-file cap for bulk data imports (`spreadsheet` profile: `.csv` / `.xlsx`, max 5,000 rows, 60 MB unzipped cap, macro-free). All uploads run post-Multer magic-byte content verification (`verifyUpload`) against `src/utils/fileSignature.ts`. |
 | Nginx Origin Body Ceiling | `50 MB` (`client_max_body_size 50M`) |
 | Compression and CORS | Gzip/Brotli via `compression()`; CORS locked to `APP_URL` with `credentials: true` |
 
 ### 1.2 Shared Query Parameters and Global Conventions
 
-All paginated list endpoints (`GET /projects`, `/clients`, `/invoices`, `/quotations`, `/expenses`, `/accounting`, `/team`, `/maintenance`, `/audit-logs`, `/admin/tenants`, `/admin/broadcasts`, `/admin/maintenance`, `/admin/error-logs`) share the standard pagination parser (`extractPaginationParams`):
+All paginated list endpoints (`GET /projects`, `/assets`, `/clients`, `/invoices`, `/quotations`, `/expenses`, `/accounting`, `/team`, `/maintenance`, `/audit-logs`, `/admin/tenants`, `/admin/broadcasts`, `/admin/maintenance`, `/admin/error-logs`) share the standard pagination parser (`extractPaginationParams`):
 
 | Query Parameter | Type | Default | Description |
 |---|---|---|---|
@@ -130,6 +130,8 @@ Application rate limiters attach `RateLimit-Limit` and `RateLimit-Remaining` on 
 | App `inviteSignup` (PostgreSQL) | Per IP on `POST /invite/:token/register` | 60 min | 10 | HTML flashes + `302 /invite/:token` |
 | App `paymentInitiation` (PostgreSQL) | Per IP on STK / PayPal / Paystack / C2B verify | 10 min | 15 | Protects phones from STK prompt bombing |
 | App `outboundMessaging` (PostgreSQL) | Per `tenantId` (fallback `userId` / IP) | 60 s | `30` (`RATE_LIMIT_MESSAGES_PER_MIN`) | Reminders, receipts, tests, invite resends |
+| App `fileImport` (PostgreSQL) | Per `tenantId` (fallback `userId` / IP) | 10 min | `20` (`RATE_LIMIT_IMPORTS_PER_10MIN`) | Spreadsheet upload & parsing (`POST /assets/import`) |
+| App `dataExport` (PostgreSQL) | Per `tenantId` (fallback `userId` / IP) | 10 min | `40` (`RATE_LIMIT_EXPORTS_PER_10MIN`) | Bulk table exports (`GET /assets/export`) |
 | WhatsApp Webhook Verify (memory) | Per IP on `GET /api/webhooks/whatsapp/*` | 60 s | 30 | Returns `429 { "error": "Too many requests" }` |
 | WhatsApp Webhook Event (memory) | Per IP on `POST /api/webhooks/whatsapp/*` | 60 s | 300 | Returns `429 { "error": "Too many requests" }` |
 
@@ -146,7 +148,7 @@ Blocked responses include `Retry-After` (seconds until window end, min 60s), `X-
 
 ### 3.4 SEO and Cache Headers
 
-Private application prefixes (`/dashboard`, `/admin`, `/projects`, `/clients`, `/invoices`, `/quotations`, `/expenses`, `/accounting`, `/team`, `/maintenance`, `/calendar`, `/settings`, `/profile`, `/subscription`, `/audit-logs`, `/notifications`, `/workspace`, `/invite`, `/pay`, `/e`, `/api`, `/uploads`, `/auth/google`, `/auth/logout`, `/health`) automatically receive `X-Robots-Tag: noindex, nofollow`. Credential views, webhook rotation responses, notification feeds, and file exports also emit `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+Private application prefixes (`/dashboard`, `/admin`, `/projects`, `/clients`, `/invoices`, `/quotations`, `/expenses`, `/assets`, `/accounting`, `/team`, `/maintenance`, `/calendar`, `/settings`, `/profile`, `/subscription`, `/audit-logs`, `/notifications`, `/workspace`, `/invite`, `/pay`, `/e`, `/api`, `/uploads`, `/auth/google`, `/auth/logout`, `/health`) automatically receive `X-Robots-Tag: noindex, nofollow`. Credential views, webhook rotation responses, notification feeds, and file exports also emit `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 
 ---
 
@@ -200,7 +202,7 @@ Every unhandled error routed to `globalErrorHandler` generates a unique diagnost
 | `GET` | `/terms-of-service` | HTML | Terms of service page. |
 | `GET` | `/sitemap.xml` | XML | Dynamic XML sitemap (`Cache-Control: public, max-age=86400`) indexing marketing, legal, and all Help Centre categories/articles. |
 | `GET` | `/robots.txt` | Text | Crawler directives disallowing private prefixes (`Cache-Control: public, max-age=86400`). |
-| `GET` | `/docs` | HTML | Built-in Help Centre home (12 public categories; signed-in `SUPER_ADMIN` users also see the restricted **Platform administration** category). Runs `optionalAuth` + `docsAudience` (`Vary: Cookie`; `Cache-Control: private, no-store` for `SUPER_ADMIN`). |
+| `GET` | `/docs` | HTML | Built-in Help Centre home (13 public categories including **Project assets**; signed-in `SUPER_ADMIN` users also see the restricted **Platform administration** category). Runs `optionalAuth` + `docsAudience` (`Vary: Cookie`; `Cache-Control: private, no-store` for `SUPER_ADMIN`). |
 | `GET` | `/docs/search` | HTML | Help Centre search page (`?q=<string>`, max 100 chars; `noindex, follow`; includes restricted admin articles only for `SUPER_ADMIN`). |
 | `GET` | `/docs/search-index.json` | JSON | Client-side search index (`X-Robots-Tag: noindex`). Public requests return public articles (`Cache-Control: public, max-age=3600`); signed-in `SUPER_ADMIN` requests passing `?scope=admin` receive the expanded index including restricted guides (`Cache-Control: private, no-store`). Shape: array of `{ t, u, d, c, k, h, x }`. |
 | `GET` | `/docs/:category` | HTML | Category article index (`404` if unknown slug or if restricted category `/docs/platform-admin` is requested by non-`SUPER_ADMIN`; restricted pages emit `private, no-store` and `noindex, nofollow`). |
@@ -208,18 +210,18 @@ Every unhandled error routed to `globalErrorHandler` generates a unique diagnost
 
 ### 5.3 Public Email Broadcast Tracking, Unsubscribe, and Email Preferences (`/e`)
 
-No login required; all responses carry `X-Robots-Tag: noindex, nofollow` and `Cache-Control: no-store`. Every outgoing non-broadcast email is stamped by `EmailService` with a stateless HMAC-SHA256 preference token (`/e/p/:token`) signed with `EMAIL_LINK_SECRET` (fallback `BROADCAST_LINK_SECRET`, then `SESSION_SECRET`) plus RFC 2369 / RFC 8058 `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers.
+No login required; all responses carry `X-Robots-Tag: noindex, nofollow` and `Cache-Control: no-store`. Optional email streams (`PLATFORM_UPDATES`, `PROJECT_INVITES`) carry a stateless HMAC-SHA256 preference token (`/e/p/:token`) signed with `EMAIL_LINK_SECRET` (fallback `BROADCAST_LINK_SECRET`, then `SESSION_SECRET`) plus RFC 2369 / RFC 8058 `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers. Mandatory billing streams (`ACCOUNT`, `ORG`) and maintenance notices (`mandatory: true`) are always delivered without an unsubscribe link; platform billing emails sent to users not subscribed to product updates include a subtle **"Get product updates"** consent link pointing to `/e/p/:token` (explicit opt-in recorded in `email_consents`).
 
 | Method | Path | Auth / Verification | Response | Description |
 |---|---|---|---|---|
 | `GET` | `/e/o/:file` | Recipient token (`:token.gif`) | `200 image/gif` (42-byte 1x1 GIF) | Asynchronously increments broadcast open tracking for `:token`. |
 | `GET` | `/e/c/:token` | Query `u` (`https?://`), `s` (32-char hex HMAC-SHA256 of `token\|url` via `BROADCAST_LINK_SECRET \|\| SESSION_SECRET`, `timingSafeEqual`) | `302 <u URL>` or `400 HTML` | Verifies signature, logs link click, and redirects to destination URL. |
-| `GET` | `/e/u/:token` | Broadcast recipient token | `200 HTML` or `404 HTML` | Displays broadcast unsubscribe confirmation form (plus option to unsubscribe from all emails or resubscribe). |
+| `GET` | `/e/u/:token` | Broadcast recipient token | `200 HTML` or `404 HTML` | Displays broadcast unsubscribe confirmation form (plus option to stop optional emails or resubscribe; notes that billing emails and maintenance notices are always sent). |
 | `POST` | `/e/u/:token` | Broadcast recipient token; supports RFC 8058 body `'List-Unsubscribe': 'One-Click'` | `200 text/plain ("Unsubscribed")`, `200 HTML`, or `404 HTML` | Unsubscribes recipient from platform updates (`email_unsubscribes`). |
-| `POST` | `/e/u/:token/resubscribe` | Broadcast recipient token | `200 HTML` or `404 HTML` | Re-enables platform update broadcasts for the recipient. |
-| `POST` | `/e/u/:token/all` | Broadcast recipient token | `200 HTML` or `404 HTML` | Unsubscribes recipient from platform updates AND adds an `ALL` suppression in `email_suppressions`, stopping all platform and organization emails to that address. |
-| `GET` | `/e/p/:token` | Stateless HMAC-SHA256 token (`base64url(email\nstream\ntenantId).<32-char sig>`, verified via `timingSafeEqual`); Query: `done?` (`stream`\|`all`\|`resubscribe-stream`\|`resubscribe-all`) | `200 HTML`, `404 HTML`, or `500 HTML` | Displays email preference controls for the email stream (`PLATFORM_UPDATES`, `ACCOUNT`, `PROJECT_INVITES`, or `ORG`) and the option to stop or resume all emails. |
-| `POST` | `/e/p/:token` | Stateless HMAC-SHA256 token; Body: `action?` (`stream`\|`all`\|`resubscribe-stream`\|`resubscribe-all`, default `stream`) OR RFC 8058 `'List-Unsubscribe': 'One-Click'` | `200 text/plain ("Unsubscribed")` (RFC 8058), `303 /e/p/:token?done=<action>`, `404 HTML`, or `500 HTML` | Persists the recipient's opt-out or resubscribe choice in `email_suppressions` / `email_unsubscribes`. |
+| `POST` | `/e/u/:token/resubscribe` | Broadcast recipient token | `200 HTML` or `404 HTML` | Records explicit product-updates consent (`email_consents`) and re-enables platform update broadcasts for the recipient. |
+| `POST` | `/e/u/:token/all` | Broadcast recipient token | `200 HTML` or `404 HTML` | Unsubscribes recipient from platform updates AND adds an `ALL` suppression in `email_suppressions`, stopping all optional emails (product updates and project invitations); billing emails and maintenance notices remain mandatory. |
+| `GET` | `/e/p/:token` | Stateless HMAC-SHA256 token (`base64url(email\nstream\ntenantId).<32-char sig>`, verified via `timingSafeEqual`); Query: `done?` (`stream`\|`all`\|`resubscribe-stream`\|`resubscribe-all`\|`subscribe-updates`\|`unsubscribe-updates`) | `200 HTML`, `404 HTML`, or `500 HTML` | Displays email preference controls for optional streams (`PLATFORM_UPDATES`, `PROJECT_INVITES`), product-updates consent confirmation, and stopping or resuming optional emails. |
+| `POST` | `/e/p/:token` | Stateless HMAC-SHA256 token; Body: `action?` (`stream`\|`all`\|`resubscribe-stream`\|`resubscribe-all`\|`subscribe-updates`\|`unsubscribe-updates`, default `stream`) OR RFC 8058 `'List-Unsubscribe': 'One-Click'` | `200 text/plain ("Unsubscribed")` (RFC 8058), `303 /e/p/:token?done=<action>`, `404 HTML`, or `500 HTML` | Persists the recipient's opt-out, resubscribe, or product-updates consent choice in `email_suppressions`, `email_unsubscribes`, and `email_consents`. Mandatory streams (`ACCOUNT`, `ORG`) cannot be disabled. |
 
 ---
 
@@ -381,8 +383,8 @@ All routes below apply `requireAuth` and `resolveTenant`.
 | `GET` | `/clients` | `clients: view` | Standard pagination (`page`, `limit`, `q`/`search`, `startDate`/`from`, `endDate`/`to`) | `200 HTML` client directory. |
 | `GET` | `/clients/new` | `clients: manage` | None | `200 HTML` create client form. |
 | `POST` | `/clients/new` | `clients: manage` | `name` (req), `contactPerson?`, `email?` (lowercased), `phone?`, `address?`, `city?`, `country?` (default `'Kenya'`), `kraPin?` (uppercased), `notes?` | `302 /clients` (success) or `302 /clients/new` (validation error). |
-| `GET` | `/clients/:id/edit` | `clients: manage` | Path: `id` (UUID) | `200 HTML` edit form or `302 /clients` if not found. |
-| `POST` | `/clients/:id/edit` | `clients: manage` | Same as create + `isActive?` (`'true' \| true \| '1'`); validates email format if non-empty | `302 /clients` or `302 /clients/:id/edit`. |
+| `GET` | `/clients/:id/edit` | `clients: manage` | Path: `id` (UUID) | `200 HTML` edit form (including client-issued equipment list and unlinked pending asset matches) or `302 /clients` if not found. |
+| `POST` | `/clients/:id/edit` | `clients: manage` | Same as create + `isActive?` (`'true' \| true \| '1'`); validates email format if non-empty | Updates client (trigger `trg_clients_link_assets` auto-links matching pending client assets by email, phone, KRA PIN, or unique name); `302 /clients` or `302 /clients/:id/edit`. |
 | `POST` | `/clients/:id/toggle-status` | `clients: manage` | Path: `id` | Flips `is_active` preserving billing history; `302 /clients`. |
 
 ### 9.3 Team Management (`/team`)
@@ -411,7 +413,7 @@ Router middleware on all 25 routes: `requireAuth`, `resolveTenant`, and `blockCl
 | `GET` | `/projects` | `projects: view` | HTML | Pagination + `status?` (`ProjectStatus`) | `200 HTML` project list (scoped to assigned projects if `projectScope='ASSIGNED'`). |
 | `GET` | `/projects/new` | `projects: manage` | HTML | None | `200 HTML` form (checks plan `maxProjects` limit -> `302 /projects` if full). |
 | `POST` | `/projects/new` | `projects: manage` | Redirect | `name` (req), `code` (req, unique per tenant), `clientId?`, `description?`, `budget?`, `startDate?`, `endDate?`, `status?` (default `'PLANNING'`), optional invite fields: `teamInviteEmails?` (<= 20), `teamInviteRole?`, `inviteClient?`, `clientInviteEmail?` | `302 /projects/:newId` (or `#access` if invites sent); `302 /projects/new` on validation error. |
-| `GET` | `/projects/:id` | `projects: view` | HTML / `302` | Path: `id` | `200 HTML` 8-tab project detail; redirects `302 /workspace/projects/:id` for `CLIENT` or external `MEMBER` access. |
+| `GET` | `/projects/:id` | `projects: view` | HTML / `302` | Path: `id` | `200 HTML` 9-tab project detail (including **Assets** tab); redirects `302 /workspace/projects/:id` for `CLIENT` or external `MEMBER` access. |
 | `GET` | `/projects/:id/edit` | `projects: manage` | HTML | Path: `id` | `200 HTML` edit form or `302 /projects`. |
 | `POST` | `/projects/:id/edit` | `projects: manage` | Redirect | `name` (req), `code` (req), `clientId?`, `description?`, `budget?` (>= 0), `startDate?`, `endDate?` (>= `startDate`), `status?` | `302 /projects/:id` or `302 /projects/:id/edit`. |
 | `POST` | `/projects/:id/delete` | `projects: manage` | Redirect | Path: `id` | Deletes project and redirects `302 /projects`. |
@@ -421,7 +423,7 @@ Router middleware on all 25 routes: `requireAuth`, `resolveTenant`, and `blockCl
 | `POST` | `/projects/:id/tasks/:taskId/schedule` | `projects: view` (`canMutateTasks`) | **JSON** | Partial body (only present keys modified): `startDate?`, `dueDate?`, `progressPct?` (0..100), `dependsOnTaskId?` (rejects cycles) | `200 { "success": true, "task": { id, title, status, priority, startDate, dueDate, progressPct, dependsOnTaskId } }`; `400`/`401`/`403`/`404`/`500`. |
 | `POST` | `/projects/:id/tasks/:taskId/delete` | `projects: manage` | Redirect | Path: `id`, `taskId` | Deletes task; `302 /projects/:id`. |
 | `GET` | `/projects/:id/gantt/export` | `projects: view` | **File Download** | Query: `format` (`pdf`\|`png`\|`jpeg`\|`svg`\|`xlsx`\|`csv`\|`json`\|`mspdi`, default `pdf`), `zoom` (`day`\|`week`\|`month`\|`quarter`), `status` (`ALL`\|`ACTIVE`\|`COMPLETED`\|`OVERDUE`\|`BLOCKED`), `assignee` (`ALL`\|`UNASSIGNED`\|`<userId>`), `q` (<= 200), `deps` (`'0'` hides arrows), `tz` (-900..900), `paper` (`auto`\|`a4`\|`a3`\|`letter`\|`fit`) | `200` binary attachment (`Cache-Control: no-store`, `X-Content-Type-Options: nosniff`); errors: `400`/`401`/`404`/`503`/`500` `{ "success": false, "error": "..." }`. |
-| `POST` | `/projects/:id/documents` | `projects: view`, `uploadDocument.single('document')` (<= 15 MB) | Redirect | Multipart: `document` (file, req), `documentName?` | Uploads to R2 (or local fallback), checks plan storage quota, `302 /projects/:id`. |
+| `POST` | `/projects/:id/documents` | `projects: view`, `uploadDocument.single('document')` (<= 15 MB), `verifyUpload('document')` | Redirect | Multipart: `document` (file, req), `documentName?` | Magic-byte checks buffer, uploads to R2 (or local fallback), enforces plan storage quota, `302 /projects/:id`. |
 | `GET` | `/projects/:id/documents/:docId/preview` | `projects: view` | Inline Stream | Path: `id`, `docId` | Magic-byte validated inline PDF/image/text stream with restrictive CSP (`default-src 'none'` for images/text, `sandbox` for SVG) or attachment fallback; `401`/`403`/`404` text. |
 | `GET` | `/projects/:id/documents/:docId/preview-data` | `projects: view` | **JSON** | Path: `id`, `docId` | `200` structured preview metadata (see JSON contract below); `401`/`403`/`404`. |
 | `GET` | `/projects/:id/documents/:docId/download` | `projects: view` | File Download | Path: `id`, `docId` | `200 application/octet-stream` attachment (`nosniff`, `private, no-store`). |
@@ -464,7 +466,7 @@ No `resolveTenant` middleware is applied so invited external collaborators and g
 | `POST` | `/invite/:token/register` | `inviteSignupLimiter` (10/hr/IP) | `firstName` (<= 80, req), `lastName` (<= 80, req), `password` (>= 8, req), `confirmPassword` (must match, req) | Creates tenant-less guest user (`CLIENT_PORTAL` or `TEAM_MEMBER`), logs in, accepts invite, `302 /workspace/projects/:id`. |
 | `GET` | `/workspace` | `requireAuth` | None | `200 HTML` shared projects hub and pending invitations. |
 | `POST` | `/workspace/invites/:inviteId/respond` | `requireAuth` | Body: `decision?` (`'decline'` vs accept) | Accepts or declines pending invite from workspace hub; `302`. |
-| `GET` | `/workspace/projects/:id` | `requireAuth` | Path: `id` | `200 HTML` shared project view (`CLIENT` or external `MEMBER`); `302 /projects/:id` if `STAFF`; `302 /workspace` if `NONE`. |
+| `GET` | `/workspace/projects/:id` | `requireAuth` | Path: `id` | `200 HTML` shared project view (`CLIENT` or external `MEMBER`, including equipment issued on the project); `302 /projects/:id` if `STAFF`; `302 /workspace` if `NONE`. |
 | `POST` | `/workspace/projects/:id/notes` | `requireAuth` (`CLIENT` access) | `body` (req, <= 5000), `taskId?` (optional milestone link) | Posts client note, notifies staff, `302 /workspace/projects/:id#feedback` (or `#milestones`). |
 | `POST` | `/workspace/projects/:id/proposals` | `requireAuth` (`CLIENT` access) | `title` (req, <= 200), `body` (req, <= 5000), `taskId?` | Submits change proposal; `302 /workspace/projects/:id#feedback` (or `#milestones`). |
 | `POST` | `/workspace/projects/:id/tasks/:taskId/status` | `requireAuth` (external `MEMBER` assigned to task) | `status` (`TaskStatus`, req) | Updates assigned task status; `302 /workspace/projects/:id#milestones`. |
@@ -505,7 +507,7 @@ Both `POST /invoices/new`, `POST /invoices/:id/edit`, `POST /quotations/new`, an
 | `GET` | `/invoices/:id/payments/:paymentId/receipt` | `invoices: view` | PDF Inline | Path: `id`, `paymentId`; Query: `template?`, `color?` | Per-payment receipt PDF (`200 application/pdf`, `nosniff`). |
 | `POST` | `/invoices/:id/send-receipt` | `invoices: manage`, `outboundMessaging` | **JSON** | Body: `channel?` (`EMAIL`\|`WHATSAPP`\|`BOTH`), `email?`, `phone?`, `template?`, `color?` | Queues `receipt.manual` job -> `202 { "success": true, "queued": true, "receiptNumber": "...", "message": "..." }`; `400`/`403`/`404`/`429`/`500`. |
 | `POST` | `/invoices/:id/payments/:paymentId/send-receipt` | `invoices: manage`, `outboundMessaging` | **JSON** | Same optional body as above | Queues single-payment receipt -> `202 { "success": true, "queued": true, "receiptNumber": "...", "message": "..." }`; `400`/`403`/`404`/`429`/`500`. |
-| `POST` | `/invoices/:id/payments/manual` | `invoices: manage`, `uploadDocument.single('proofDocument')` | Redirect | Multipart: `amount?` (> 0, default `balance_due`), `paymentMethod?` (`PaymentMethod`, default `'MANUAL'`), `referenceNumber?` (`transactionCode`), `notes?`, `paymentDate?`, `proofDocument?` (<= 15 MB), `hasReceiptSendControl?`, `sendReceiptNow?`, `receiptChannel?` | Records payment, updates balance/status, optionally queues receipt; `302 /invoices/:id`. |
+| `POST` | `/invoices/:id/payments/manual` | `invoices: manage`, `uploadDocument.single('proofDocument')`, `verifyUpload('document')` | Redirect | Multipart: `amount?` (> 0, default `balance_due`), `paymentMethod?` (`PaymentMethod`, default `'MANUAL'`), `referenceNumber?` (`transactionCode`), `notes?`, `paymentDate?`, `proofDocument?` (<= 15 MB, magic-byte verified), `hasReceiptSendControl?`, `sendReceiptNow?`, `receiptChannel?` | Records payment, updates balance/status, optionally queues receipt; `302 /invoices/:id`. |
 | `POST` | `/invoices/:id/send-reminder` | `invoices: manage`, `outboundMessaging` | **JSON** | Body: `channel?` (`email`\|`whatsapp`\|`both`\|`sms`\|`none`, default `email`), `sms?` (bool), `smsConsent?` (bool, required for paid Platform SMS), `email?`, `phone?` | Queues `invoice.reminder` and/or `sms.send` -> `202 { "success": true, "queued": true, "message": "...", "sms"?: { attempted, queued, cost?, error?, needsConsent? } }`; `400`/`403`/`404`/`429`/`500`. |
 | `POST` | `/invoices/:id/unlock/mpesa-stk` | `invoices: view`, `paymentInitiation` | **JSON** | Body: `{ "phoneNumber": "2547..." }` (req) | Initiates platform M-Pesa STK for unlock fee + reserved SMS charges -> `200 { "success": true, "alreadyPaid"?, "isSimulated"?, "checkoutRequestId"?, "amount"?, "message" }`; `400`/`401`/`404`/`429`/`500`. |
 | `GET` | `/invoices/:id/unlock/status` | `invoices: view` | **JSON** | Path: `id` (runs live Daraja STK Query fallback when pending) | `200 { "success": true, "isPaid": bool, "status": "PAID"\|"PENDING"\|"FAILED"\|"NOT_FOUND", "receiptRef"?, "resultDesc"? }`. |
@@ -518,7 +520,7 @@ Both `POST /invoices/new`, `POST /invoices/:id/edit`, `POST /quotations/new`, an
 |---|---|---|---|---|---|
 | `GET` | `/quotations` | `quotations: view` | HTML | Pagination + `status?` (`QuotationStatus`) | `200 HTML` quotations list. |
 | `GET` | `/quotations/new` | `quotations: manage` | HTML | Query: `projectId?` | `200 HTML` create form. |
-| `POST` | `/quotations/new` | `quotations: manage` | Redirect | Shared doc fields + `validUntil` (req), `quotationNumber?`, `title?`, `notes?`, `terms?` | `302 /quotations/:id?unlock=1` (Pay-Per-Doc) or `/quotations/:id`. |
+| `POST` | `/quotations/new` | `quotations: manage` | Redirect | Shared doc fields + `validUntil` (req), `quotationNumber?`, `title?`, `notes?`, `terms?`, `costRefs?` (comma/array of `expense:<id>` or `plan:<id>` refs imported from `GET /expenses/quotable`) | Creates quotation and records `quotation_cost_sources` links so quoted project costs are not offered twice; `302 /quotations/:id?unlock=1` (Pay-Per-Doc) or `/quotations/:id`. |
 | `GET` | `/quotations/:id` | `quotations: view` | HTML | Path: `id`; Query: `unlock?` | `200 HTML` quotation detail. |
 | `GET` | `/quotations/:id/pdf` | `quotations: view` | PDF Inline | Query: `template?`, `color?` | `200 application/pdf` (`inline; filename="Quotation-<num>.pdf"`); `403`/`404` text or redirect if locked. |
 | `GET` | `/quotations/:id/edit` | `quotations: manage` | HTML | Path: `id` | `200 HTML` edit form. |
@@ -532,7 +534,7 @@ Both `POST /invoices/new`, `POST /invoices/:id/edit`, `POST /quotations/new`, an
 
 ---
 
-## 12. Recurring Maintenance, Expenses, Accounting, and Audit Logs
+## 12. Recurring Maintenance, Expenses, Project Assets, Accounting, and Audit Logs
 
 All modules below require `requireAuth` and `resolveTenant` and are blocked in `PAY_PER_DOC` mode.
 
@@ -550,14 +552,47 @@ All modules below require `requireAuth` and `resolveTenant` and are blocked in `
 | `POST` | `/maintenance/:id/toggle-status` | `maintenance: manage` | Redirect | Path: `id` | Toggles `ACTIVE` <-> `PAUSED`; `302 /maintenance`. |
 | `POST` | `/maintenance/:id/delete` | `maintenance: manage` | Redirect | Path: `id` | Deletes schedule & logs `AuditAction.DELETE`; `302 /maintenance`. |
 
-### 12.2 Expenses, Accounting, and Audit Logs (`/expenses`, `/accounting`, `/audit-logs`)
+### 12.2 Expenses, Ongoing Cost Plans, Accounting, and Audit Logs (`/expenses`, `/accounting`, `/audit-logs`)
 
 | Method | Path | Permission | Type | Query / Request Body Fields | Response / Behavior |
 |---|---|---|---|---|---|
-| `GET` | `/expenses` | `expenses: view` | HTML | Pagination + `category?` (`ExpenseCategory` enum) | `200 HTML` expenses ledger (project-scoped for `ASSIGNED` users). |
-| `POST` | `/expenses/new` | `expenses: manage` | Redirect | `description` (req), `amount` (req), `category?` (default `MISCELLANEOUS`), `vatAmount?` (default `0`), `projectId?`, `vendor?`, `referenceNo?`, `billable?` | Records expense; `302 /expenses`. |
+| `GET` | `/expenses` | `expenses: view` | HTML | Pagination + `category?` (`ExpenseCategory`), `expenseType?` (`ExpenseType`), `paymentStatus?` (`PAID`\|`UNPAID`), `projectId?` | `200 HTML` expenses ledger and active/ended ongoing cost plans (project-scoped for `ASSIGNED` users). |
+| `POST` | `/expenses/new` | `expenses: manage` | Redirect | `description` (req), `category?`, `expenseType?` (`PURCHASE`\|`SERVICE`\|`RENTAL_HIRE`\|`ASSET_USAGE`\|`OTHER`), `billingBasis?` (`ONE_OFF`\|`PER_HOUR`\|`PER_DAY`\|`PER_WEEK`\|`PER_MONTH`\|`PER_YEAR`), `amount?` (one-off gross), `unitRate?` + `quantity?` (rate-based), `vatAmount?` / `vatRate?`, `expenseDate?`, `periodStart?`, `periodEnd?`, `paymentStatus?` (`PAID`\|`UNPAID`), `paidDate?`, `projectId?`, `assetId?`, `vendor?`, `referenceNo?`, `billable?`, `includeInQuotation?`, `markupPercent?` (0..1000), `isOngoing?` (creates `expense_plans` row and accrues completed periods), `startDate?`, `endDate?`, `units?`, `notes?` | Records a single dated expense or creates an ongoing cost plan (`EXPENSE` / `EXPENSE_PLAN` audit); `302 /expenses`. |
+| `GET` | `/expenses/quotable` | `quotations: manage` | **JSON** | Query: `projectId` (UUID, req) | Returns unquoted billable expenses & ongoing plans flagged `include_in_quotation = true` for the new-quotation form: `200 { "lines": [{ ref, description, quantity, unitPrice, sourceKind, markupPercent, ... }] }`; `403`/`404 { "lines": [] }`. |
+| `GET` | `/expenses/:id/edit` | `expenses: manage` | HTML | Path: `id` | `200 HTML` edit expense form. |
+| `POST` | `/expenses/:id/edit` | `expenses: manage` | Redirect | Same single-expense fields as `POST /expenses/new` | Updates expense, logs `AuditAction.UPDATE` (`EXPENSE`), `302 /expenses`. |
+| `POST` | `/expenses/:id/paid` | `expenses: manage` | Redirect | Path: `id`; Body: `paidDate?` (`YYYY-MM-DD`, defaults today) | Marks `UNPAID` expense as `PAID`, logs `AuditAction.UPDATE`, `302 /expenses`. |
+| `POST` | `/expenses/:id/delete` | `expenses: manage` | Redirect | Path: `id` | Deletes expense, logs `AuditAction.DELETE`, `302 /expenses`. |
+| `GET` | `/expenses/plans/:id/edit` | `expenses: manage` | HTML | Path: `id` (expense plan UUID) | `200 HTML` edit ongoing cost plan form. |
+| `POST` | `/expenses/plans/:id/edit` | `expenses: manage` | Redirect | Plan fields (`description`, `category`, `expenseType`, `billingBasis`, `unitRate`, `units`, `vatRate`, `startDate`, `endDate?`, `vendor?`, `billable?`, `includeInQuotation?`, `markupPercent?`, `notes?`); once periods are posted, rate/basis/startDate are locked | Updates plan, accrues newly completed periods, logs `AuditAction.UPDATE` (`EXPENSE_PLAN`), `302 /expenses`. |
+| `POST` | `/expenses/plans/:id/end` | `expenses: manage` | Redirect | Path: `id`; Body: `endDate?` (`YYYY-MM-DD`, defaults today) | Sets end date on active ongoing cost plan and posts final completed period(s); `302 /expenses`. |
+| `POST` | `/expenses/plans/:id/delete` | `expenses: manage` | Redirect | Path: `id` | Cancels plan (preserving already posted expenses) or deletes plan if zero periods posted; `302 /expenses`. |
 | `GET` | `/accounting` | `accounting: view` | HTML | Pagination (`page`, `limit`, `q`/`search`, `startDate`/`from`, `endDate`/`to`) | `200 HTML` accounting dashboard (Cash Collected, Total Invoiced, Receivables, Operating Margin, Channel Breakdown, Output vs Input VAT Position). |
 | `GET` | `/audit-logs` | `audit_logs: view` | HTML | Pagination (default `limit=20`) + `action?` (`AuditAction` enum) + `tenantId?` (`SUPER_ADMIN` only) | `200 HTML` workspace audit log. |
+
+### 12.3 Project Assets Register, Custody, and Bulk Import/Export (`/assets`)
+
+Router middleware on all 18 routes: `requireAuth`, `resolveTenant` (blocked in `PAY_PER_DOC`), and `blockClientPortal` (redirects `CLIENT_PORTAL` accounts to `/workspace`). Permissions inherit the `projects` module (`projects: view` / `projects: manage`, except `/assets/link-client/:clientId` which requires `clients: manage`). Users with `ASSIGNED` project scope only see and manage assets on their assigned projects.
+
+| Method | Path | Permission / Extra Middleware | Type | Query / Request Body Fields | Response / Behavior |
+|---|---|---|---|---|---|
+| `GET` | `/assets` | `projects: view` | HTML | Pagination (default `limit=20`) + `ownership?` (`TENANT`\|`CLIENT`), `status?` (`AssetStatus`), `projectId?`, `clientId?`, `label?` | `200 HTML` asset register with summary cards (Total, In Use, Client Equipment Held, Client Not in System). |
+| `GET` | `/assets/new` | `projects: manage` | HTML | Query: `projectId?`, `clientId?`, `ownership?` | `200 HTML` create asset form. |
+| `POST` | `/assets/new` | `projects: manage` | Redirect | `name` (req), `assetTag?` (auto-generates `AST-0001` if blank, unique/tenant), `serialNumber?` (unique/tenant), `modelName?`, `manufacturer?`, `category?`, `labels?` (<= 20), `description?`, `ownership` (`TENANT`\|`CLIENT`), `clientId?` or `pendingClientName`/`Email`/`Phone`/`KraPin`, `receivedFrom?`, `receivedDate?`, `receivedCondition?` (`AssetCondition`), `expectedReturnDate?`, `receivedNotes?`, `purchaseDate?`, `purchaseCost?`, `supplier?`, `projectId?`, `assignedUserId?`, optional `recordExpense` + expense fields | Saves asset, creates initial assignment row if assigned, optionally posts linked project expense, logs `AuditAction.CREATE` (`ASSET`), `302 /assets/:id`. |
+| `GET` | `/assets/:id` | `projects: view` | HTML | Path: `id` | `200 HTML` asset detail, custody history (`asset_assignments`), and linked expenses. |
+| `GET` | `/assets/:id/edit` | `projects: manage` | HTML | Path: `id` | `200 HTML` edit asset form. |
+| `POST` | `/assets/:id/edit` | `projects: manage` | Redirect | Asset fields (status editable across manual statuses `AVAILABLE`, `UNDER_MAINTENANCE`, `RETIRED`, `LOST_DAMAGED`) | Updates asset, logs `AuditAction.UPDATE` (`ASSET`), `302 /assets/:id`. |
+| `POST` | `/assets/:id/assign` | `projects: manage` | Redirect | `projectId?`, `assignedUserId?`, `assignedFrom?` (`YYYY-MM-DD`), `conditionOut?` (`AssetCondition`), `notes?`, `returnTo?` (same-site regex validated) | Checks out asset (`status='ASSIGNED'`), creates open `asset_assignments` row; `302`. |
+| `POST` | `/assets/:id/release` | `projects: manage` | Redirect | `assignedTo?` (`YYYY-MM-DD`), `conditionIn?` (`AssetCondition`), `notes?`, `returnTo?` | Closes open assignment, returns status to `AVAILABLE`; `302`. |
+| `POST` | `/assets/:id/return` | `projects: manage` | Redirect | `returnedDate?`, `returnedTo?`, `returnedCondition?` (`AssetCondition`), `returnedNotes?`, `returnTo?` | Marks client-issued asset `RETURNED_TO_CLIENT` and closes open assignment; `302`. |
+| `POST` | `/assets/:id/delete` | `projects: manage` | Redirect | Path: `id` | Deletes asset, logs `AuditAction.DELETE` (`ASSET`), `302 /assets`. |
+| `GET` | `/assets/export` | `projects: view`, `limiters.dataExport` | **File Download** | Query: `format` (`csv`\|`xlsx`\|`pdf`, default `csv`), `q?`, `ownership?`, `status?`, `projectId?`, `clientId?`, `label?` | Logs `AuditAction.EXPORT` (`ASSET`), returns binary attachment (`Cache-Control: private, no-store`, `nosniff`). Headers match import template for round-trip editing. |
+| `GET` | `/assets/import/template` | `projects: manage` | **File Download** | Query: `format` (`csv`\|`xlsx`, default `csv`) | Downloads 22-column blank/sample asset import template (`nosniff`). |
+| `GET` | `/assets/import` | `projects: manage` | HTML | None | `200 HTML` bulk spreadsheet import upload page. |
+| `POST` | `/assets/import` | `projects: manage`, `limiters.fileImport`, `uploadSpreadsheet('file')`, `verifyUpload('spreadsheet')` | Redirect | Multipart: `file` (`.csv` or `.xlsx`, <= 5 MB, <= 5,000 rows, zip-bomb & macro-checked), `onDuplicate` (`skip`\|`update`, default `skip`), `autoTag` (`on`\|`true`\|`1`) | Parses and validates rows into `asset_imports` (`PREVIEW` state, nothing saved yet); `302 /assets/import/:importId`. |
+| `GET` | `/assets/import/:importId` | `projects: manage` | HTML | Path: `importId` | `200 HTML` validated preview showing create/update/skip/error counts per row. |
+| `POST` | `/assets/import/:importId/confirm` | `projects: manage` | Redirect | Path: `importId` | Re-validates and commits preview rows in a single PostgreSQL transaction, logs `AuditAction.IMPORT` (`ASSET`), `302 /assets`. |
+| `POST` | `/assets/link-client/:clientId` | `clients: manage` | Redirect | Path: `clientId`; Body: `assetIds` (string or string[]) | Manually links selected pending client-issued assets to `:clientId`, logs `AuditAction.UPDATE` (`CLIENT`), `302 /clients/:clientId/edit`. |
 
 ---
 
@@ -615,7 +650,7 @@ Router middleware: `requireAuth`, `resolveTenant` (allowed in `PAY_PER_DOC` mode
 | Method | Path | Access / Rate Limiter | Type | Request Body / Fields | Response Contract |
 |---|---|---|---|---|---|
 | `GET` | `/settings` | `settings: view` | HTML (`no-store`) | None | `200 HTML` workspace settings (credentials scrubbed for non-owners and `SUPER_ADMIN`). |
-| `POST` | `/settings` | `settings: manage`, `uploadLogo.single('logo')` (<= 5 MB) | Redirect | Multipart/form: `name` (req), `logo` (file), `removeLogo`, profile/tax fields (`phone`, `address`, `city`, `kraPin`, `vatRegistered`), prefixes/templates/colors (`invoicePrefix`, `quotePrefix`, `invoiceNotes`, `paymentTerms`, `bankDetails`, `primaryColor`, `secondaryColor`, `accentColor`, `invoiceTemplate`), `defaultCurrency` (`has_currency_setting='1'`), `paymentOptionsJson` (<= 20 sanitized blocks when `has_payment_options='1'`), 17 `displayFields` (`has_display_fields='1'`), 22 `rec_*` receipt fields + auto-receipt settings (`has_receipt_fields='1'`), and (`TENANT_OWNER` only) Daraja STK/C2B, Card, Custom SMTP, and Custom WhatsApp credentials (blanks/`•••` keep saved secrets) | Saves settings, records `AuditAction.SETTINGS_CHANGE` (plus `PAYMENT_CREDENTIALS` audit if secrets changed), `302 /settings`. |
+| `POST` | `/settings` | `settings: manage`, `uploadLogo.single('logo')` (<= 5 MB), `verifyUpload('image')` | Redirect | Multipart/form: `name` (req), `logo` (file, magic-byte verified), `removeLogo`, profile/tax fields (`phone`, `address`, `city`, `kraPin`, `vatRegistered`), prefixes/templates/colors (`invoicePrefix`, `quotePrefix`, `invoiceNotes`, `paymentTerms`, `bankDetails`, `primaryColor`, `secondaryColor`, `accentColor`, `invoiceTemplate`), `defaultCurrency` (`has_currency_setting='1'`), `paymentOptionsJson` (<= 20 sanitized blocks when `has_payment_options='1'`), 17 `displayFields` (`has_display_fields='1'`), 22 `rec_*` receipt fields + auto-receipt settings (`has_receipt_fields='1'`), and (`TENANT_OWNER` only) Daraja STK/C2B, Card, Custom SMTP, and Custom WhatsApp credentials (blanks/`•••` keep saved secrets) | Saves settings, records `AuditAction.SETTINGS_CHANGE` (plus `PAYMENT_CREDENTIALS` audit if secrets changed), `302 /settings`. |
 | `POST` | `/settings/test-payment` | `settings: manage`, `TENANT_OWNER` | **JSON** | `darajaConsumerKey`, `darajaConsumerSecret`, `darajaShortcode`, `darajaEnvironment` (`sandbox`\|`live`), `cardGatewayProvider`, `cardSecretKey`, `cardEnabled` | `200 { "success": true, "mpesa": { tested, success, message }, "card": { tested, success, message } }`; `403`, `500`. |
 | `POST` | `/settings/register-c2b` | `settings: manage`, `TENANT_OWNER` | **JSON** | `darajaC2bShortcode`, `darajaShortcode`, `darajaC2bConsumerKey`, `darajaConsumerKey`, `darajaC2bConsumerSecret`, `darajaConsumerSecret`, `darajaEnvironment`, `darajaC2bResponseType` (`Completed`\|`Cancelled`) | Registers tenant C2B URLs with Safaricom (`/mpesa/c2b/v2/registerurl`): `200` / `400 { "success": bool, "alreadyRegistered"?, "message", "validationUrl", "confirmationUrl" }`; `401`, `403`, `404`, `500`. |
 | `POST` | `/settings/etims/activate` | `settings: manage`, `TENANT_OWNER` | **JSON** | `etimsEnvironment` (`sandbox`\|`production`), `etimsBranchId` (`^\d{2}$`, default `'00'`), `etimsDeviceSerial` (req), `etimsItemClassCode` (`^\d{8,10}$`, req). Requires valid tenant `kraPin` (`^[AP]\d{9}[A-Z]$`) | Calls KRA `/selectInitOsdcInfo`, encrypts `cmcKey`: `200 { "success": true, "status": "ACTIVE", "message": "..." }`; `422 { "success": false, "status"?: "FAILED", "message": "..." }`; `403`, `500`. |
@@ -767,6 +802,14 @@ All 49 endpoints under `/admin` enforce `requireAuth` and `requireSuperAdmin` (n
 | `PaymentMethod` | `MPESA_STK`, `MPESA_C2B`, `MPESA_B2C`, `BANK_TRANSFER`, `CASH`, `CHEQUE`, `CARD`, `PAYPAL`, `MANUAL`, `OTHER` |
 | `PaymentStatus` | `PENDING`, `COMPLETED`, `FAILED`, `REVERSED`, `REFUNDED` |
 | `ExpenseCategory` | `MATERIALS`, `LABOUR`, `TRANSPORT`, `EQUIPMENT`, `SUBCONTRACTOR`, `UTILITIES`, `OFFICE`, `MARKETING`, `INSURANCE`, `LICENSE_PERMITS`, `MISCELLANEOUS` |
+| `ExpenseType` | `PURCHASE`, `SERVICE`, `RENTAL_HIRE`, `ASSET_USAGE`, `OTHER` |
+| `BillingBasis` | `ONE_OFF`, `PER_HOUR`, `PER_DAY`, `PER_WEEK`, `PER_MONTH`, `PER_YEAR` |
+| `ExpensePaymentStatus` | `PAID`, `UNPAID` |
+| `ExpensePlanStatus` | `ACTIVE`, `ENDED`, `CANCELLED` |
+| `AssetOwnership` | `TENANT`, `CLIENT` |
+| `AssetStatus` | `AVAILABLE`, `ASSIGNED`, `UNDER_MAINTENANCE`, `RETURNED_TO_CLIENT`, `RETIRED`, `LOST_DAMAGED` |
+| `AssetCondition` | `NEW`, `GOOD`, `FAIR`, `POOR`, `DAMAGED` |
+| `UploadProfile` | `image`, `document`, `spreadsheet` |
 | `MaintenanceFrequency` | `WEEKLY`, `BIWEEKLY`, `MONTHLY`, `QUARTERLY`, `BIANNUAL`, `ANNUAL`, `CUSTOM` |
 | `MaintenanceStatus` | `ACTIVE`, `PAUSED`, `COMPLETED`, `CANCELLED` |
 | `SubscriptionTier` | `STARTER`, `PROFESSIONAL`, `ENTERPRISE` |

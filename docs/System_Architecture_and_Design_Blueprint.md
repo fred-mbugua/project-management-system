@@ -19,19 +19,20 @@ Every specification in this document is derived directly from the verified produ
 
 | Layer / Surface | Count | Canonical Location | Primary Responsibility |
 |---|---:|---|---|
-| Express Route Modules | 22 | `src/routes/` | HTTP URL routing, middleware binding, Zod validation |
-| Middleware Modules | 10 | `src/middleware/` | Auth, RBAC, tenant isolation, CSRF, rate limits, uploads, SEO |
-| Thin Controllers | 26 | `src/controllers/` | Request parsing, service delegation, EJS/JSON/stream output |
-| Domain Services | 50 | `src/services/` | Business logic, payment/tax/messaging adapters, PDF generation |
-| SQL Model Gateways | 32 | `src/models/` | Exclusive parameterized PostgreSQL queries & transactions |
-| Shared Utilities | 18 | `src/utils/` | AES-256-GCM crypto, tax math, currencies, ICS, static routing |
-| Database Tables | 54 | `src/models/schema.sql` + migrations | 21 core tables + 33 incremental tables (1 `UNLOGGED`) |
-| Migration Scripts | 27 | `src/scripts/migrate_*.ts` | Idempotent `CREATE/ALTER IF NOT EXISTS` PostgreSQL schema ops |
-| Worker Queues & Crons | 6 / 9 | `src/queue/`, `src/workers/` | Bounded async job processing and deduplicated scheduling |
-| EJS Views & Layouts | 89 | `src/views/` | 3 layouts (`main`, `auth`, `public`), partials, and page views |
-| CSS Stylesheets | 16 | `public/css/` | Core tokens, components, modules, and `design-system.css` |
-| Client JS Modules | 43 | `public/js/` + `public/sw.js` | Zero-framework progressive JS, SVG charts, PWA service worker |
-| Automated Test Suites | 17 | `tests/` | Architecture boundaries, security isolation, tax, webhooks |
+| Express Route Modules | 23 | `src/routes/` | HTTP URL routing, middleware binding, Zod validation, upload verification |
+| Middleware Modules | 10 | `src/middleware/` | Auth, RBAC, tenant isolation, CSRF, rate limits, magic-byte uploads, SEO |
+| Thin Controllers | 27 | `src/controllers/` | Request parsing, service delegation, EJS/JSON/stream output |
+| Domain Services | 52 | `src/services/` | Business logic, assets, costing, payment/tax/messaging adapters, PDF engine |
+| SQL Model Gateways | 33 | `src/models/` | Exclusive parameterized PostgreSQL queries & transactions |
+| Shared Utilities | 23 | `src/utils/` | AES-256-GCM crypto, magic-byte fileSignature, spreadsheetImport, tax, ICS |
+| Database Tables | 60 | `src/models/schema.sql` + migrations | 21 core tables + 39 incremental tables (1 `UNLOGGED`, 1 PG auto-link trigger) |
+| Migration Scripts | 29 | `src/scripts/migrate_*.ts` | Idempotent `CREATE/ALTER IF NOT EXISTS` PostgreSQL schema ops |
+| Worker Queues & Crons | 6 / 10 | `src/queue/`, `src/workers/` | Bounded async job processing and deduplicated scheduling |
+| EJS Views & Layouts | 97 | `src/views/` | 3 layouts (`main`, `auth`, `public`), partials, and page views |
+| CSS Stylesheets | 16 | `public/css/` | Core tokens, components, modules, marketing, and `design-system.css` |
+| Client JS Modules | 46 | `public/js/` + `public/sw.js` | Zero-framework progressive JS, SVG charts, lightbox, PWA service worker |
+| Product Screenshots | 15 | `public/images/screenshots/` | 14 real WebP app screenshots + `og-preview.png` via headless Chrome script |
+| Automated Test Suites | 21 | `tests/` | Architecture boundaries, file signatures, imports, security, billing, tax |
 
 > **NOTE:** When starting a new application from this blueprint, keep the exact folder taxonomy (`config`, `routes`, `middleware`, `controllers`, `services`, `models`, `queue`, `workers`, `utils`, `views`, `public`, `deploy`) and copy `tests/architectureAndAssets.test.ts` on day one so architectural drift is caught automatically in CI.
 
@@ -60,7 +61,7 @@ Production workloads are orchestrated by `ecosystem.config.js` into two isolated
 | PM2 App Name | Entry Script | Exec Mode | Instances | Memory Cap | DB Pool (`DB_POOL_MAX`) | Purpose |
 |---|---|---|---|---|---|---|
 | `pm-erp-saas` | `./dist/app.js` | `cluster` | `WEB_INSTANCES` (default `2`) | `1G` | `WEB_DB_POOL_MAX` (`15`) | Express 5 HTTP requests, SSR views, JSON APIs, webhooks (`START_EMBEDDED_WORKER=false`) |
-| `pm-erp-worker` | `./dist/worker.js` | `fork` | `WORKER_INSTANCES` (default `1`) | `1536M` | `WORKER_DB_POOL_MAX` (`10`) | 6 background job queues, 9 cron jobs, headless Chrome PDF rendering |
+| `pm-erp-worker` | `./dist/worker.js` | `fork` | `WORKER_INSTANCES` (default `1`) | `1536M` | `WORKER_DB_POOL_MAX` (`10`) | 6 background job queues, 10 cron jobs, headless Chrome PDF rendering |
 
 - **Zero-Downtime Deploys**: Run `npm ci && npm run db:migrate && npm run build && pm2 reload ecosystem.config.js --env production`.
 - **Dual Execution Mode for Local Development**: When `START_EMBEDDED_WORKER !== 'false'` (the development default), `src/app.ts` lazily imports and runs the background worker inside the web process so developers need only one command (`npm run dev`). In production, PM2 sets `START_EMBEDDED_WORKER=false` on web instances so heavy PDF generation and slow provider HTTP calls never block web workers.
@@ -110,7 +111,7 @@ To allow horizontal scaling of PM2 cluster workers without exhausting PostgreSQL
 | Object Storage | `@aws-sdk/client-s3` | `^3.1141.0` | Cloudflare R2 (or any S3-compatible bucket) object operations |
 | Email & Push | `nodemailer`, `firebase-admin` | `^10.0.11` / `^13.10.0` | Pooled SMTP delivery and cross-platform FCM push notifications |
 | Scheduling | `node-cron` | `^4.6.0` | Cron trigger engine feeding deduplicated PostgreSQL job slots |
-| Document & Data Exports | `puppeteer-core`, `pdfkit`, `qrcode`, `xlsx` | `^25.12` / `^0.20` / `^1.5` / `^0.18` | Dual-engine PDF generation, eTIMS QR codes, Excel/CSV exports |
+| Document & Data Exports | `puppeteer-core`, `pdfkit`, `qrcode`, `xlsx` (SheetJS) | `^25.12` / `^0.20` / `^1.5` / `0.20.3` | Dual-engine PDF generation, eTIMS QR codes, hardened Excel/CSV imports & exports |
 | Compression & Logging | `compression`, `morgan`, `connect-flash` | `^1.8.2` / `^1.12.1` / `^0.1.1` | Gzip/Brotli HTTP compression, dev logging, flash notifications |
 
 ### 3.2 Frontend, Build Pipeline & Quality Toolchain
@@ -143,16 +144,16 @@ src/
 |-- app.ts                # Express 5 bootstrap, ordered global middleware, route mounts, graceful shutdown
 |-- worker.ts             # Standalone worker process (JobRunner + Scheduler) & embedded start helper
 |-- config/               # app.ts (typed env config), database.ts (pg.Pool + retries), securityChecks.ts
-|-- routes/               # 22 Express routers binding middleware -> validation -> controller methods
-|-- middleware/           # auth, rbac, tenant, requestOrigin (CSRF), rateLimit, validation, upload, seo, errorHandler
-|-- controllers/          # 26 thin HTTP adapters (parse request -> call service -> render view/JSON/stream)
-|-- services/             # 50 domain services & 3rd-party provider adapters (zero SQL imports allowed)
-|-- models/               # 32 SQL Table Data Gateways + schema.sql + types.ts (exclusive SQL boundary)
+|-- routes/               # 23 Express routers binding middleware -> validation -> controller methods
+|-- middleware/           # auth, rbac, tenant, requestOrigin (CSRF), rateLimit, validation, upload + verifyUpload, seo, errorHandler
+|-- controllers/          # 27 thin HTTP adapters (parse request -> call service -> render view/JSON/stream)
+|-- services/             # 52 domain services & 3rd-party provider adapters (zero SQL imports allowed)
+|-- models/               # 33 SQL Table Data Gateways + schema.sql + types.ts (exclusive SQL boundary)
 |-- queue/                # jobQueue.ts (PG queue engine) + jobTypes.ts (zero-service-import payload catalog)
-|-- workers/              # jobRunner.ts (QueueLoop + LISTEN), scheduler.ts (9 crons), handlers.ts
-|-- utils/                # Pure helpers: crypto, taxCalculator, currencies, clientIp, staticAssets, pagination
-|-- views/                # EJS layouts (main, auth, public), partials/, pages/ (zero inline JS/CSS)
-`-- scripts/              # migrate.ts, deployInit.ts, seed.ts, cleanDatabase.ts, 27 incremental migrations
+|-- workers/              # jobRunner.ts (QueueLoop + LISTEN), scheduler.ts (10 crons), handlers.ts
+|-- utils/                # 23 pure helpers: crypto, fileSignature, spreadsheetImport, expensePeriods, tax, currencies, staticAssets
+|-- views/                # 97 EJS layouts (main, auth, public), partials/, pages/ (zero inline JS/CSS)
+`-- scripts/              # migrate.ts, deployInit.ts, seed.ts, captureMarketingScreenshots.ts, 29 incremental migrations
 ```
 
 ### 4.2 Ordered Global Middleware Pipeline (`src/app.ts`)
@@ -166,7 +167,7 @@ Order matters critically for security and webhook integrity. Every new applicati
 5. **Body Parsers with `rawBody` Preservation**: `express.json({ limit: '10mb', verify })` saves the raw `Buffer` on `req.rawBody` for cryptographic webhook HMAC validation (Paystack, Meta WhatsApp), followed by `express.urlencoded({ extended: true, limit: '10mb' })`.
 6. **Cookie Parser & Tokenless CSRF Guard**: `cookieParser(sessionSecret)` followed immediately by `crossSiteRequestGuard` (Fetch Metadata `Sec-Fetch-Site` + `Origin` verification) before any state-changing route executes.
 7. **Coarse Write Flood Guard**: In-memory per-IP write rate limiter (`240 writes/min`, bypassing `GET`/`HEAD`/`OPTIONS` and `/api/` webhooks).
-8. **Geo Currency, SEO & Static Asset Routing**: `pricingCurrencyMiddleware`, `seoHeaders` (`X-Robots-Tag: noindex, nofollow` on 25 private path prefixes), and `registerStaticAssetMiddleware` (strict production obfuscated asset routing).
+8. **Geo Currency, SEO & Static Asset Routing**: `pricingCurrencyMiddleware`, `seoHeaders` (`X-Robots-Tag: noindex, nofollow` on 26 private path prefixes including `/assets`), and `registerStaticAssetMiddleware` (strict production obfuscated asset routing).
 9. **PostgreSQL Session Store & Flash**: `express-session` backed by `connect-pg-simple` (`user_sessions` table, cookie `pmerp.sid`) plus `connect-flash`.
 10. **Global Template Locals**: Injects flash arrays, `appName`, `currentPath`, `assetVersion`, currency/tax formatters, `humanize()` enum formatter, and default auth locals (`isAuthenticated = false`, `currentUser = null`).
 11. **Maintenance Mode & Privacy Analytics**: `platformMaintenance` (injects banner state and returns HTTP `503` with `Retry-After` on write mutations during lockdowns for non-admins) and `analyticsTrackerMiddleware` (records page views asynchronously after response finishes).
@@ -180,7 +181,7 @@ Order matters critically for security and webhook integrity. Every new applicati
   - Pre-execution connection failures (`ECONNREFUSED`, `ETIMEDOUT`, `ENOTFOUND`, `57P03`, `08001`) for any query; or
   - Transient mid-flight disconnects (`ECONNRESET`, `EPIPE`, `57P01`, `57P02`, `08006`, `08003`) strictly for verified read-only `SELECT` statements (never mutating writes or `FOR UPDATE` locks).
 - **Safe Transaction Wrapper (`withTransaction`)**: Acquires a client, runs `BEGIN`, executes the callback, and runs `COMMIT`. On error, it executes `ROLLBACK`, and if the connection itself dropped or `ROLLBACK` fails, it destroys and evicts the broken client (`client.release(true)`) so poisoned sockets never re-enter the pool.
-- **Idempotent Incremental Migrations**: `src/models/schema.sql` establishes the 21 baseline tables, while 27 standalone TypeScript scripts (`src/scripts/migrate_*.ts`) run idempotently via `npm run db:migrate` using `CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, and `CREATE INDEX IF NOT EXISTS`.
+- **Idempotent Incremental Migrations**: `src/models/schema.sql` establishes the 21 baseline tables, while 29 standalone TypeScript scripts (`src/scripts/migrate_*.ts`) run idempotently via `npm run db:migrate` using `CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, and idempotent PostgreSQL triggers (such as `trg_clients_link_assets` for automatic pending client-asset reconciliation).
 
 ### 4.4 Multi-Tenant Context & Access Lifecycle (`src/middleware/tenant.ts`)
 
@@ -209,7 +210,7 @@ This subsystem eliminates Redis from the stack while delivering production-grade
 | `notifications` | `10` | -- | `notify.paymentReceived`, `notify.taskAssigned`, `notify.projectInvite`, `notify.projectProgress`, `notify.clientFeedback`, `notify.recurringInvoiceSent` (3 tries each) |
 | `sms` | `5` | `QUEUE_SMS_RATE_PER_SEC` | `sms.send` (5 tries; ledger-backed idempotency) |
 | `broadcast` | `1` | `QUEUE_BROADCAST_RATE_PER_SEC` | `broadcast.start` (3), `broadcast.sendBatch` (5) -- isolated so bulk mail never starves transactional mail |
-| `scheduled` | `2` | -- | All 9 cron jobs (`cron.*`, 1–2 tries) |
+| `scheduled` | `2` | -- | All 10 cron jobs (`cron.*`, 1–2 tries) |
 
 - **Distributed Deduplicated Scheduler (`src/workers/scheduler.ts`)**: Each cron tick first attempts `INSERT INTO scheduled_job_runs (task, slot, claimed_by) ON CONFLICT (task, slot) DO NOTHING`. Only the winning worker enqueues the job with `dedupeKey: 'cron:<job>'`, guaranteeing at-most-once execution across clustered workers even during simultaneous restarts:
 
@@ -223,6 +224,7 @@ This subsystem eliminates Redis from the stack while delivering production-grade
 | `cron.notificationHousekeeping` | `40 3 * * *` | No | Purge old notifications and stale push device tokens (03:40 daily) |
 | `cron.smsSweep` | `*/5 * * * *` | No | Re-queue stuck SMS rows & release stale billing reservations (every 5 min) |
 | `cron.broadcasts` | `* * * * *` | Yes | Launch scheduled email broadcasts & resume stalled batches (every minute) |
+| `cron.expensePlanAccrual` | `10 0 * * *` | Yes | Post completed periods of active `expense_plans` idempotently (00:10 daily, 2 tries) |
 | `cron.queueHousekeeping` | `20 4 * * *` | No | Purge 30d failed jobs, 14d cron slots & expired rate buckets (04:20 daily) |
 
 ### 4.6 Error Handling, Diagnostics & Observability
@@ -249,6 +251,9 @@ The following proven patterns form the reusable engineering grammar of this syst
 | **Automated Fitness Functions** | `tests/architectureAndAssets.test.ts` | CI fails immediately if any developer adds raw SQL outside `models/`, inline JS/CSS in `.ejs`, or broken asset links |
 | **Progressive Enhancement + JSON Islands** | EJS SSR + `<script type="application/json">` + `data-*` hydration | Fast first-byte HTML, full SEO, zero hydration overhead, strict CSP compliance without SPA build complexity |
 | **Strict DOM Safety** | `public/js/ui-components.js` uses `createElement` + `textContent` exclusively | Structurally eliminates client-side DOM XSS (`innerHTML` / `outerHTML` / `insertAdjacentHTML` banned) |
+| **Two-Step Transactional Import** | `asset_imports` preview table + `POST /assets/import/:id/confirm` | Validates up to 5,000 rows safely with zero writes until user confirms, then commits atomically in one transaction |
+| **DB Trigger Auto-Reconciliation** | `trg_clients_link_assets` on `clients` (`pm_norm_name`, `pm_norm_phone`) | Automatically links pending client equipment the moment a matching client is created or updated without coupling services |
+| **Zero-PII Ephemeral Screenshot Pipeline** | `src/scripts/captureMarketingScreenshots.ts` | Boots a temporary `127.0.0.1` Express app rendering production EJS views with fictional demo data via headless Chrome to produce fresh WebP marketing visuals |
 
 ---
 
@@ -274,7 +279,7 @@ Security is engineered as six overlapping layers so a failure or misconfiguratio
 | `frameSrc` | `'self'`, PayPal & Paystack checkout origins | Permits payment iframes only from allow-listed gateways |
 | `workerSrc` / `manifestSrc` | `'self'` | Restricts Service Worker and PWA manifest to first-party origin |
 
-In addition, `src/middleware/seo.ts` injects `X-Robots-Tag: noindex, nofollow` on all 25 private path prefixes (`/dashboard`, `/admin`, `/projects`, `/clients`, `/invoices`, `/quotations`, `/expenses`, `/accounting`, `/team`, `/maintenance`, `/calendar`, `/settings`, `/profile`, `/subscription`, `/audit-logs`, `/notifications`, `/workspace`, `/invite`, `/pay`, `/e`, `/api`, `/uploads`, `/auth/google`, `/auth/logout`, `/health`).
+In addition, `src/middleware/seo.ts` injects `X-Robots-Tag: noindex, nofollow` on all 26 private path prefixes (`/dashboard`, `/admin`, `/projects`, `/clients`, `/invoices`, `/quotations`, `/expenses`, `/assets`, `/accounting`, `/team`, `/maintenance`, `/calendar`, `/settings`, `/profile`, `/subscription`, `/audit-logs`, `/notifications`, `/workspace`, `/invite`, `/pay`, `/e`, `/api`, `/uploads`, `/auth/google`, `/auth/logout`, `/health`).
 
 ### 6.2 Authentication, Sessions & OAuth 2.0 Hardening
 
@@ -320,6 +325,8 @@ Instead of fragile hidden CSRF tokens in every form, `crossSiteRequestGuard` pro
 | `register` | PG (`UNLOGGED`) | 60m | 10 | SHA-256(IP) | Automated tenant signup abuse |
 | `paymentInitiation` | PG (`UNLOGGED`) | 10m | 15 | SHA-256(IP) | Prevents M-Pesa STK prompt-bombing on real phones |
 | `outboundMessaging` | PG (`UNLOGGED`) | 60s | 30 | SHA-256(tenantId) | Throttles manual reminders/receipts/test messages |
+| `fileImport` | PG (`UNLOGGED`) | 10m | 20 | SHA-256(tenantId) | Throttles untrusted spreadsheet uploads (`RATE_LIMIT_IMPORTS_PER_10MIN`) |
+| `dataExport` | PG (`UNLOGGED`) | 10m | 40 | SHA-256(tenantId) | Throttles bulk table exports (`RATE_LIMIT_EXPORTS_PER_10MIN`) |
 
 > **SECURITY:** All PostgreSQL rate-limit keys are SHA-256 hashed (`name:<40-hex>`) so raw emails and IPs are never stored in `rate_limit_buckets`. The limiter emits standard `RateLimit-Limit`, `RateLimit-Remaining`, and `Retry-After` headers and **fails open** on transient DB errors so a database hiccup never locks users out.
 
@@ -337,7 +344,11 @@ Instead of fragile hidden CSRF tokens in every form, `crossSiteRequestGuard` pro
   - Safaricom C2B: Per-tenant and platform 192-bit opaque `:webhookToken` URLs.
 - **SSRF Protection (`src/services/sms/providers.ts`)**: User-supplied custom HTTP SMS gateway URLs pass through `assertSafeGatewayUrl()`: enforces `https://` only, rejects embedded URL credentials, blocks `localhost`/`.local`/`.internal`, resolves DNS (`dns.lookup(..., { all: true })`), rejects any private/loopback/link-local/CGNAT/multicast IPv4 or IPv6 range (`10/8`, `127/8`, `169.254/16`, `172.16/12`, `192.168/16`, `100.64/10`, `224+`, `::1`, `fc/fd`, `fe80`), and executes requests with `maxRedirects: 0`.
 - **Offline-Locked Headless Chrome PDF Sandbox (`src/services/pdf.service.ts`)**: Every PDF/Gantt export page runs `page.setJavaScriptEnabled(false)` and `page.setRequestInterception(true)`, allowing ONLY `data:` and `about:blank` URLs so untrusted document content can never execute scripts or trigger SSRF from inside Chromium.
-- **Input Validation, Uploads & Asset Obfuscation**: Zod validates body/query/params (`src/middleware/validation.ts`); `sanitize-html` cleans rich payment instructions; Multer uses memory-only buffers with MIME allow-lists (5 MB logos, 10–15 MB documents); Webpack emits obfuscated JS and minified CSS with zero source maps into `public/obfuscated/`, and `registerStaticAssetMiddleware` terminates misses with HTTP `404` so raw source files can never leak in production.
+- **Input Validation, Magic-Byte Upload Verification, Hardened Spreadsheet Parsing & Asset Obfuscation**:
+  - Zod validates body/query/params (`src/middleware/validation.ts`); `sanitize-html` cleans rich payment instructions and WYSIWYG fields.
+  - Multer parses uploads strictly into memory buffers (5 MB logos/spreadsheets, 10–15 MB documents) and hands every uploaded buffer to **`verifyUpload(profile, redirectTo)`** (`src/utils/fileSignature.ts`), which inspects actual leading magic bytes (`%PDF-`, PNG/JPEG/GIF/WebP, ZIP/OLE, SVG/UTF-8 text) against the file's claimed extension so spoofed MIME types or renamed executables are rejected before reaching storage or parsers.
+  - **5-Layer Hardened Spreadsheet Import Reader (`src/utils/spreadsheetImport.ts`)**: Accepts only `.csv` and `.xlsx` (no macro-enabled `.xlsm` or legacy `.xls`), caps uploads at 5 MB and 5,000 rows, inspects XLSX ZIP central directories to block zip bombs (`> 60 MB` uncompressed or `> 199` entries or ZIP64) and macros (`vbaProject.bin`), parses values-only via SheetJS `0.20.3` (`cellFormula: false`, `bookVBA: false`), maps allow-listed headers into `Object.create(null)` objects (blocking `__proto__`/`constructor` prototype pollution), strips control chars (`<= 5,000` chars/cell), and round-trips CSV formula-injection guards safely.
+  - Webpack emits obfuscated JS and minified CSS with zero source maps into `public/obfuscated/`, and `registerStaticAssetMiddleware` terminates misses with HTTP `404` so raw source files can never leak in production.
 
 ---
 
@@ -372,7 +383,7 @@ All external integrations are encapsulated behind service adapters with bounded 
 - **Paystack Zero-PAN Tokenization**: Cards are never touched by the application server. Users either pay via Paystack Checkout or save a card via a small refundable verification hold (`KES 50` / `USD 1` / `GHS 2` / `ZAR 10`) that is automatically refunded (`POST /refund`) once the reusable `authorization_code` is captured. Subsequent renewals execute server-to-server via `/transaction/charge_authorization` with full attempt logging in `subscription_card_charge_attempts`.
 - **KRA eTIMS OSCU Compliance Flow**: Device initialization (`/selectInitOsdcInfo`) exchanges TIN + Branch ID + Device Serial for an encrypted `cmcKey`. Item classification (`/saveItem`) and sale transmission (`/saveTrnsSalesOsdc`) use East Africa Time (`Africa/Nairobi`) timestamps (`yyyyMMddHHmmss`), KRA tax codes (`A` exempt 0%, `B` VAT 16%, `C` zero-rated 0%, `D` non-VAT 0%, `E` reduced 8%), and produce the official verification QR URL (`etims.kra.go.ke/common/link/etims/receipt/indexEtimsReceiptData?Data=...`) rendered directly onto PDF invoices.
 - **SMS Ledger + Outbox Pattern**: Before dispatching an SMS job, the service writes a row to `sms_messages` (tracking `QUEUED` -> `SENT` / `FAILED`) and reserves metered platform credits if applicable. The worker claims `sms.send` jobs and updates the ledger atomically; `cron.smsSweep` recovers stalled rows and releases expired credit reservations every 5 minutes.
-- **Email Deliverability & Unsubscribe Compliance**: Every non-test email belongs to a declared stream (`PLATFORM_UPDATES`, `ACCOUNT`, `PROJECT_INVITES`, `ORG`), automatically appends signed preference/unsubscribe footers (`EMAIL_LINK_SECRET`) and RFC 8058 `List-Unsubscribe` / `List-Unsubscribe-Post` headers, checks `email_suppressions` before sending, and retries transient `4xx`/socket SMTP errors cleanly.
+- **Email Deliverability, Mandatory Billing Streams & Consent Compliance**: Every non-test email belongs to a declared stream (`PLATFORM_UPDATES`, `ACCOUNT`, `PROJECT_INVITES`, `ORG`). Mandatory billing streams (`ACCOUNT`, `ORG`) and maintenance notices (`mandatory: true`) are always delivered without unsubscribe links, while platform billing emails to users not opted in to product updates carry a subtle **"Get product updates"** consent link recording explicit opt-in in `email_consents`. Optional streams (`PLATFORM_UPDATES`, `PROJECT_INVITES`) append signed HMAC preference/unsubscribe footers (`EMAIL_LINK_SECRET`) and RFC 8058 `List-Unsubscribe` / `List-Unsubscribe-Post` headers, enforce fail-closed `email_suppressions` / `email_unsubscribes` checks, and retry transient `4xx`/socket SMTP errors cleanly.
 
 ---
 
@@ -538,7 +549,7 @@ Three EJS master layouts serve distinct product surfaces:
 
 - **Authenticated Workspace Shell (`src/views/layouts/main.ejs`)**: Fixed left sidebar (`--sidebar-width: 260px`, collapsible to `70px`, off-canvas drawer below `1024px`), sticky top navbar (`--navbar-height: 60px`), centered main canvas (`--content-max-width: 1400px`), maintenance/read-only banners, flash alert stack, and hairline footer.
 - **Split-Screen Auth Layout (`src/views/layouts/auth.ejs`)**: Sticky `420px` warm-ink left brand summary panel (`#1C1B18`, key/value `<dl>` capability strip) paired with a flexible right form canvas (`max-width: 440px` login card or `760px` multi-section registration form).
-- **Public Marketing & Help Centre Layout (`src/views/layouts/public.ejs`)**: Sticky translucent header (`rgba(251,250,248,0.94)` with `blur(8px)`), `--wrap: 1140px` editorial grid, JSON-LD SEO structured data, and 5-column footer.
+- **Public Marketing & Help Centre Layout (`src/views/layouts/public.ejs`)**: Sticky translucent header (`rgba(251,250,248,0.94)` with `blur(8px)`), `--wrap: 1140px` editorial grid, real application WebP screenshot frames (`src/views/partials/marketing-screenshot.ejs`, `.shot-card` hairline chrome, `.shot-switcher` interactive tabs, and accessible click-to-zoom `#shotLightbox` powered by `public/js/landing.js`), `og-preview.png` Open Graph previews, JSON-LD SEO structured data, and 5-column footer.
 
 | Scale Category | Tokens & Values |
 |---|---|
@@ -683,7 +694,7 @@ Never commit real credentials. Every new application built on this stack should 
 | **PostgreSQL & Pooling** | `DATABASE_URL=postgresql://user:pass@127.0.0.1:6432/db`, `DATABASE_DIRECT_URL=postgresql://user:pass@127.0.0.1:5432/db`, `WEB_DB_POOL_MAX=15`, `WORKER_DB_POOL_MAX=10` |
 | **Secrets & Security** | `SESSION_SECRET` (48B hex), `ENCRYPTION_KEY` (48B hex), `EMAIL_LINK_SECRET` (48B hex), `JWT_SECRET`, `STRICT_SECURITY_CHECKS=true` |
 | **Process & Worker Sizing** | `WEB_INSTANCES=2`, `WORKER_INSTANCES=1`, `START_EMBEDDED_WORKER=false`, `WORKER_QUEUES`, `WORKER_RUN_SCHEDULER=true`, `QUEUE_*_CONCURRENCY`, `QUEUE_*_RATE_PER_SEC` |
-| **Rate Limits** | `RATE_LIMIT_WRITES_PER_MIN=240`, `RATE_LIMIT_MESSAGES_PER_MIN=30` |
+| **Rate Limits** | `RATE_LIMIT_WRITES_PER_MIN=240`, `RATE_LIMIT_MESSAGES_PER_MIN=30`, `RATE_LIMIT_IMPORTS_PER_10MIN=20`, `RATE_LIMIT_EXPORTS_PER_10MIN=40` |
 | **Object Storage (R2)** | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`, `UPLOAD_DIR=public/uploads`, `MAX_FILE_SIZE=10485760` |
 | **Payments & Tax** | `DARAJA_*` (env, consumer key/secret, passkey, shortcode), `PAYPAL_*`, `ETIMS_SANDBOX_URL`, `ETIMS_PRODUCTION_URL` (tenant & platform keys stored encrypted in DB) |
 | **Messaging & Push** | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_POOL_MAX_CONNECTIONS=3`, `FIREBASE_*`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |

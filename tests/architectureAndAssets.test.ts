@@ -92,6 +92,20 @@ describe('Architecture Boundaries: Models-only SQL & Services Business Logic', (
   });
 });
 
+describe('Sidebar navigation icons', () => {
+  test('every sidebar link has its own icon', () => {
+    const sidebar = fs.readFileSync(path.join(ROOT, 'src/views/partials/sidebar.ejs'), 'utf8');
+    const links = [...sidebar.matchAll(/<i class="uil (uil-[a-z0-9-]+) sidebar-icon"><\/i>\s*<span>([^<]+)<\/span>/g)]
+      .map((m) => ({ icon: m[1], label: m[2].trim() }));
+    expect(links.length).toBeGreaterThan(15);
+
+    const byIcon = new Map<string, string[]>();
+    links.forEach((l) => byIcon.set(l.icon, [...(byIcon.get(l.icon) || []), l.label]));
+    const shared = [...byIcon.entries()].filter(([, labels]) => labels.length > 1).map(([icon, labels]) => `${icon}: ${labels.join(', ')}`);
+    expect(shared).toEqual([]);
+  });
+});
+
 describe('UI Views Hygiene: Zero Inline CSS and Zero Inline JavaScript', () => {
   test('all EJS views contain zero <style>, style=, inline <script>, on*=, or javascript: handlers', () => {
     const ejsFiles = walkFiles(path.join(ROOT, 'src/views'), '.ejs').sort();

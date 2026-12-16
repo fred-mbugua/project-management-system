@@ -16,6 +16,7 @@ import PlatformPaymentSettingsModel, {
 import { TenantModel } from '../src/models/tenant.model';
 import { InvoiceModel } from '../src/models/invoice.model';
 import { PaymentModel } from '../src/models/payment.model';
+import PlatformCollectionModel from '../src/models/platformCollection.model';
 import {
   SettingsService,
   scrubPlatformCredentialsFromTenantView,
@@ -279,9 +280,25 @@ describe('Platform Messaging & Payment Credential Isolation', () => {
     jest.spyOn(InvoiceModel, 'findItemsByInvoiceId').mockResolvedValue([]);
     jest.spyOn(PaymentModel, 'findLatestCompletedByInvoice').mockResolvedValue(null);
     jest.spyOn(PaymentModel, 'findCompletedByInvoice').mockResolvedValue([]);
+    // Tenant collects through the platform's accounts: the page learns only that the channels are on.
+    jest.spyOn(PlatformPaymentSettingsModel, 'getSettings').mockResolvedValue(makeMockPlatformSettings());
+    jest.spyOn(PlatformCollectionModel, 'getTenantGatewayConfig').mockResolvedValue({
+      tenantId: 't-1',
+      tenantName: 'Tenant',
+      tenantSlug: 'tenant',
+      cardSource: 'PLATFORM',
+      stkSource: 'PLATFORM',
+      paystackWebhookToken: null,
+      grants: new Set(['CARD', 'MPESA_STK'] as const),
+    } as any);
 
     const data = await PaymentPortalService.getPortalPageData('tok-123');
     expect(data).not.toBeNull();
+    expect(data!.portalChannels).toEqual({ card: true, stk: true, stkEnv: 'live' });
+    const serialized = JSON.stringify(data);
+    for (const platformSecret of ['sk_live_platform_secret_key_999', 'PLAT_DARAJA_SECRET_456', 'PLAT_DARAJA_PASSKEY_789', 'PLAT_DARAJA_KEY_SECRET_123']) {
+      expect(serialized).not.toContain(platformSecret);
+    }
     expect(data!.invoice.daraja_shortcode).toBe('4814641');
     expect((data!.invoice as any).daraja_consumer_key).toBeUndefined();
     expect((data!.invoice as any).daraja_consumer_secret).toBeUndefined();

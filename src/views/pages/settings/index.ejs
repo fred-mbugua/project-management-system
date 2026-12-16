@@ -600,6 +600,35 @@
         <% } %>
       </div>
       <div class="card-body">
+        <p class="text-sm font-semibold mb-2">M-Pesa prompt (STK push) on invoice payment links</p>
+        <% if (typeof gatewaySharing !== 'undefined' && gatewaySharing) { %>
+          <input type="hidden" name="has_gateway_sources" value="1">
+          <div class="msg-mode-grid mb-4">
+            <label class="msg-mode-card">
+              <input type="radio" name="mpesaStkSource" value="OFF" class="form-check-input mt-1" <%= gatewaySharing.stkSource === 'OFF' ? 'checked' : '' %>>
+              <div>
+                <div class="text-sm font-semibold">Off</div>
+                <div class="text-xs text-muted">Not offered on your invoice payment links.</div>
+              </div>
+            </label>
+            <label class="msg-mode-card">
+              <input type="radio" name="mpesaStkSource" value="OWN" class="form-check-input mt-1" <%= gatewaySharing.stkSource === 'OWN' ? 'checked' : '' %>>
+              <div>
+                <div class="text-sm font-semibold">Use my own Daraja app</div>
+                <div class="text-xs text-muted">Prompts are sent from the shortcode and credentials below.</div>
+              </div>
+            </label>
+            <% if (gatewaySharing.stkPlatformAllowed) { %>
+              <label class="msg-mode-card">
+                <input type="radio" name="mpesaStkSource" value="PLATFORM" class="form-check-input mt-1" <%= gatewaySharing.stkSource === 'PLATFORM' ? 'checked' : '' %>>
+                <div>
+                  <div class="text-sm font-semibold">Use the platform's M-Pesa account</div>
+                  <div class="text-xs text-muted">Enabled for you by the platform. Clients pay the platform's shortcode and each payment is recorded against your invoice and paid out to you.<% if (!gatewaySharing.stkPlatformReady) { %> <strong>Currently unavailable: the platform account is not active.</strong><% } %></div>
+                </div>
+              </label>
+            <% } %>
+          </div>
+        <% } %>
         <div class="form-row-3 mb-4">
           <div class="form-group">
             <label for="darajaShortcode" class="form-label">Business shortcode / Till *</label>
@@ -780,12 +809,42 @@
         <h2 class="card-title">Credit &amp; debit card gateway</h2>
       </div>
       <div class="card-body">
+        <p class="text-sm font-semibold mb-2">Card payments on invoice payment links</p>
+        <% if (typeof gatewaySharing !== 'undefined' && gatewaySharing) { %>
+          <div class="msg-mode-grid mb-4">
+            <label class="msg-mode-card">
+              <input type="radio" name="cardSource" value="OFF" class="form-check-input mt-1" <%= gatewaySharing.cardSource === 'OFF' ? 'checked' : '' %>>
+              <div>
+                <div class="text-sm font-semibold">Off</div>
+                <div class="text-xs text-muted">Not offered on your invoice payment links.</div>
+              </div>
+            </label>
+            <label class="msg-mode-card">
+              <input type="radio" name="cardSource" value="OWN" class="form-check-input mt-1" <%= gatewaySharing.cardSource === 'OWN' ? 'checked' : '' %>>
+              <div>
+                <div class="text-sm font-semibold">Use my own gateway account</div>
+                <div class="text-xs text-muted">Clients pay through the gateway account set up below. Online checkout currently works with Paystack.</div>
+              </div>
+            </label>
+            <% if (gatewaySharing.cardPlatformAllowed) { %>
+              <label class="msg-mode-card">
+                <input type="radio" name="cardSource" value="PLATFORM" class="form-check-input mt-1" <%= gatewaySharing.cardSource === 'PLATFORM' ? 'checked' : '' %>>
+                <div>
+                  <div class="text-sm font-semibold">Use the platform's card checkout</div>
+                  <div class="text-xs text-muted">Enabled for you by the platform. Clients pay through the platform's Paystack checkout and each payment is recorded against your invoice and paid out to you.<% if (!gatewaySharing.cardPlatformReady) { %> <strong>Currently unavailable: the platform account is not active.</strong><% } %></div>
+                </div>
+              </label>
+            <% } %>
+          </div>
+        <% } %>
+        <% if (!(typeof gatewaySharing !== 'undefined' && gatewaySharing)) { %>
         <div class="mb-4">
           <label class="form-check">
             <input type="checkbox" id="cardEnabled" name="cardEnabled" class="form-check-input" <%= tenant.cardEnabled ? 'checked' : '' %>>
             <span class="form-check-label font-semibold">Enable online card payments on client checkout links</span>
           </label>
         </div>
+        <% } %>
 
         <div class="form-row-3">
           <div class="form-group">
@@ -805,6 +864,21 @@
             <input type="password" id="cardSecretKey" name="cardSecretKey" class="form-input" value="<%= tenant.cardSecretKey || '' %>" placeholder="sk_test_... or sk_live_...">
           </div>
         </div>
+        <% if (typeof gatewaySharing !== 'undefined' && gatewaySharing && gatewaySharing.paystackWebhookUrl) { %>
+          <div class="surface-inset surface-inset-padded mt-4">
+            <label class="form-label" for="tenantPaystackWebhookUrl">Paystack webhook URL (for your own Paystack account)</label>
+            <div class="flex-align-center gap-2">
+              <input type="text" id="tenantPaystackWebhookUrl" class="form-input font-mono text-xs flex-1 min-w-0" value="<%= gatewaySharing.paystackWebhookUrl %>" readonly>
+              <button type="button" class="btn btn-secondary btn-sm" data-copy-field="tenantPaystackWebhookUrl" data-copy-label="Paystack webhook URL" title="Copy webhook URL">
+                <i class="uil uil-copy"></i>
+              </button>
+            </div>
+            <small class="text-xs text-muted">
+              Paste this into Paystack Dashboard &rarr; Settings &rarr; API Keys &amp; Webhooks &rarr; Webhook URL (live or test, matching your keys).
+              It confirms card payments even if a client closes the page before returning. You do not need to set a Callback URL.
+            </small>
+          </div>
+        <% } %>
       </div>
     </div>
 

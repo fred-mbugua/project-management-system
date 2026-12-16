@@ -82,6 +82,7 @@ import { limiters } from './middleware/rateLimit';
 import { runSecurityConfigChecks } from './config/securityChecks';
 import { ensureBackgroundJobsSchema } from './scripts/migrate_background_jobs';
 import type { StartedWorker } from './worker';
+import { handleTenantPaystackWebhook } from './services/tenantGateway.service';
 
 runSecurityConfigChecks();
 
@@ -162,6 +163,9 @@ app.use(
         ],
         workerSrc: ["'self'"],
         manifestSrc: ["'self'"],
+        // Invoice card payments post to /pay/:token/card, which redirects to Paystack's hosted
+        // checkout; browsers apply form-action to that redirect too.
+        formAction: ["'self'", 'https://checkout.paystack.com'],
       },
     },
   })
@@ -327,6 +331,7 @@ app.post('/api/payments/platform/c2b/:webhookToken/confirm', handlePlatformC2bCo
 app.post('/api/payments/platform/mpesa/c2b/:webhookToken/validation', handlePlatformC2bValidation);
 app.post('/api/payments/platform/mpesa/c2b/:webhookToken/confirmation', handlePlatformC2bConfirmation);
 app.post('/api/payments/platform/paystack/webhook', PaystackBillingService.handlePaystackWebhook);
+app.post('/api/payments/tenant/paystack/:webhookToken/webhook', handleTenantPaystackWebhook);
 // Meta WhatsApp Business Cloud API Webhooks (Platform-level & Tenant-custom)
 app.get('/api/webhooks/whatsapp/platform/:webhookToken', whatsappWebhookVerifyRateLimiter, handlePlatformWhatsappWebhookVerify);
 app.post('/api/webhooks/whatsapp/platform/:webhookToken', whatsappWebhookEventRateLimiter, handlePlatformWhatsappWebhookEvent);

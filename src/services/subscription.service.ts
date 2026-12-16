@@ -25,6 +25,7 @@ import logger from '../utils/logger';
 import { formatKES } from '../utils/taxCalculator';
 import { resolveUsdPrice, resolveSubscriptionInvoiceUsd } from '../utils/pricingCurrency';
 import { formatMpesaAccountReference, formatMpesaTransactionDesc } from '../utils/mpesa';
+import { simulatedPaymentsAllowed } from '../utils/paymentSimulation';
 import {
   isPlatformC2bConfigured,
   getEffectivePlatformC2bShortcode,
@@ -747,7 +748,7 @@ export class SubscriptionService {
           !isPlaceholderCredential(settings.mpesaConsumerSecret) &&
           !isPlaceholderCredential(settings.mpesaPasskey)
       );
-      if (settings.mpesaEnvironment === 'production' && hasLiveCredentials) {
+      if ((settings.mpesaEnvironment === 'production' && hasLiveCredentials) || !simulatedPaymentsAllowed()) {
         const settledNow = await queryPlatformSubscriptionStkIfPending(invoiceId, tenantId);
         const currentInv = await SubscriptionModel.findSubscriptionInvoiceStatus(invoiceId, tenantId);
         if (settledNow || currentInv?.status === 'PAID') {
@@ -771,6 +772,21 @@ export class SubscriptionService {
           },
         };
       }
+    }
+
+    // Below this point the subscription is activated on the tenant's word alone. In production
+    // every method must be verified with its gateway (PayPal checkout, Paystack, Daraja) instead.
+    if (!simulatedPaymentsAllowed()) {
+      return {
+        statusCode: 400,
+        payload: {
+          success: false,
+          message:
+            method === 'PAYPAL'
+              ? 'Please complete payment through the PayPal checkout button so it can be verified with PayPal.'
+              : 'This payment method cannot be confirmed automatically. Please use one of the checkout options shown.',
+        },
+      };
     }
 
     const cleanRef =

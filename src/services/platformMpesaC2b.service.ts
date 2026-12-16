@@ -420,6 +420,19 @@ export async function handlePlatformC2bConfirmation(req: Request, res: Response)
       return;
     }
 
+    // 0. Tenant invoice prompts sent through the platform's shortcode (shared M-Pesa channel)
+    // use PCxxxxxxxx account references. They are settled by the STK flow, so never match them
+    // against subscription or pay-per-document invoices here.
+    if (/^PC[A-Z0-9]{8}$/i.test(billRefNumber)) {
+      platC2bLogger.info('Platform C2B confirmation for a shared-channel tenant collection; left to the STK flow', {
+        billRefNumber,
+        transId,
+        transAmount,
+      });
+      res.status(200).json({ ResultCode: 0, ResultDesc: 'Accepted' });
+      return;
+    }
+
     // 1. Try matching an unpaid Subscription Invoice
     const subInv = await findUnpaidSubInvoiceByBillRef(billRefNumber);
     if (subInv && transAmount >= parseFloat(String(subInv.total_amount || 0)) - 1) {
@@ -697,21 +710,27 @@ export async function handlePlatformSubscriptionStkCallback(req: Request, res: R
       const items: any[] = stkCallback.CallbackMetadata?.Item || [];
       const receiptItem = items.find((i: any) => i.Name === 'MpesaReceiptNumber');
       const phoneItem = items.find((i: any) => i.Name === 'PhoneNumber');
-      const receiptNo = receiptItem?.Value ? String(receiptItem.Value).toUpperCase() : `STK_${checkoutId.slice(-8).toUpperCase()}`;
-      const phoneNo = phoneItem?.Value ? String(phoneItem.Value) : invoice.mpesa_phone_number || null;
+      const receiptHint = receiptItem?.Value ? String(receiptItem.Value).toUpperCase() : undefined;
+      const phoneHint = phoneItem?.Value ? String(phoneItem.Value) : undefined;
 
-      await settleSubscriptionAndEmail({
-        invoice,
-        method: 'MPESA_STK',
-        cleanRef: receiptNo,
-        phoneNumber: phoneNo,
+      // Public endpoint: the body is only a hint. Settle only once Safaricom's STK query confirms.
+      const confirmed = await queryPlatformSubscriptionStkIfPending(invoice.id, invoice.tenant_id, {
+        receiptHint,
+        phoneHint,
       });
 
-      platC2bLogger.info('Subscription invoice settled via Daraja STK Push callback', {
-        invoiceNumber: invoice.invoice_number,
-        tenantId: invoice.tenant_id,
-        receiptNo,
-      });
+      if (confirmed) {
+        platC2bLogger.info('Subscription invoice settled via Daraja STK Push callback', {
+          invoiceNumber: invoice.invoice_number,
+          tenantId: invoice.tenant_id,
+          receiptNo: receiptHint,
+        });
+      } else {
+        platC2bLogger.warn('Subscription STK callback reported success but Safaricom did not confirm it; left pending', {
+          invoiceNumber: invoice.invoice_number,
+          checkoutId,
+        });
+      }
     }
 
     res.status(200).json({ ResultCode: 0, ResultDesc: 'Accepted' });
@@ -724,7 +743,11 @@ export async function handlePlatformSubscriptionStkCallback(req: Request, res: R
 /**
  * Live Daraja STK Query fallback when polling /subscription/status/:invoiceId
  */
-export async function queryPlatformSubscriptionStkIfPending(invoiceId: string, tenantId: string): Promise<boolean> {
+export async function queryPlatformSubscriptionStkIfPending(
+  invoiceId: string,
+  tenantId: string,
+  opts: { receiptHint?: string; phoneHint?: string } = {}
+): Promise<boolean> {
   const invoice = await PlatformMpesaC2bModel.findSubInvoiceByIdAndTenant(invoiceId, tenantId);
   if (
     !invoice ||
@@ -777,8 +800,8 @@ export async function queryPlatformSubscriptionStkIfPending(invoiceId: string, t
       await settleSubscriptionAndEmail({
         invoice,
         method: 'MPESA_STK',
-        cleanRef: `STK_${String(invoice.mpesa_checkout_request_id).slice(-8).toUpperCase()}`,
-        phoneNumber: invoice.mpesa_phone_number || null,
+        cleanRef: opts.receiptHint || `STK_${String(invoice.mpesa_checkout_request_id).slice(-8).toUpperCase()}`,
+        phoneNumber: opts.phoneHint || invoice.mpesa_phone_number || null,
       });
       return true;
     }

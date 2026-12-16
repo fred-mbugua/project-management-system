@@ -391,6 +391,8 @@ export async function checkDocumentUnlockStatus(params: {
   tenantId: string;
   docType: DocUnlockType;
   docId: string;
+  receiptHint?: string;
+  phoneHint?: string;
 }): Promise<{ isPaid: boolean; status: string; receiptRef?: string | null; resultDesc?: string }> {
   const row = await DocUnlockModel.findDocUnlockStatusRow(params.docType, params.docId, params.tenantId);
 
@@ -426,13 +428,13 @@ export async function checkDocumentUnlockStatus(params: {
 
         const resultCode = String(qRes.data?.ResultCode ?? '');
         if (resultCode === '0') {
-          const ref = `MPESA_${checkoutId.slice(-8).toUpperCase()}`;
+          const ref = params.receiptHint || `MPESA_${checkoutId.slice(-8).toUpperCase()}`;
           await markDocumentUnlocked({
             docType: params.docType,
             docId: params.docId,
             tenantId: params.tenantId,
             mpesaReceipt: ref,
-            phoneNumber: row.doc_payment_phone,
+            phoneNumber: params.phoneHint || row.doc_payment_phone,
             checkoutRequestId: checkoutId,
             amount: row.doc_payment_amount,
           });
@@ -479,27 +481,43 @@ export async function handleDarajaDocUnlockCallback(req: Request, res: Response)
       const items: any[] = stkCallback.CallbackMetadata?.Item || [];
       const receiptItem = items.find((i: any) => i.Name === 'MpesaReceiptNumber');
       const phoneItem = items.find((i: any) => i.Name === 'PhoneNumber');
-      const receiptNo = receiptItem?.Value ? String(receiptItem.Value) : `MPESA_${checkoutId.slice(-8)}`;
-      const phoneNo = phoneItem?.Value ? String(phoneItem.Value) : record.phone_number;
+      const receiptNo = receiptItem?.Value ? String(receiptItem.Value) : undefined;
+      const phoneNo = phoneItem?.Value ? String(phoneItem.Value) : undefined;
 
-      await markDocumentUnlocked({
+      // Public endpoint: the body is only a hint. Unlock only once Safaricom's STK query confirms.
+      const status = await checkDocumentUnlockStatus({
+        tenantId: record.tenant_id,
         docType: record.doc_type as DocUnlockType,
         docId: record.doc_id,
-        tenantId: record.tenant_id,
-        mpesaReceipt: receiptNo,
-        phoneNumber: phoneNo,
-        checkoutRequestId: checkoutId,
-        amount: parseFloat(record.amount),
+        receiptHint: receiptNo,
+        phoneHint: phoneNo,
       });
 
-      unlockLogger.info('Pay-per-document unlocked via Daraja callback', {
-        docType: record.doc_type,
-        docId: record.doc_id,
-        receiptNo,
-      });
+      if (status.isPaid) {
+        unlockLogger.info('Pay-per-document unlocked via Daraja callback', {
+          docType: record.doc_type,
+          docId: record.doc_id,
+          receiptNo,
+        });
+      } else {
+        unlockLogger.warn('Doc-unlock STK callback reported success but Safaricom did not confirm it; left pending', {
+          docType: record.doc_type,
+          docId: record.doc_id,
+          checkoutId,
+        });
+      }
     } else {
-      await DocUnlockModel.markUnlockPaymentFailed(checkoutId);
-      await SmsModel.releaseDocUnlockReservation(checkoutId).catch(() => undefined);
+      // A failure report is only acted on once Safaricom confirms it, so a forged callback
+      // cannot cancel a payment the customer actually made.
+      const status = await checkDocumentUnlockStatus({
+        tenantId: record.tenant_id,
+        docType: record.doc_type as DocUnlockType,
+        docId: record.doc_id,
+      });
+      if (status.status === 'FAILED') {
+        await DocUnlockModel.markUnlockPaymentFailed(checkoutId);
+        await SmsModel.releaseDocUnlockReservation(checkoutId).catch(() => undefined);
+      }
     }
 
     res.status(200).json({ ResultCode: 0, ResultDesc: 'Accepted' });

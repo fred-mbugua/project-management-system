@@ -328,7 +328,7 @@ export class InvoiceModel {
     const res = await runner(
       `SELECT 
         i.*,
-        t.name as tenant_name, t.email as tenant_email, t.phone as tenant_phone,
+        t.name as tenant_name, t.slug as tenant_slug, t.email as tenant_email, t.phone as tenant_phone,
         t.address as tenant_address, t.city as tenant_city, t.country as tenant_country, t.kra_pin as tenant_kra_pin,
         t.logo_url as tenant_logo_url, t.primary_color as tenant_primary_color,
         t.secondary_color as tenant_secondary_color, t.accent_color as tenant_accent_color,

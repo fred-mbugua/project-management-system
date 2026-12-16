@@ -32,6 +32,7 @@ import {
   markDocumentUnlocked,
 } from './docUnlock.service';
 import { reconcilePlatformC2bForDocUnlock } from './platformMpesaC2b.service';
+import { simulatedPaymentsAllowed } from '../utils/paymentSimulation';
 
 const quoteServiceLogger = logger.child('QuotationService');
 
@@ -796,7 +797,8 @@ export class QuotationService {
     amount?: number;
   }> {
     const settings = await PlatformPaymentSettingsModel.getSettings();
-    const isSandbox = settings.mpesaEnvironment !== 'production';
+    // A sandbox platform may unlock without a real M-Pesa code, but never on the live site.
+    const isSandbox = settings.mpesaEnvironment !== 'production' && simulatedPaymentsAllowed();
     const rawCode = String(params.mpesaCode || '').trim().toUpperCase();
 
     if (!isSandbox || Boolean(rawCode)) {

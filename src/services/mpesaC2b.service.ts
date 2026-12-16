@@ -13,6 +13,10 @@ import { Request, Response } from 'express';
 import axios from 'axios';
 import { TenantModel } from '../models/tenant.model';
 import { MpesaC2bModel } from '../models/mpesaC2b.model';
+import { InvoiceModel } from '../models/invoice.model';
+import PlatformCollectionModel from '../models/platformCollection.model';
+import PlatformPaymentSettingsModel from '../models/platformSettings.model';
+import { resolveStkGatewayForInvoice, StkGateway } from './tenantGateway.service';
 import { ReceiptService } from './receipt.service';
 import { formatCurrency } from '../utils/currencies';
 import appConfig from '../config/app';
@@ -589,40 +593,32 @@ export async function handleDarajaTenantStkCallback(req: Request, res: Response)
     }
 
     const checkoutRequestId = String(stkCallback.CheckoutRequestID);
-    const resultCode = Number(stkCallback.ResultCode);
-    const resultDesc = String(stkCallback.ResultDesc || '');
-
     const pendingPay = await MpesaC2bModel.findLatestPaymentByCheckoutId(checkoutRequestId);
-    if (!pendingPay) {
+    if (!pendingPay || pendingPay.status !== 'PENDING') {
       res.status(200).json({ ResultCode: 0, ResultDesc: 'Accepted' });
       return;
     }
 
-    if (resultCode === 0) {
-      const items: Array<{ Name: string; Value?: any }> = stkCallback.CallbackMetadata?.Item || [];
-      const getVal = (name: string) => items.find((i) => i.Name === name)?.Value;
-      const receipt = String(getVal('MpesaReceiptNumber') || `STK_${Date.now()}`);
-      const paidAmount = Number(getVal('Amount') || pendingPay.amount || 0);
-      const phone = getVal('PhoneNumber') ? String(getVal('PhoneNumber')) : pendingPay.mpesa_phone_number;
+    // This endpoint is public and the checkout ID is shown to the paying client, so the body
+    // (success or failure) is only a hint: Safaricom's own STK query decides. The query settles
+    // the invoice on success and marks the payment failed on a final failure.
+    const items: Array<{ Name: string; Value?: any }> = stkCallback.CallbackMetadata?.Item || [];
+    const receipt = items.find((i) => i.Name === 'MpesaReceiptNumber')?.Value;
+    const receiptHint = Number(stkCallback.ResultCode) === 0 && receipt ? String(receipt) : undefined;
 
-      await reconcileInvoicePayment({
-        tenantId: pendingPay.tenant_id,
-        invoiceId: pendingPay.invoice_id,
-        amount: paidAmount,
-        paymentMethod: 'MPESA_STK',
-        mpesaReceipt: receipt,
-        phoneNumber: phone,
-        checkoutRequestId,
-        notes: `M-Pesa STK Push payment confirmed (${receipt})`,
-      });
+    const invoice = await InvoiceModel.findByPublicTokenWithDetails(String(pendingPay.invoice_id));
+    const confirmed = invoice ? await queryTenantStkStatusIfPending(invoice, pendingPay, { receiptHint }) : false;
 
+    if (confirmed) {
       c2bLogger.info('Tenant invoice STK Push reconciled via callback', {
         invoiceId: pendingPay.invoice_id,
-        receipt,
-        paidAmount,
+        receipt: receiptHint,
       });
-    } else {
-      await MpesaC2bModel.markPendingPaymentFailed(pendingPay.id, `STK Push failed/cancelled: ${resultDesc}`);
+    } else if (Number(stkCallback.ResultCode) === 0) {
+      c2bLogger.warn('Tenant STK callback reported success but Safaricom did not confirm it; not settled', {
+        invoiceId: pendingPay.invoice_id,
+        checkoutRequestId,
+      });
     }
 
     res.status(200).json({ ResultCode: 0, ResultDesc: 'Accepted' });
@@ -635,7 +631,11 @@ export async function handleDarajaTenantStkCallback(req: Request, res: Response)
 /**
  * Live Daraja STK Push Query fallback when polling status
  */
-export async function queryTenantStkStatusIfPending(invoice: any, payment: any): Promise<boolean> {
+export async function queryTenantStkStatusIfPending(
+  invoice: any,
+  payment: any,
+  opts: { receiptHint?: string } = {}
+): Promise<boolean> {
   if (
     !payment ||
     payment.status !== 'PENDING' ||
@@ -645,17 +645,33 @@ export async function queryTenantStkStatusIfPending(invoice: any, payment: any):
     return false;
   }
 
-  if (!invoice.daraja_consumer_key || !invoice.daraja_consumer_secret || !invoice.daraja_passkey || !invoice.daraja_shortcode) {
-    return false;
+  // Query with the account that sent the prompt: a platform collection record means the
+  // platform's Daraja app, whatever the tenant's setting is now.
+  const ledger = await PlatformCollectionModel.findByGatewayReference(String(payment.mpesa_checkout_request_id));
+  let gw: StkGateway | null;
+  if (ledger) {
+    const settings = await PlatformPaymentSettingsModel.getSettings();
+    gw = settings.mpesaConsumerKey && settings.mpesaConsumerSecret && settings.mpesaPasskey && settings.mpesaShortcode
+      ? {
+          source: 'PLATFORM',
+          consumerKey: settings.mpesaConsumerKey.trim(),
+          consumerSecret: settings.mpesaConsumerSecret.trim(),
+          passkey: settings.mpesaPasskey.trim(),
+          shortcode: settings.mpesaShortcode.trim(),
+          shortcodeType: settings.mpesaShortcodeType === 'TILL' ? 'TILL' : 'PAYBILL',
+          env: settings.mpesaEnvironment === 'production' ? 'live' : 'sandbox',
+        }
+      : null;
+  } else {
+    gw = await resolveStkGatewayForInvoice(invoice);
+    if (gw && gw.source !== 'OWN') gw = null;
   }
+  if (!gw) return false;
 
   try {
-    const env = invoice.daraja_environment === 'live' ? 'live' : 'sandbox';
-    const baseApi = env === 'live' ? 'https://api.safaricom.co.ke' : 'https://sandbox.safaricom.co.ke';
+    const baseApi = gw.env === 'live' ? 'https://api.safaricom.co.ke' : 'https://sandbox.safaricom.co.ke';
 
-    const authHeader = Buffer.from(
-      `${String(invoice.daraja_consumer_key).trim()}:${String(invoice.daraja_consumer_secret).trim()}`
-    ).toString('base64');
+    const authHeader = Buffer.from(`${gw.consumerKey}:${gw.consumerSecret}`).toString('base64');
     const tokenRes = await axios.get(`${baseApi}/oauth/v1/generate?grant_type=client_credentials`, {
       headers: { Authorization: `Basic ${authHeader}` },
       timeout: 7000,
@@ -664,12 +680,12 @@ export async function queryTenantStkStatusIfPending(invoice: any, payment: any):
     if (!accessToken) return false;
 
     const timestamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
-    const password = Buffer.from(`${invoice.daraja_shortcode}${invoice.daraja_passkey}${timestamp}`).toString('base64');
+    const password = Buffer.from(`${gw.shortcode}${gw.passkey}${timestamp}`).toString('base64');
 
     const queryRes = await axios.post(
       `${baseApi}/mpesa/stkpushquery/v1/query`,
       {
-        BusinessShortCode: invoice.daraja_shortcode,
+        BusinessShortCode: gw.shortcode,
         Password: password,
         Timestamp: timestamp,
         CheckoutRequestID: payment.mpesa_checkout_request_id,
@@ -684,11 +700,20 @@ export async function queryTenantStkStatusIfPending(invoice: any, payment: any):
         invoiceId: invoice.id,
         amount: parseFloat(String(payment.amount || invoice.balance_due || invoice.total_amount)),
         paymentMethod: 'MPESA_STK',
-        mpesaReceipt: `STK-${String(payment.mpesa_checkout_request_id).slice(-10).toUpperCase()}`,
+        mpesaReceipt: opts.receiptHint || `STK-${String(payment.mpesa_checkout_request_id).slice(-10).toUpperCase()}`,
         phoneNumber: payment.mpesa_phone_number,
         checkoutRequestId: payment.mpesa_checkout_request_id,
-        notes: 'M-Pesa STK Push confirmed via Daraja status query',
+        notes: opts.receiptHint
+          ? `M-Pesa STK Push payment confirmed (${opts.receiptHint})`
+          : 'M-Pesa STK Push confirmed via Daraja status query',
       });
+      if (ledger) {
+        await PlatformCollectionModel.markSuccess(ledger.id, {
+          amount: parseFloat(String(payment.amount || ledger.amount)),
+          gatewayReceipt: opts.receiptHint || null,
+          payerPhone: payment.mpesa_phone_number || null,
+        });
+      }
       return true;
     } else if (rc && rc !== '1037' && rc !== '4999') {
       // Terminal user cancellation / insufficient balance / wrong PIN
@@ -696,6 +721,9 @@ export async function queryTenantStkStatusIfPending(invoice: any, payment: any):
         payment.id,
         String(queryRes.data?.ResultDesc || 'STK Push cancelled or failed')
       );
+      if (ledger) {
+        await PlatformCollectionModel.markFailed(ledger.id, String(queryRes.data?.ResultDesc || 'STK Push cancelled or failed'));
+      }
     }
   } catch {
     // Non-fatal; polling will retry cleanly

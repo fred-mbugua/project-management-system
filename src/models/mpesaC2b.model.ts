@@ -2,6 +2,7 @@
 // M-Pesa C2B & STK Reconciliation Model - Raw PostgreSQL Queries
 // ══════════════════════════════════════════════════════════════════════
 
+import crypto from 'crypto';
 import { PoolClient } from 'pg';
 import { query, withTransaction } from '../config/database';
 import { withMediaUrls } from '../utils/mediaUrl';
@@ -128,7 +129,21 @@ export class MpesaC2bModel {
         [params.tenantId]
       );
       const nextNum = (countRes.rows[0]?.c || 0) + 1;
-      const receiptNumber = `REC-${year}-${String(nextNum).padStart(4, '0')}`;
+      // receipt_number is unique across ALL tenants, while the sequence is per tenant, so two
+      // tenants reach REC-<year>-0001 alike. Add a suffix (as ReceiptService does) and check it is
+      // free first: a unique violation would abort this transaction and lose the settlement.
+      let receiptNumber = '';
+      for (let attempt = 0; attempt < 8 && !receiptNumber; attempt++) {
+        const suffix = attempt < 5
+          ? String(Math.floor(10 + Math.random() * 90))
+          : crypto.randomBytes(3).toString('hex').toUpperCase();
+        const candidate = `REC-${year}-${String(nextNum).padStart(4, '0')}-${suffix}`;
+        const taken = await client.query(`SELECT 1 FROM payments WHERE receipt_number = $1 LIMIT 1`, [candidate]);
+        if (!taken.rows.length) receiptNumber = candidate;
+      }
+      if (!receiptNumber) {
+        receiptNumber = `REC-${year}-${String(nextNum).padStart(4, '0')}-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+      }
 
       let paymentRow: any = null;
 

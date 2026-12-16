@@ -1,0 +1,117 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Platform Admin - Shared payment channels
+     Allow tenants to collect invoice payments through the platform's own
+     card (Paystack) and M-Pesa accounts. Tenants never see the credentials.
+     ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const sourceLabel = function (src, granted, enabled) {
+    if (src === 'PLATFORM') return granted ? { text: 'Using platform', cls: 'badge-success' } : { text: 'Off (not allowed)', cls: 'badge-subtle' };
+    if (src === 'OFF' || enabled === false) return { text: 'Off', cls: 'badge-subtle' };
+    return { text: 'Own account', cls: 'badge-subtle' };
+  };
+%>
+<div class="admin-tenants-page">
+  <div class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Shared payment channels</h1>
+      <p class="text-sm text-muted">
+        Allow a tenant to collect invoice payments through the platform's own accounts. Each tenant then chooses in their
+        settings between their own account, the platform's, or off. They never see the platform's credentials.
+      </p>
+    </div>
+    <div class="page-actions">
+      <a href="/admin/payment-sharing/collections" class="btn btn-primary">
+        <i class="uil uil-receipt"></i>
+        <span>Collected payments report</span>
+      </a>
+      <a href="/admin/payment-settings" class="btn btn-secondary">
+        <i class="uil uil-setting"></i>
+        <span>Payment gateways</span>
+      </a>
+    </div>
+  </div>
+
+  <% if (!platformCardReady || !platformStkReady) { %>
+    <div class="card mb-4">
+      <div class="card-body text-sm">
+        <% if (!platformCardReady) { %><div>The platform card (Paystack) account is not active, so tenants allowed to use it cannot take card payments yet.</div><% } %>
+        <% if (!platformStkReady) { %><div>The platform M-Pesa (Daraja) account is not active, so tenants allowed to use it cannot send M-Pesa prompts yet.</div><% } %>
+      </div>
+    </div>
+  <% } %>
+
+  <div class="search-filter-section">
+    <form action="/admin/payment-sharing" method="GET" class="filter-form">
+      <div class="search-input-wrapper">
+        <i class="uil uil-search"></i>
+        <input type="text" name="q" class="form-input" placeholder="Search organization name, slug or email..." value="<%= search %>">
+      </div>
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-secondary">Search</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Organization</th>
+            <th>Card (Paystack)</th>
+            <th>M-Pesa prompt</th>
+            <th>Collected, not yet paid out</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (!tenants.length) { %>
+            <tr><td colspan="4" class="text-center text-muted">No organizations found.</td></tr>
+          <% } %>
+          <% tenants.forEach(function (t) { %>
+            <%
+              const card = sourceLabel(t.card_source, t.card_granted, t.card_enabled);
+              const stk = sourceLabel(t.mpesa_stk_source, t.stk_granted, true);
+            %>
+            <tr>
+              <td>
+                <div class="font-semibold"><%= t.name %></div>
+                <div class="text-xs text-muted"><%= t.slug %><% if (t.email) { %> &middot; <%= t.email %><% } %></div>
+              </td>
+              <% [['CARD', t.card_granted, card], ['MPESA_STK', t.stk_granted, stk]].forEach(function (c) { %>
+                <td>
+                  <div class="flex-align-center gap-2">
+                    <form action="/admin/payment-sharing/<%= encodeURIComponent(t.id) %>/grant" method="POST" class="inline-form">
+                      <input type="hidden" name="channel" value="<%= c[0] %>">
+                      <input type="hidden" name="allowed" value="<%= c[1] ? '0' : '1' %>">
+                      <input type="hidden" name="q" value="<%= search %>">
+                      <% if (c[1]) { %>
+                        <button type="submit" class="btn btn-sm btn-secondary" data-confirm="Revoke <%= t.name %>'s use of the platform <%= c[0] === 'CARD' ? 'card' : 'M-Pesa' %> account? If they are using it, that channel is switched off for them." data-confirm-tone="danger">
+                          <i class="uil uil-check-circle text-success"></i>
+                          <span>Allowed</span>
+                        </button>
+                      <% } else { %>
+                        <button type="submit" class="btn btn-sm btn-secondary">
+                          <span>Allow</span>
+                        </button>
+                      <% } %>
+                    </form>
+                    <span class="badge <%= c[2].cls %>"><%= c[2].text %></span>
+                  </div>
+                </td>
+              <% }); %>
+              <td>
+                <% if (t.unpaid_out && t.unpaid_out.length) { %>
+                  <a href="/admin/payment-sharing/collections?tenantId=<%= encodeURIComponent(t.id) %>&status=SUCCESS&payoutStatus=UNPAID">
+                    <% t.unpaid_out.forEach(function (o, i) { %><%= i ? ', ' : '' %><%= o.currency %> <%= formatMoney(o.amount) %><% }); %>
+                  </a>
+                <% } else { %>
+                  <span class="text-muted">&mdash;</span>
+                <% } %>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

@@ -31,6 +31,7 @@ import { encryptSecret, decryptSecret } from '../utils/crypto';
 import logger from '../utils/logger';
 import { PlatformPaymentSettings } from '../models/platformSettings.model';
 import { Tenant } from '../models/types';
+import PlatformCollectionModel, { normalizeSource } from '../models/platformCollection.model';
 
 const setLogger = logger.child('SettingsService');
 
@@ -517,6 +518,12 @@ export class SettingsService {
       return t === '' || /^•+/.test(t) ? undefined : t;
     };
     const canEditCredentials = !params.isSuperAdmin && params.canManageCredentials === true;
+    // Per-channel choice (own account / platform account when allowed / off). The card choice
+    // also drives the card on/off flag, which replaces the old checkbox on the page.
+    // ([] as unknown[]).concat: tolerate the flag arriving more than once (parsed as an array).
+    const hasGatewaySources = canEditCredentials && ([] as unknown[]).concat(body.has_gateway_sources).includes('1');
+    const chosenCardSource = hasGatewaySources ? normalizeSource(body.cardSource) : null;
+    const chosenStkSource = hasGatewaySources ? normalizeSource(body.mpesaStkSource) : null;
     const paymentCredentialUpdate: Record<string, any> = canEditCredentials
       ? {
           darajaConsumerKey: keepIfBlank(darajaConsumerKey),
@@ -540,7 +547,7 @@ export class SettingsService {
           cardGatewayProvider: keepIfBlank(cardGatewayProvider) || 'STRIPE',
           cardPublicKey: keepIfBlank(cardPublicKey),
           cardSecretKey: keepIfBlank(cardSecretKey),
-          cardEnabled: isChecked(cardEnabled),
+          cardEnabled: chosenCardSource ? chosenCardSource !== 'OFF' : isChecked(cardEnabled),
         }
       : {};
     const credentialChanges = canEditCredentials ? diffCredentialFields(currentTenant, paymentCredentialUpdate) : [];
@@ -628,6 +635,14 @@ export class SettingsService {
           }
         : {}),
     });
+
+    if (chosenCardSource && chosenStkSource) {
+      // Runs after the tenant update: PLATFORM is refused (saved as off) unless allowed.
+      await PlatformCollectionModel.setTenantSources(params.tenantId, {
+        card: chosenCardSource,
+        stk: chosenStkSource,
+      });
+    }
 
     let paymentOptionsCount: number | undefined;
     if (body.has_payment_options === '1') {

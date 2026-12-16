@@ -226,38 +226,52 @@
             <%
               const showManualC2b = Boolean(typeof c2bEnabled !== 'undefined' && c2bEnabled);
               const effectiveC2bShortcode = (typeof c2bShortcode !== 'undefined' && c2bShortcode) ? c2bShortcode : (invoice.daraja_shortcode || '174379');
-              const showTabsBar = showManualC2b || Boolean(invoice.card_enabled);
+              const channels = typeof portalChannels !== 'undefined' && portalChannels ? portalChannels : { card: false, stk: false };
+              const simulateOk = typeof allowSimulatedPayments !== 'undefined' && allowSimulatedPayments;
+              const showStk = Boolean(channels.stk) || simulateOk;
+              const showCard = Boolean(channels.card);
+              const tabList = [];
+              if (showStk) tabList.push({ id: 'mpesa-stk', icon: 'uil-mobile-android mpesa-icon-accent', label: 'M-Pesa' });
+              if (showManualC2b) tabList.push({ id: 'mpesa-paybill', icon: 'uil-bill', label: 'Paybill / Till' });
+              if (showCard) tabList.push({ id: 'card-pay', icon: 'uil-credit-card', label: 'Card' });
+              const notice = typeof cardNotice !== 'undefined' ? cardNotice : null;
+              // After returning from card checkout, open the card tab.
+              const firstTab = (notice && showCard) ? 'card-pay' : (tabList[0] ? tabList[0].id : null);
             %>
-            <% if (showTabsBar) { %>
-              <div class="payment-tabs">
-                <button type="button" class="tab-btn active" data-tab="mpesa-stk">
-                  <i class="uil uil-mobile-android mpesa-icon-accent"></i>
-                  <span>M-Pesa</span>
-                </button>
-                <% if (showManualC2b) { %>
-                  <button type="button" class="tab-btn" data-tab="mpesa-paybill">
-                    <i class="uil uil-bill"></i>
-                    <span>Paybill / Till</span>
-                  </button>
-                <% } %>
-                <% if (invoice.card_enabled) { %>
-                  <button type="button" class="tab-btn" data-tab="card-pay">
-                    <i class="uil uil-credit-card"></i>
-                    <span>Card</span>
-                  </button>
-                <% } %>
+            <% if (notice) { %>
+              <%
+                const noticePill = { success: ['status-paid', 'Payment received'], error: ['status-unpaid', 'Not completed'], info: ['status-partial', 'Confirming'] }[notice.type] || ['status-partial', 'Note'];
+              %>
+              <div class="paybill-box form-hint-spaced" role="status">
+                <span class="status-pill <%= noticePill[0] %>"><%= noticePill[1] %></span>
+                <p class="form-hint"><%= notice.text %></p>
               </div>
-            <% } else { %>
+            <% } %>
+            <% if (tabList.length > 1) { %>
+              <div class="payment-tabs">
+                <% tabList.forEach(function(t) { %>
+                  <button type="button" class="tab-btn <%= t.id === firstTab ? 'active' : '' %>" data-tab="<%= t.id %>">
+                    <i class="uil <%= t.icon %>"></i>
+                    <span><%= t.label %></span>
+                  </button>
+                <% }); %>
+              </div>
+            <% } else if (tabList.length === 1) { %>
               <div class="payment-tabs payment-tabs-single">
                 <div class="tab-btn active tab-btn-static">
-                  <i class="uil uil-mobile-android mpesa-icon-accent"></i>
-                  <span>M-Pesa</span>
+                  <i class="uil <%= tabList[0].icon %>"></i>
+                  <span><%= tabList[0].label %></span>
                 </div>
               </div>
+            <% } else { %>
+              <p class="form-hint">
+                Online payment is not available for this invoice. Please use the payment details shown on the invoice.
+              </p>
             <% } %>
 
             <!-- Tab 1: M-Pesa STK Push -->
-            <div id="tab-mpesa-stk" class="tab-panel active">
+            <% if (showStk) { %>
+            <div id="tab-mpesa-stk" class="tab-panel <%= firstTab === 'mpesa-stk' ? 'active' : '' %>">
               <form id="stkForm">
                 <div class="form-group">
                   <label class="form-label" for="mpesaPhone">Safaricom M-Pesa phone number</label>
@@ -296,7 +310,7 @@
                 </button>
               </form>
 
-              <% if (invoice.daraja_environment === 'sandbox') { %>
+              <% if (invoice.daraja_environment === 'sandbox' && typeof allowSimulatedPayments !== 'undefined' && allowSimulatedPayments) { %>
                 <div class="sandbox-box">
                   <p class="sandbox-caption">Sandbox testing mode</p>
                   <button type="button" class="btn-subtle-sm" data-simulate-payment="MPESA_STK">
@@ -305,10 +319,11 @@
                 </div>
               <% } %>
             </div>
+            <% } %>
 
             <!-- Tab 2: M-Pesa Paybill / Till (Only rendered when M-Pesa C2B API is enabled & registered) -->
             <% if (showManualC2b) { %>
-              <div id="tab-mpesa-paybill" class="tab-panel">
+              <div id="tab-mpesa-paybill" class="tab-panel <%= firstTab === 'mpesa-paybill' ? 'active' : '' %>">
                 <div class="paybill-box">
                   <div class="instruction-step">
                     <div class="step-number">1</div>
@@ -366,35 +381,20 @@
               </div>
             <% } %>
 
-            <!-- Tab 3: Card Checkout -->
-            <% if (invoice.card_enabled) { %>
-              <div id="tab-card-pay" class="tab-panel">
+            <!-- Tab 3: Card Checkout (gateway-hosted: card details never touch this page) -->
+            <% if (showCard) { %>
+              <div id="tab-card-pay" class="tab-panel <%= firstTab === 'card-pay' ? 'active' : '' %>">
                 <div class="paybill-box">
                   <div class="card-provider-note">
-                    Processed via <strong><%= invoice.card_gateway_provider || 'Stripe / Paystack' %></strong>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="cardNumber">Card number</label>
-                    <div class="input-wrapper">
-                      <i class="uil uil-credit-card input-icon"></i>
-                      <input type="text" id="cardNumber" class="form-input has-icon" placeholder="4242 4242 4242 4242">
-                    </div>
-                  </div>
-                  <div class="form-row-2">
-                    <div class="form-group form-group-flush">
-                      <label class="form-label" for="cardExpiry">MM / YY</label>
-                      <input type="text" id="cardExpiry" class="form-input" placeholder="12/28">
-                    </div>
-                    <div class="form-group form-group-flush">
-                      <label class="form-label" for="cardCvc">CVC</label>
-                      <input type="password" id="cardCvc" class="form-input" placeholder="123" maxlength="4">
-                    </div>
+                    You will be taken to <strong>Paystack</strong>'s secure checkout to enter your card details, then brought back here.
                   </div>
                 </div>
-                <button type="button" data-simulate-payment="CARD" class="btn-pay-card">
-                  <i class="uil uil-lock"></i>
-                  <span>Pay <%= fmtMoney(invoice.balance_due) %> by Card</span>
-                </button>
+                <form method="post" action="/pay/<%= encodeURIComponent(invoice.public_token) %>/card">
+                  <button type="submit" class="btn-pay-card">
+                    <i class="uil uil-lock"></i>
+                    <span>Pay <%= fmtMoney(invoice.balance_due) %> by card</span>
+                  </button>
+                </form>
               </div>
             <% } %>
 
@@ -428,7 +428,7 @@
 
       <div class="stk-modal-actions">
         <button type="button" class="btn-subtle-sm" data-close-stk-overlay="true">Close</button>
-        <% if (invoice.daraja_environment === 'sandbox') { %>
+        <% if (invoice.daraja_environment === 'sandbox' && typeof allowSimulatedPayments !== 'undefined' && allowSimulatedPayments) { %>
           <button type="button" data-simulate-payment="MPESA_STK" class="btn-subtle-sm btn-mpesa-confirm-sm">
             Simulate Paid (Sandbox)
           </button>

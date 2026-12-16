@@ -350,7 +350,7 @@
               </button>
             </form>
 
-            <% if (paymentSettings.mpesaEnvironment === 'sandbox') { %>
+            <% if (paymentSettings.mpesaEnvironment === 'sandbox' && typeof allowSimulatedPayments !== 'undefined' && allowSimulatedPayments) { %>
               <div class="mt-6 pt-4 text-center border-top-dashed">
                 <span class="badge badge-warning mb-2">Sandbox mode</span>
                 <p class="text-xs text-muted mb-2">Simulate payment confirmation for sandbox testing:</p>
@@ -588,6 +588,7 @@
                 </div>
               <% } %>
 
+              <% if (typeof allowSimulatedPayments !== 'undefined' && allowSimulatedPayments) { %>
               <div class="pt-4 border-top-dashed">
                 <form id="paypalVerifyForm" class="form-stack">
                   <div class="form-group">
@@ -607,8 +608,9 @@
                   </button>
                 </form>
               </div>
+              <% } %>
 
-              <% if (paymentSettings.paypalEnvironment === 'sandbox') { %>
+              <% if (paymentSettings.paypalEnvironment === 'sandbox' && typeof allowSimulatedPayments !== 'undefined' && allowSimulatedPayments) { %>
                 <div class="pt-4 text-center border-top-dashed">
                   <span class="badge badge-warning mb-2">Sandbox mode</span>
                   <div>
@@ -647,7 +649,7 @@
 
       <div class="flex-align-center justify-center gap-2">
         <button type="button" class="btn btn-sm btn-secondary" data-close-stk-modal="true">Cancel</button>
-        <% if (paymentSettings.mpesaEnvironment === 'sandbox') { %>
+        <% if (paymentSettings.mpesaEnvironment === 'sandbox' && typeof allowSimulatedPayments !== 'undefined' && allowSimulatedPayments) { %>
           <button type="button" class="btn btn-sm btn-primary" data-simulate-method="MPESA_STK">
             <i class="uil uil-check"></i>
             <span>Simulate approval</span>

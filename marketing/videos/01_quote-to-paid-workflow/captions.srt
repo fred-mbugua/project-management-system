@@ -1,0 +1,43 @@
+1
+00:00:00,200 --> 00:00:02,200
+Still making quotes in Word and Excel?
+
+2
+00:00:02,200 --> 00:00:04,100
+Run quotes, projects and payments in one workspace.
+
+3
+00:00:04,300 --> 00:00:07,000
+Build branded PDF quotations in KES, USD, GBP or 160 currencies.
+
+4
+00:00:07,000 --> 00:00:09,600
+Switch across 8 templates with your logo and brand colours.
+
+5
+00:00:09,800 --> 00:00:12,200
+Client says yes? Convert the quote to an invoice in one click.
+
+6
+00:00:12,200 --> 00:00:14,600
+Send branded emails with the PDF attached and a pay button.
+
+7
+00:00:14,800 --> 00:00:17,400
+Share the payment link by WhatsApp, SMS or email.
+
+8
+00:00:17,400 --> 00:00:19,900
+Clients pay by M-Pesa STK Push, Paybill or Card — receipts auto-send.
+
+9
+00:00:20,100 --> 00:00:22,300
+Manage timelines on a live Gantt chart with dependencies.
+
+10
+00:00:22,300 --> 00:00:24,400
+Track tasks, team roles, project assets and budgets together.
+
+11
+00:00:24,600 --> 00:00:28,300
+Start your 30-day free trial today — no credit card needed.

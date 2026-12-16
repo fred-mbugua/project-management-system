@@ -13,6 +13,7 @@ import { limiters } from '../middleware/rateLimit';
 import { queueController } from '../controllers/QueueController';
 import { adminMessagingController as msg } from '../controllers/AdminMessagingController';
 import { platformMaintenanceController as maint } from '../controllers/PlatformMaintenanceController';
+import adminPaymentSharingController from '../controllers/AdminPaymentSharingController';
 
 const router = Router();
 
@@ -43,6 +44,12 @@ router.post('/plans/:id/toggle', adminController.togglePlanStatus);
 router.get('/payment-settings', adminController.getPaymentSettings);
 router.post('/payment-settings', adminController.updatePaymentSettings);
 router.post('/payment-settings/register-c2b', adminController.registerPlatformC2b);
+
+// Shared payment channels (tenants collecting through the platform's gateway accounts)
+router.get('/payment-sharing', adminPaymentSharingController.index);
+router.post('/payment-sharing/:tenantId/grant', adminPaymentSharingController.setGrant);
+router.get('/payment-sharing/collections', adminPaymentSharingController.collections);
+router.post('/payment-sharing/collections/payout', adminPaymentSharingController.markPaidOut);
 
 // Platform Email (SMTP) & WhatsApp Business API Configuration
 router.get('/notifications', adminController.getNotificationSettings);

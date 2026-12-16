@@ -19,6 +19,9 @@ import {
   reconcileInvoicePayment,
 } from './mpesaC2b.service';
 import logger from '../utils/logger';
+import { simulatedPaymentsAllowed } from '../utils/paymentSimulation';
+import { resolveStkGatewayForInvoice, getPortalChannels } from './tenantGateway.service';
+import PlatformCollectionModel, { CollectedPayment } from '../models/platformCollection.model';
 
 const portalLogger = logger.child('PaymentPortalService');
 
@@ -55,7 +58,13 @@ export class PaymentPortalService {
       ...publicInvoice
     } = invoice;
 
+    // Which online channels exist depends on the tenant's choice per channel (own account,
+    // the platform's account when allowed, or off). Only the yes/no reaches the page.
+    const portalChannels = await getPortalChannels(invoice);
+    publicInvoice.card_enabled = portalChannels.card;
+
     return {
+      portalChannels,
       invoice: publicInvoice,
       items,
       latestPayment,
@@ -102,13 +111,41 @@ export class PaymentPortalService {
       Math.round(parseFloat(String(body.amount || invoice.balance_due || invoice.total_amount)))
     );
 
-    const shortcode = invoice.daraja_shortcode || '174379';
-    const passkey = invoice.daraja_passkey || 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919';
-    const consumerKey = invoice.daraja_consumer_key;
-    const consumerSecret = invoice.daraja_consumer_secret;
-    const env = invoice.daraja_environment || 'sandbox';
+    // Whose account sends the prompt: the tenant's own Daraja app, or the platform's when the
+    // tenant chose it and a platform admin allowed it. Platform credentials stay server-side.
+    const gw = await resolveStkGatewayForInvoice(invoice);
+    if (!gw && !simulatedPaymentsAllowed()) {
+      return {
+        statusCode: 400,
+        payload: { success: false, message: 'M-Pesa payments are not available for this invoice. Please use another payment option.' },
+      };
+    }
+
+    const shortcode = gw?.shortcode || invoice.daraja_shortcode || '174379';
+    const passkey = gw?.passkey || invoice.daraja_passkey || 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919';
+    const consumerKey = gw?.consumerKey;
+    const consumerSecret = gw?.consumerSecret;
+    const env = gw?.env || invoice.daraja_environment || 'sandbox';
+    const shortcodeType = gw?.shortcodeType || invoice.daraja_shortcode_type;
+
+    let ledger: CollectedPayment | null = null;
+    if (gw?.source === 'PLATFORM') {
+      ledger = await PlatformCollectionModel.createPending({
+        tenantId: invoice.tenant_id,
+        tenantName: invoice.tenant_name,
+        tenantSlug: invoice.tenant_slug || null,
+        channel: 'MPESA_STK',
+        gateway: 'DARAJA',
+        invoiceId: invoice.id,
+        invoiceNumber: invoice.invoice_number,
+        amount: payableAmount,
+        currency: 'KES',
+        payerPhone: phoneNumber,
+      });
+    }
 
     let checkoutRequestId = `WS_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    let dispatched = false;
 
     if (consumerKey && consumerSecret && passkey) {
       try {
@@ -140,14 +177,15 @@ export class PaymentPortalService {
             BusinessShortCode: shortcode,
             Password: password,
             Timestamp: timestamp,
-            TransactionType:
-              invoice.daraja_shortcode_type === 'TILL' ? 'CustomerBuyGoodsOnline' : 'CustomerPayBillOnline',
+            TransactionType: shortcodeType === 'TILL' ? 'CustomerBuyGoodsOnline' : 'CustomerPayBillOnline',
             Amount: payableAmount,
             PartyA: phoneNumber,
             PartyB: shortcode,
             PhoneNumber: phoneNumber,
             CallBackURL: callbackUrl,
-            AccountReference: formatMpesaAccountReference(invoice.invoice_number),
+            // Platform-collected prompts carry the collection code (PCxxxxxxxx) so the payment can
+            // never be matched to another tenant's invoice that shares the same invoice number.
+            AccountReference: ledger ? ledger.short_code : formatMpesaAccountReference(invoice.invoice_number),
             TransactionDesc: formatMpesaTransactionDesc(invoice.invoice_number),
           },
           {
@@ -158,12 +196,28 @@ export class PaymentPortalService {
 
         if (stkRes.data && (stkRes.data.ResponseCode === '0' || stkRes.data.CheckoutRequestID)) {
           checkoutRequestId = stkRes.data.CheckoutRequestID;
+          dispatched = true;
         }
       } catch (apiErr: any) {
         portalLogger.warn('Direct Daraja STK dispatch error, falling back to simulated prompt', {
           error: apiErr?.response?.data || apiErr?.message,
         });
       }
+    }
+
+    if (ledger) {
+      if (dispatched) await PlatformCollectionModel.attachGatewayReference(ledger.id, checkoutRequestId);
+      else await PlatformCollectionModel.markFailed(ledger.id, 'M-Pesa prompt could not be sent');
+    }
+
+    if (!dispatched && !simulatedPaymentsAllowed()) {
+      return {
+        statusCode: 502,
+        payload: {
+          success: false,
+          message: 'We could not send the M-Pesa prompt right now. Please try again shortly or use another payment option.',
+        },
+      };
     }
 
     await PaymentModel.createPendingPortalStkPayment({
@@ -331,6 +385,22 @@ export class PaymentPortalService {
           success: false,
           message:
             'Awaiting Safaricom M-Pesa confirmation. Once you enter your PIN, this page updates automatically.',
+        },
+      };
+    }
+
+    // Anything past this point settles the invoice on the client's word alone (no gateway check).
+    // That is only acceptable in local development; in production card payments must come
+    // through the verified Paystack flow and M-Pesa through Daraja callbacks / status queries.
+    if (!simulatedPaymentsAllowed()) {
+      return {
+        statusCode: 400,
+        payload: {
+          success: false,
+          message:
+            method === 'CARD'
+              ? 'Please complete card payment through the secure card checkout.'
+              : 'Awaiting M-Pesa confirmation. Once you enter your PIN, this page updates automatically.',
         },
       };
     }

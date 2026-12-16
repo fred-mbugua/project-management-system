@@ -43,6 +43,7 @@ import appConfig from '../config/app';
 import { JobQueue } from '../queue/jobQueue';
 import { isPlausibleEmail } from '../utils/emailAddress';
 import logger from '../utils/logger';
+import { simulatedPaymentsAllowed } from '../utils/paymentSimulation';
 
 const invoiceLogger = logger.child('InvoiceService');
 
@@ -873,7 +874,8 @@ export class InvoiceService {
     amount?: number;
   }> {
     const settings = await PlatformPaymentSettingsModel.getSettings();
-    const isSandbox = settings.mpesaEnvironment !== 'production';
+    // A sandbox platform may unlock without a real M-Pesa code, but never on the live site.
+    const isSandbox = settings.mpesaEnvironment !== 'production' && simulatedPaymentsAllowed();
     const rawCode = String(params.mpesaCode || '').trim().toUpperCase();
 
     if (!isSandbox || Boolean(rawCode)) {

@@ -1,0 +1,182 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Platform Admin - Payments collected for tenants
+     Every invoice payment taken through the platform's own card / M-Pesa
+     accounts on a tenant's behalf, with export and payout tracking.
+     ═══════════════════════════════════════════════════════════════════ -->
+<%
+  const fmtDate = function (d) {
+    if (!d) return '';
+    return new Date(d).toLocaleString('en-GB', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
+  const statusCls = { SUCCESS: 'badge-success', PENDING: 'badge-warning', FAILED: 'badge-subtle' };
+  const pageQs = function (p) {
+    const base = exportQs ? exportQs + '&' : '';
+    return '?' + base + 'page=' + p;
+  };
+%>
+<div class="admin-tenants-page">
+  <div class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Payments collected for tenants</h1>
+      <p class="text-sm text-muted">
+        Invoice payments taken through the platform's own accounts on a tenant's behalf. The reference
+        (PC-&lt;tenant&gt;-&lt;code&gt;) shows which tenant each payment was collected for. Times are Nairobi time.
+      </p>
+    </div>
+    <div class="page-actions">
+      <a href="/admin/payment-sharing/collections?<%= exportQs ? exportQs + '&' : '' %>export=csv" class="btn btn-secondary">
+        <i class="uil uil-file-download-alt"></i>
+        <span>Export CSV</span>
+      </a>
+      <a href="/admin/payment-sharing/collections?<%= exportQs ? exportQs + '&' : '' %>export=xlsx" class="btn btn-secondary">
+        <i class="uil uil-file-download-alt"></i>
+        <span>Export Excel</span>
+      </a>
+      <a href="/admin/payment-sharing" class="btn btn-secondary">
+        <i class="uil uil-arrow-left"></i>
+        <span>Shared channels</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="search-filter-section">
+    <form action="/admin/payment-sharing/collections" method="GET" class="filter-form">
+      <div class="search-input-wrapper">
+        <i class="uil uil-search"></i>
+        <input type="text" name="q" class="form-input" placeholder="Reference, invoice, receipt, phone, email..." value="<%= filters.q %>">
+      </div>
+      <div class="date-filter-group">
+        <select name="tenantId" class="form-select">
+          <option value="">All tenants</option>
+          <% tenantOptions.forEach(function (t) { %>
+            <option value="<%= t.id %>" <%= filters.tenantId === t.id ? 'selected' : '' %>><%= t.name %></option>
+          <% }); %>
+        </select>
+        <select name="channel" class="form-select">
+          <option value="">All channels</option>
+          <% Object.keys(channelLabels).forEach(function (c) { %>
+            <option value="<%= c %>" <%= filters.channel === c ? 'selected' : '' %>><%= channelLabels[c] %></option>
+          <% }); %>
+        </select>
+        <select name="status" class="form-select">
+          <option value="">Any status</option>
+          <option value="SUCCESS" <%= filters.status === 'SUCCESS' ? 'selected' : '' %>>Paid</option>
+          <option value="PENDING" <%= filters.status === 'PENDING' ? 'selected' : '' %>>Pending</option>
+          <option value="FAILED" <%= filters.status === 'FAILED' ? 'selected' : '' %>>Failed</option>
+        </select>
+        <select name="payoutStatus" class="form-select">
+          <option value="">Paid out or not</option>
+          <option value="UNPAID" <%= filters.payoutStatus === 'UNPAID' ? 'selected' : '' %>>Not paid out</option>
+          <option value="PAID_OUT" <%= filters.payoutStatus === 'PAID_OUT' ? 'selected' : '' %>>Paid out</option>
+        </select>
+        <div class="date-filter-item">
+          <span>From:</span>
+          <input type="date" name="from" class="form-input" value="<%= filters.from %>">
+        </div>
+        <div class="date-filter-item">
+          <span>To:</span>
+          <input type="date" name="to" class="form-input" value="<%= filters.to %>">
+        </div>
+      </div>
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-secondary">Filter</button>
+        <a href="/admin/payment-sharing/collections" class="btn btn-secondary">Clear</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-body">
+      <% if (!totals.length) { %>
+        <div class="text-sm text-muted">No successful payments match these filters.</div>
+      <% } %>
+      <div class="flex-align-center flex-wrap gap-4">
+        <% totals.forEach(function (t) { %>
+          <div>
+            <div class="text-xs text-muted">Collected (<%= t.currency %>, <%= t.count %> payments)</div>
+            <div class="font-semibold"><%= t.currency %> <%= formatMoney(t.collected) %></div>
+            <div class="text-xs text-muted">Not paid out: <%= t.currency %> <%= formatMoney(t.unpaid_out) %> &middot; Paid out: <%= t.currency %> <%= formatMoney(t.paid_out) %></div>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+  </div>
+
+  <form action="/admin/payment-sharing/collections/payout" method="POST" class="card">
+    <input type="hidden" name="returnQs" value="<%= exportQs %>">
+    <div class="card-header flex-between">
+      <h2 class="card-title"><%= total %> payment<%= total === 1 ? '' : 's' %></h2>
+      <div class="flex-align-center gap-2">
+        <input type="text" name="payoutReference" class="form-input" maxlength="128" placeholder="Payout reference (bank / M-Pesa code)">
+        <button type="submit" class="btn btn-primary btn-sm" data-confirm="Mark the selected paid payments as paid out to the tenant?" data-confirm-tone="primary">
+          Mark selected as paid out
+        </button>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Reference</th>
+            <th>Tenant</th>
+            <th>Invoice</th>
+            <th>Channel</th>
+            <th class="text-right">Amount</th>
+            <th>Status</th>
+            <th>Paid at</th>
+            <th>Gateway ref / receipt</th>
+            <th>Payer</th>
+            <th>Payout</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if (!rows.length) { %>
+            <tr><td colspan="11" class="text-center text-muted">No payments match these filters.</td></tr>
+          <% } %>
+          <% rows.forEach(function (r) { %>
+            <tr>
+              <td>
+                <% if (r.status === 'SUCCESS' && r.payout_status === 'UNPAID') { %>
+                  <input type="checkbox" name="ids" value="<%= r.id %>" class="form-check-input" aria-label="Select <%= r.reference %>">
+                <% } %>
+              </td>
+              <td class="font-mono text-xs"><%= r.reference %></td>
+              <td><%= r.tenant_name %></td>
+              <td><%= r.invoice_number || '' %></td>
+              <td><%= channelLabels[r.channel] || r.channel %></td>
+              <td class="text-right"><%= r.currency %> <%= formatMoney(Number(r.amount)) %></td>
+              <td>
+                <span class="badge <%= statusCls[r.status] || 'badge-subtle' %>"><%= r.status === 'SUCCESS' ? 'Paid' : (r.status === 'PENDING' ? 'Pending' : 'Failed') %></span>
+                <% if (r.failure_reason) { %><div class="text-xs text-muted"><%= r.failure_reason %></div><% } %>
+              </td>
+              <td class="text-xs"><%= fmtDate(r.paid_at) %></td>
+              <td class="font-mono text-xs">
+                <%= r.gateway_reference || '' %>
+                <% if (r.gateway_receipt) { %><div><%= r.gateway_receipt %></div><% } %>
+              </td>
+              <td class="text-xs"><%= r.payer_phone || '' %><% if (r.payer_email) { %><div><%= r.payer_email %></div><% } %></td>
+              <td class="text-xs">
+                <% if (r.payout_status === 'PAID_OUT') { %>
+                  <span class="badge badge-success">Paid out</span>
+                  <div><%= r.payout_reference %></div>
+                  <div class="text-muted"><%= fmtDate(r.payout_at) %></div>
+                <% } else if (r.status === 'SUCCESS') { %>
+                  <span class="badge badge-warning">Not paid out</span>
+                <% } %>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </form>
+
+  <% if (pageCount > 1) { %>
+    <div class="flex-align-center gap-2 mt-4">
+      <% if (page > 1) { %><a class="btn btn-secondary btn-sm" href="<%= pageQs(page - 1) %>">Previous</a><% } %>
+      <span class="text-sm text-muted">Page <%= page %> of <%= pageCount %></span>
+      <% if (page < pageCount) { %><a class="btn btn-secondary btn-sm" href="<%= pageQs(page + 1) %>">Next</a><% } %>
+    </div>
+  <% } %>
+</div>

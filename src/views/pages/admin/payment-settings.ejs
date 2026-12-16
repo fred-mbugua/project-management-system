@@ -7,6 +7,16 @@
     <div class="page-title-group">
       <h1 class="page-title">Platform payment gateways</h1>
     </div>
+    <div class="page-actions">
+      <a href="/admin/payment-sharing" class="btn btn-secondary">
+        <i class="uil uil-share-alt"></i>
+        <span>Shared with tenants</span>
+      </a>
+      <a href="/admin/payment-sharing/collections" class="btn btn-secondary">
+        <i class="uil uil-receipt"></i>
+        <span>Collected for tenants</span>
+      </a>
+    </div>
   </div>
 
   <form action="/admin/payment-settings" method="POST" class="form-stack">
@@ -72,7 +82,7 @@
           </div>
           <div class="form-group">
             <label class="form-label" for="googleClientSecret">Google OAuth client secret</label>
-            <input type="password" id="googleClientSecret" name="googleClientSecret" class="form-input" value="" placeholder="<%= settings.googleClientSecret ? '•••••••• (saved — leave blank to keep)' : 'GOCSPX-...' %>">
+            <input type="password" id="googleClientSecret" name="googleClientSecret" class="form-input" value="<%= settings.googleClientSecret || '' %>" placeholder="GOCSPX-..." autocomplete="new-password">
           </div>
         </div>
         <div class="text-xs text-muted">
@@ -233,8 +243,8 @@
                   id="mpesaC2bConsumerSecret"
                   name="mpesaC2bConsumerSecret"
                   class="form-input font-mono"
-                  value=""
-                  placeholder="<%= settings.mpesaC2bConsumerSecret ? '•••••••• (saved — leave blank to keep)' : 'Inherits consumer secret above if blank' %>"
+                  value="<%= settings.mpesaC2bConsumerSecret || '' %>"
+                  placeholder="Inherits consumer secret above if blank"
                   autocomplete="new-password"
                 >
                 <small class="text-xs text-muted">Encrypted on server; leave blank to keep saved/inherited secret.</small>
@@ -352,7 +362,7 @@
           </div>
           <div class="form-group">
             <label class="form-label" for="cardSecretKey">Secret key</label>
-            <input type="password" id="cardSecretKey" name="cardSecretKey" class="form-input font-mono" value="" placeholder="<%= settings.cardSecretKey ? '•••••••• (saved — leave blank to keep)' : 'sk_test_... or sk_live_...' %>" autocomplete="new-password">
+            <input type="password" id="cardSecretKey" name="cardSecretKey" class="form-input font-mono" value="<%= settings.cardSecretKey || '' %>" placeholder="sk_test_... or sk_live_..." autocomplete="new-password">
           </div>
         </div>
 

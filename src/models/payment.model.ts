@@ -139,6 +139,30 @@ export class PaymentModel {
     return res.rows[0] || null;
   }
 
+  /**
+   * Pending card payment started from a public invoice link. The gateway's transaction
+   * reference goes in mpesa_checkout_request_id, the column reconcileInvoicePaymentTx uses
+   * to find and complete a pending online payment, whatever the channel.
+   */
+  static async createPendingPortalCardPayment(data: {
+    tenantId: string;
+    invoiceId: string;
+    amount: number;
+    reference: string;
+    notes: string;
+  }): Promise<void> {
+    await query(
+      `INSERT INTO payments (
+        id, tenant_id, invoice_id, amount, payment_method, status,
+        payment_date, mpesa_checkout_request_id, reference_number, notes, created_at, updated_at
+      ) VALUES (
+        gen_random_uuid()::text, $1, $2, $3, 'CARD', 'PENDING',
+        NOW(), $4, $4, $5, NOW(), NOW()
+      )`,
+      [data.tenantId, data.invoiceId, data.amount, data.reference, data.notes]
+    );
+  }
+
   static async createPendingPortalStkPayment(
     data: {
       tenantId: string;

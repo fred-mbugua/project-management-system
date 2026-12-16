@@ -9,6 +9,7 @@ import { EtimsService } from '../services/etims.service';
 import ActionLogService from '../services/actionLog.service';
 import { POPULAR_CURRENCIES, OTHER_WORLD_CURRENCIES } from '../utils/currencies';
 import logger from '../utils/logger';
+import { getTenantSharingView } from '../services/tenantGateway.service';
 
 const setLogger = logger.child('SettingsController');
 
@@ -42,8 +43,12 @@ export class SettingsController {
         return;
       }
 
+      const gatewaySharing =
+        !isSuperAdmin && data.canManageCredentials ? await getTenantSharingView(tenantId) : null;
+
       res.set('Cache-Control', 'no-store');
       res.render('pages/settings/index', {
+        gatewaySharing,
         title: 'Organization settings',
         tenant: data.tenant,
         canManageCredentials: data.canManageCredentials,

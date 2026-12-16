@@ -7,7 +7,7 @@
   const _isEmail = Boolean(typeof isEmail !== 'undefined' && isEmail);
   const _title = (typeof title !== 'undefined' && title) ? title : pathLabel;
   const _caption = (typeof caption !== 'undefined' && caption) ? caption : '';
-  const _ver = (typeof assetVersion !== 'undefined' && assetVersion) ? String(assetVersion) : '6.0';
+  const _ver = ((typeof assetVersion !== 'undefined' && assetVersion) ? String(assetVersion) : '6.0') + '-s2';
   const _src = String(src) + (String(src).includes('?') ? '&v=' : '?v=') + encodeURIComponent(_ver);
 %>
 <figure class="shot-card">

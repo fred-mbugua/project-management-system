@@ -26,7 +26,7 @@ const psLogger = logger.child('PaystackBillingService');
 
 const REFERENCE_REGEX = /^[A-Za-z0-9_-]{6,100}$/;
 
-function getPaystackApiBase(): string {
+export function getPaystackApiBase(): string {
   const override = (process.env.PAYSTACK_API_BASE_URL || '').trim();
   if (override && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(override)) {
     return override.replace(/\/$/, '');
@@ -1031,7 +1031,12 @@ export class PaystackBillingService {
       const data = req.body?.data || {};
       const reference = String(data.reference || '').trim();
 
-      if (event === 'charge.success' && reference) {
+      // Tenant invoices collected through the platform's account (shared card channel)
+      // carry PC- references and are verified and settled by the tenant gateway service.
+      if ((event === 'charge.success' || event === 'charge.failed') && reference.startsWith('PC-')) {
+        const { handlePlatformCollectionPaystackEvent } = await import('./tenantGateway.service');
+        await handlePlatformCollectionPaystackEvent(reference);
+      } else if (event === 'charge.success' && reference) {
         await PaystackBillingService.verifyAndProcessTransaction(reference);
       } else if (event === 'charge.failed' && reference) {
         const metadata = (data.metadata && typeof data.metadata === 'object') ? data.metadata : {};

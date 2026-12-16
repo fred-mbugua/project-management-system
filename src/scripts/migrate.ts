@@ -36,6 +36,7 @@ import { runPlatformMaintenanceMigration } from './migrate_platform_maintenance'
 import { runEmailSuppressionsMigration } from './migrate_email_suppressions';
 import { runExpenseCostingMigration } from './migrate_expense_costing';
 import { runProjectAssetsMigration } from './migrate_project_assets';
+import { runPlatformGatewaySharingMigration } from './migrate_platform_gateway_sharing';
 
 const migrateLogger = logger.child('Migrate');
 
@@ -81,6 +82,7 @@ export async function runMigration(closePool: boolean = true): Promise<void> {
     await runExpenseCostingMigration();
     // Needs expense_plans (above) for its asset_id column
     await runProjectAssetsMigration();
+    await runPlatformGatewaySharingMigration();
 
     migrateLogger.info('✅ All database migrations completed successfully!');
   } catch (error: any) {

@@ -11,6 +11,7 @@ import ActionLogService from '../services/actionLog.service';
 import { AuditAction } from '../models/types';
 import logger from '../utils/logger';
 import { formatKES } from '../utils/taxCalculator';
+import { simulatedPaymentsAllowed } from '../utils/paymentSimulation';
 
 const subLogger = logger.child('SubscriptionController');
 
@@ -64,6 +65,7 @@ export class SubscriptionController {
         title: 'Renew workspace subscription',
         ...data,
         fromCreate: req.query.from === 'create',
+        allowSimulatedPayments: simulatedPaymentsAllowed(),
         formatKES,
       });
     } catch (error) {

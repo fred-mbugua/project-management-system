@@ -1,0 +1,75 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     Global Search Results
+     ═══════════════════════════════════════════════════════════════════ -->
+
+<div class="search-page">
+  <div class="page-header">
+    <div class="page-title-group">
+      <h1 class="page-title">Search</h1>
+      <% if (term.length >= minLength) { %>
+        <p class="text-sm text-muted m-0"><%= total.toLocaleString() %> result<%= total === 1 ? '' : 's' %> for &ldquo;<%= term %>&rdquo;</p>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="search-filter-section">
+    <form action="/search" method="GET" class="filter-form" role="search">
+      <div class="search-input-wrapper">
+        <i class="uil uil-search"></i>
+        <input type="search" name="q" class="form-input" placeholder="Name, number, email, phone..." aria-label="Search" maxlength="100" value="<%= term %>" <%= term ? '' : 'autofocus' %>>
+      </div>
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-sm btn-primary">
+          <i class="uil uil-search"></i>
+          <span>Search</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <% if (failed) { %>
+    <div class="notice-banner notice-banner-warning mb-6">
+      <i class="uil uil-exclamation-triangle notice-banner-icon"></i>
+      <div class="notice-banner-content">
+        <p class="notice-banner-text m-0">Some areas could not be searched, so results may be incomplete. Please try again.</p>
+      </div>
+    </div>
+  <% } %>
+
+  <% groups.forEach(function(g) { %>
+    <section class="card mb-6">
+      <div class="card-header flex-between gap-2">
+        <h2 class="card-title"><%= g.label %> (<%= g.total.toLocaleString() %>)</h2>
+        <% if (g.total > g.items.length) { %>
+          <a href="<%= g.viewAllUrl %>" class="btn btn-sm btn-secondary">View all</a>
+        <% } %>
+      </div>
+      <div class="search-result-list">
+        <% g.items.forEach(function(item) { %>
+          <a href="<%= item.url %>" class="global-search-item">
+            <i class="uil <%= g.icon %>"></i>
+            <span class="global-search-text">
+              <span class="global-search-title"><%= item.title %></span>
+              <% if (item.subtitle) { %><span class="global-search-subtitle"><%= item.subtitle %></span><% } %>
+            </span>
+            <% if (item.status) { %><span class="global-search-status"><%= humanize(item.status) %></span><% } %>
+          </a>
+        <% }); %>
+      </div>
+    </section>
+  <% }); %>
+
+  <% if (!groups.length && !failed) { %>
+    <div class="card">
+      <div class="empty-state">
+        <div class="empty-state-icon"><i class="uil uil-search"></i></div>
+        <% if (term.length < minLength) { %>
+          <h4 class="empty-state-title">Type at least <%= minLength %> characters to search</h4>
+        <% } else { %>
+          <h4 class="empty-state-title">Nothing matches &ldquo;<%= term %>&rdquo;</h4>
+          <p class="text-sm text-muted m-0">Check the spelling, or try a shorter word or a document number.</p>
+        <% } %>
+      </div>
+    </div>
+  <% } %>
+</div>

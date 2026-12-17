@@ -40,6 +40,7 @@ import auditRoutes from './routes/audit.routes';
 import profileRoutes from './routes/profile.routes';
 import paymentPortalRoutes from './routes/paymentPortal.routes';
 import notificationRoutes from './routes/notification.routes';
+import searchRoutes from './routes/search.routes';
 import { inviteRouter, workspaceRouter } from './routes/workspace.routes';
 import { handleDarajaDocUnlockCallback } from './services/docUnlock.service';
 import {
@@ -356,6 +357,7 @@ app.use('/profile', profileRoutes);
 app.use('/subscription', subscriptionRoutes);
 app.use('/audit-logs', auditRoutes);
 app.use('/notifications', notificationRoutes);
+app.use('/search', searchRoutes);
 app.use('/workspace', workspaceRouter);
 
 // Live maintenance state for open pages (lets a locked page unlock when the admin ends maintenance early)

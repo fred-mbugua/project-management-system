@@ -25,6 +25,7 @@ const PAY_PER_DOC_ALLOWED_PREFIXES = [
   '/invoices',
   '/quotations',
   '/clients',
+  '/search',
   '/settings',
   '/profile',
   '/subscription',

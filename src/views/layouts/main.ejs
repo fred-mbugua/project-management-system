@@ -130,6 +130,8 @@
   <!-- PWA Lifecycle, Service Worker & Install Prompt -->
   <script src="/js/pwa.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
   <% if (typeof isAuthenticated !== 'undefined' && isAuthenticated) { %>
+  <!-- Top-bar search -->
+  <script src="/js/global-search.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
   <!-- In-app notifications & Firebase push registration -->
   <script src="/js/notifications.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '4.0' %>"></script>
   <% } %>

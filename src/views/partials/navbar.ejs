@@ -9,13 +9,18 @@
       <i class="uil uil-bars"></i>
     </button>
 
-    <div class="navbar-search">
+    <form class="navbar-search" id="globalSearchForm" action="/search" method="GET" role="search">
       <i class="uil uil-search search-icon"></i>
-      <input type="text" class="search-input" id="globalSearch" placeholder="Search projects, invoices, clients..." autocomplete="off">
-    </div>
+      <input type="text" class="search-input" id="globalSearch" name="q" maxlength="100" placeholder="Search projects, invoices, clients..." autocomplete="off" spellcheck="false" aria-label="Search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="globalSearchResults">
+      <div class="global-search-results hidden" id="globalSearchResults" role="listbox" aria-label="Search results"></div>
+    </form>
   </div>
 
   <div class="navbar-right">
+    <!-- Phones have no room for the search field, so this opens the search page -->
+    <a href="/search" class="navbar-icon-btn navbar-search-link" aria-label="Search" title="Search">
+      <i class="uil uil-search"></i>
+    </a>
     <% if (typeof isAuthenticated !== 'undefined' && isAuthenticated) { %>
     <!-- Notifications Bell -->
     <div class="notif-menu" id="notifMenu">

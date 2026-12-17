@@ -85,6 +85,8 @@ self.addEventListener('fetch', (event) => {
       url.pathname.startsWith('/logout') ||
       url.pathname.startsWith('/register') ||
       url.pathname.startsWith('/notifications/') ||
+      url.pathname === '/search' ||
+      url.pathname.startsWith('/search/') ||
       url.pathname.includes('/documents/')) {
     return;
   }
